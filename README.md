@@ -1,2 +1,86 @@
 # ChefConnect
- 
+
+A MERN platform that connects home chefs with the customers who order from them — chef onboarding and training, dish catalogues, order tracking, payments, reviews, and an admin back office to run all of it.
+
+The repository holds three parts: the Express/MongoDB **backend**, the **frontend** client, and `rmodel`, the recommendation model behind chef suggestions.
+
+---
+
+## Roles
+
+| Role | What they can do |
+| :--- | :--- |
+| **Customer** | Browse chefs and dishes, place and track orders, pay, review, manage profile |
+| **Chef** | Maintain profile and dishes, receive and manage orders, request training |
+| **Admin** | Track users and orders, manage expenses, complaints, queries and training requests |
+
+The separation is visible in the controller layout — `controllers/Customer`, `controllers/Chef`, `controllers/Admin`, with shared logic in `controllers/Comman`.
+
+## Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| Server | Express 4 · Node.js |
+| Database | MongoDB · Mongoose 8 |
+| Auth | JWT · bcrypt |
+| Realtime | Socket.IO |
+| Payments | Razorpay |
+| Media | Multer → Cloudinary and AWS S3 |
+| Mail | Nodemailer |
+| Validation | express-validator |
+
+## Run it
+
+```bash
+cd backend
+npm install
+node app.js            # or: npx nodemon app.js
+```
+
+The backend `package.json` has no `start` or `dev` script yet, so `node app.js` is the entry point. Adding `"dev": "nodemon app.js"` is a one-line fix worth making.
+
+## Configuration
+
+Credentials are read from the environment; nothing secret is committed.
+
+| Service | Used by | Configured in |
+| :--- | :--- | :--- |
+| MongoDB | every model | `backend/config/db.js` |
+| Razorpay | payment controller | `backend/config/razorpayConfig.js` |
+| Cloudinary | upload middleware | `backend/cloudinary.js` |
+| AWS S3 | upload middleware | `backend/middleware/upload.js` |
+| SMTP | mail helpers | `backend/controllers` |
+
+## API surface
+
+| Area | Controllers |
+| :--- | :--- |
+| Auth | `Comman/authController` |
+| Customer | chef discovery, dish browsing, orders, payment, reviews, profile, settings, recommendations |
+| Chef | profile, dishes, incoming orders, side orders, training |
+| Admin | users, orders, expense sheet, complaints, queries, training requests |
+| Chat | `chatController` over Socket.IO |
+
+## Layout
+
+```
+backend/
+  app.js                  Express entry point
+  config/                 database and payment configuration
+  controllers/            Admin · Chef · Comman · Customer
+  middleware/             auth, upload, validation
+  models/                 Mongoose schemas
+  data/                   seed JSON
+frontend/                 client application
+rmodel/                   recommendation notebook
+```
+
+## Status
+
+The backend is the substantial part: role-scoped controllers, schemas, middleware and third-party integrations are all present. It has no automated tests and no start script, and the repository previously carried a one-line README — both worth fixing before this goes on a CV.
+
+## Next
+
+- Add `dev` and `start` scripts, plus a `.env.example`.
+- Write tests for auth and the order flow first; those are where a mistake costs money.
+- Document the recommendation model's inputs and outputs.
