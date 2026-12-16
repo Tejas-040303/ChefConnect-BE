@@ -1,3 +1,4 @@
+const crypto = require('node:crypto');
 const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
 
@@ -67,16 +68,10 @@ const UserSchema = new mongoose.Schema(
   { timestamps: true, discriminatorKey: 'role' }
 );
 
-UserSchema.pre('save', async function (next) {
+UserSchema.pre('save', async function () {
   if (this.isModified('password')) {
-    try {
-      const salt = await bcrypt.genSalt(10);
-      this.password = await bcrypt.hash(this.password, salt);
-    } catch (error) {
-      return next(error);
-    }
+    this.password = await bcrypt.hash(this.password, 10);
   }
-  next();
 });
 
 UserSchema.methods.comparePassword = async function (candidatePassword) {

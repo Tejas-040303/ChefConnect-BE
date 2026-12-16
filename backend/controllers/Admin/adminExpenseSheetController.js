@@ -347,7 +347,7 @@ exports.getChefPaymentExpenses = async (req, res) => {
     const filter = { expenseType: "Chef Payment" };
 
     if (chefId) {
-      filter["chef.id"] = mongoose.Types.ObjectId(chefId);
+      filter["chef.id"] = new mongoose.Types.ObjectId(chefId);
     }
 
     if (startDate && endDate) {

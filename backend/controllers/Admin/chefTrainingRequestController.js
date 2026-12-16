@@ -93,7 +93,7 @@ const deleteTrainingRequest = asyncHandler(async (req, res) => {
     throw new Error('Training request not found');
   }
   
-  await trainingRequest.remove();
+  await trainingRequest.deleteOne();
   
   res.json({
     success: true,

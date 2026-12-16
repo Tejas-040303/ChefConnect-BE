@@ -58,19 +58,17 @@ const ExpenseSchema = new mongoose.Schema({
 });
 
 // Generate expenseId before saving
-ExpenseSchema.pre('save', function(next) {
+ExpenseSchema.pre('validate', function() {
   if (!this.expenseId) {
     this.expenseId = 'EXP-' + Date.now().toString().slice(-6);
   }
-  next();
 });
 
 // Calculate tax amount before saving
-ExpenseSchema.pre('save', function(next) {
+ExpenseSchema.pre('validate', function() {
   if (this.isModified('totalAmount')) {
     this.tax.amount = this.totalAmount * (this.tax.rate / 100);
   }
-  next();
 });
 
 module.exports = mongoose.model('Expense', ExpenseSchema);

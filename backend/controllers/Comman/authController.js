@@ -53,14 +53,13 @@ const signup = async (req, res) => {
       jwtToken: token,
     });
   } catch (error) {
-    console.error('Signup Error:', error);
-    return res.status(500).json({ success: false, message: 'Server error', error: error.message });
+    console.error('Signup Error:', error.name, error.code);
+    return res.status(500).json({ success: false, message: 'Server error'});
   }
 };
 
 const login = async (req, res) => {
   try {
-    console.log("Login attempt:", req.body);
     const { email, password, role } = req.body;
     const user = await User.findOne({ email, role });
     if (!user) {
@@ -82,8 +81,8 @@ const login = async (req, res) => {
       jwtToken: token,
     });
   } catch (error) {
-    console.error("Login Error:", error);
-    return res.status(500).json({ success: false, message: "Server error", error: error.message });
+    console.error("Login Error:", error.name, error.code);
+    return res.status(500).json({ success: false, message: "Server error"});
   }
 };
 
@@ -95,8 +94,8 @@ const getCurrentUser = async (req, res) => {
     }
     res.status(200).json(user);
   } catch (error) {
-    console.error('Get current user error:', error);
-    res.status(500).json({ success: false, message: "Server error", error: error.message });
+    console.error('Get current user error:', error.name, error.code);
+    res.status(500).json({ success: false, message: "Server error"});
   }
 };
 
@@ -179,11 +178,10 @@ const forgotPassword = async (req, res) => {
       message: "Password reset email sent successfully"
     });
   } catch (error) {
-    console.error('Forgot password error:', error);
+    console.error('Forgot password error:', error.name, error.code);
     res.status(500).json({ 
       success: false, 
-      message: "Server error", 
-      error: error.message 
+      message: "Server error"
     });
   }
 };
@@ -225,11 +223,10 @@ const verifyOTP = async (req, res) => {
       tempToken
     });
   } catch (error) {
-    console.error('Verify OTP error:', error);
+    console.error('Verify OTP error:', error.name, error.code);
     res.status(500).json({ 
       success: false, 
-      message: "Server error", 
-      error: error.message 
+      message: "Server error"
     });
   }
 };
@@ -278,11 +275,10 @@ const resetPassword = async (req, res) => {
       message: "Password reset successful"
     });
   } catch (error) {
-    console.error('Reset password error:', error);
+    console.error('Reset password error:', error.name, error.code);
     res.status(500).json({ 
       success: false, 
-      message: "Server error", 
-      error: error.message 
+      message: "Server error"
     });
   }
 };

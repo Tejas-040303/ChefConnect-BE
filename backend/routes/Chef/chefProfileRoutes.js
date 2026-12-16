@@ -6,7 +6,7 @@ const {protect} = require('../../middleware/validate');
 const Chef = require('../../models/Chef/ChefSchema');
 const upload = require('../../middleware/upload');
 
-router.post('/profile', protect, upload.single('profileImage'), createOrUpdateChefProfile);
+router.post('/profile', protect, upload.fields([{ name: 'profileImage', maxCount: 1 }, { name: 'qrCodeImage', maxCount: 1 }]), createOrUpdateChefProfile);
 router.get('/profile', protect, async (req, res) => {
     try {
       const chef = await Chef.findById(req.user._id).populate('dishes');
