@@ -52,3 +52,45 @@ test('image uploads pass secure URLs to controllers', async t => {
     assert.equal(info.path, 'https://example.com/ChefConnect/' + (fieldname === 'qrCodeImage' ? 'QRs' : 'Profiles'));
   }
 });
+
+const { updateCustomerProfile } = require('../controllers/Customer/customerProfileController');
+
+async function editProfile(t, body) {
+  const customer = Customer.hydrate({
+    _id: new (require('mongoose').Types.ObjectId)(), role: 'Customer',
+    name: 'Old name', phone: '1234567890', address: 'Old address', password: 'hash',
+    email: 'test@example.com', img: 'existing.jpg', resetPasswordOTP: 'secret',
+  });
+  t.mock.method(Customer, 'findById', async () => customer);
+  const writes = [];
+  t.mock.method(Customer.collection, 'updateOne', async (filter, update) => {
+    writes.push(update);
+    return { matchedCount: 1, modifiedCount: 1 };
+  });
+  const res = { code: 200, status(code) { this.code = code; return this; }, json(data) { this.data = data; } };
+  await updateCustomerProfile({ user: customer, body }, res);
+  return { res, writes };
+}
+
+test('customer edits name, clears optional fields and retains uploaded photo', async t => {
+  const { res, writes } = await editProfile(t, {
+    name: ' New name ', address: '', phone: '', loyaltyPoints: 999, img: 'stale.jpg',
+  });
+  assert.equal(res.code, 200);
+  assert.equal(writes[0].$set.name, 'New name');
+  assert.equal(writes[0].$set.address, '');
+  assert.ok(Object.hasOwn(writes[0].$unset, 'phone'));
+  assert.equal(res.data.customer.img, 'existing.jpg');
+  assert.equal(res.data.customer.loyaltyPoints, 0);
+  assert.equal('password' in res.data.customer, false);
+  assert.equal('resetPasswordOTP' in res.data.customer, false);
+});
+
+for (const [field, value, hint] of [['phone', '123', /10-digit/], ['deliveryInstructions', 'x'.repeat(201), /200/]]) {
+  test('customer receives corrective feedback for ' + field, async t => {
+    const { res, writes } = await editProfile(t, { [field]: value });
+    assert.equal(res.code, 400);
+    assert.match(res.data.message, hint);
+    assert.equal(writes.length, 0);
+  });
+}

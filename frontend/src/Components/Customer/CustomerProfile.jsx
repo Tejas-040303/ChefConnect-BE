@@ -16,7 +16,7 @@ function CustomerProfile() {
   const [specialtiesError, setSpecialtiesError] = useState('');
   const [removeProfileImage, setRemoveProfileImage] = useState(false);
   
-  const DELIVERY_INSTRUCTIONS_CHAR_LIMIT = 500;
+  const DELIVERY_INSTRUCTIONS_CHAR_LIMIT = 200;
   const DEFAULT_PROFILE_IMAGE = customerPhoto;
   const availableSpecialties = ['Indian', 'Mexican', 'Italian', 'Chinese', 'Japanese', 'Mediterranean', 'French', 'Thai', 'Spanish'];
   const MAX_SPECIALTIES = 3;
@@ -146,24 +146,15 @@ function CustomerProfile() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      let updatedFormData = { ...formData };
+      setError(null);
       const token = localStorage.getItem('token');
-
-      // Handle image operations
-      if (imageFile) {
-        // If there's a new image file, upload it
-        const imageUrl = await handleImageUpload();
-        if (imageUrl) {
-          updatedFormData.img = imageUrl;
-        }
-      } else if (removeProfileImage) {
-        // If user requested to remove profile image
-        const success = await deleteProfileImage();
-        if (success) {
-          // After successful deletion, set the default image in the form data
-          updatedFormData.img = null;
-        }
+      const updatedFormData = {};
+      for (const field of ['name', 'phone', 'address', 'preference', 'notificationPreferences',
+        'deliveryInstructions', 'specialtiesPreferences', 'allergies', 'dietaryRestrictions']) {
+        updatedFormData[field] = formData[field];
       }
+      if (imageFile && !(await handleImageUpload())) return;
+      if (removeProfileImage && !(await deleteProfileImage())) return;
 
       // Update the profile with the new data
       const response = await axios.patch(
@@ -178,6 +169,7 @@ function CustomerProfile() {
 
       // Update state with the response
       setProfile(response.data.customer);
+      setFormData(response.data.customer);
       setIsEditing(false);
       setError(null);
       clearImageSelection();
@@ -198,7 +190,7 @@ function CustomerProfile() {
       </div>
     );
 
-  if (error)
+  if (error && !profile)
     return (
       <div className="text-center text-red-500 py-10 max-w-md mx-auto bg-red-50 rounded-lg shadow p-6 mt-10">
         <h3 className="text-lg font-semibold mb-2">Error Occurred</h3>
@@ -497,6 +489,7 @@ function CustomerProfile() {
                 >
                   Cancel
                 </button>
+                {error && <p role="alert" className="text-red-600">{error}</p>}
                 <button
                   type="submit"
                   className="px-6 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 transition-colors"
@@ -613,7 +606,7 @@ function CustomerProfile() {
 
               <div className="flex justify-end mt-8 pt-4 border-t border-gray-100">
                 <button
-                  onClick={() => setIsEditing(true)}
+                  onClick={() => { setFormData(profile); setError(null); setIsEditing(true); }}
                   className="px-6 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 transition-colors"
                 >
                   Edit Profile

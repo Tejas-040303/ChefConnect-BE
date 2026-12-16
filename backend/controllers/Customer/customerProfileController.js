@@ -1,15 +1,22 @@
 const Customer = require('../../models/Customer/CustomerSchema');
 
+const editable = [
+  'name', 'phone', 'address', 'preference', 'notificationPreferences',
+  'allergies', 'dietaryRestrictions', 'deliveryInstructions', 'specialtiesPreferences',
+];
+const publicFields = [...editable, '_id', 'img', 'email', 'role', 'loyaltyPoints', 'orderHistory', 'favorites'];
+const profile = customer => Object.fromEntries(publicFields.map(key => [key, customer[key]]));
+
 exports.getCustomerProfile = async (req, res) => {
   try {
     const userId = req.user._id || req.user.id;
-    const customer = await Customer.findById(userId).populate('orderHistory favorites');
+    const customer = await Customer.findById(userId).populate('orderHistory').populate('favorites', 'name img');
     
     if (!customer) {
       return res.status(404).json({ message: 'Customer not found' });
     }
     
-    res.json({ customer });
+    res.json({ customer: profile(customer) });
   } catch (error) {
     console.error("Profile fetch error:", error);
     res.status(500).json({ message: 'Error fetching profile', error: error.message });
@@ -24,26 +31,30 @@ exports.updateCustomerProfile = async (req, res) => {
       return res.status(404).json({ message: 'Customer not found' });
     }
     
-    const updates = {};
-    
-    if (req.body.phone) updates.phone = req.body.phone;
-    if (req.body.address) updates.address = req.body.address;
-    if (req.body.preference) updates.preference = req.body.preference;
-    if (req.body.notificationPreferences) updates.notificationPreferences = req.body.notificationPreferences;
-    if (req.body.allergies) updates.allergies = req.body.allergies;
-    if (req.body.dietaryRestrictions) updates.dietaryRestrictions = req.body.dietaryRestrictions;
-    if (req.body.deliveryInstructions) updates.deliveryInstructions = req.body.deliveryInstructions;
-    if (req.body.img) updates.img = req.body.img;
-    // Add support for specialtiesPreferences
-    if (req.body.specialtiesPreferences) updates.specialtiesPreferences = req.body.specialtiesPreferences;
-    
-    Object.assign(customer, updates);
+    const body = req.body || {};
+    for (const key of editable) {
+      if (!Object.hasOwn(body, key)) continue;
+      const value = body[key];
+      if (key === 'phone' && typeof value === 'string') {
+        customer.phone = value.trim() || undefined;
+      } else {
+        customer[key] = value;
+      }
+    }
     await customer.save();
-    
-    res.json({ message: 'Profile updated successfully', customer });
+    res.json({ message: 'Profile updated successfully', customer: profile(customer) });
   } catch (error) {
-    console.error("Update error:", error);
-    res.status(500).json({ message: 'Error updating profile', error: error.message });
+    if (error.name === 'ValidationError') {
+      const field = Object.keys(error.errors)[0].split('.')[0];
+      const messages = {
+        phone: 'Enter a 10-digit phone number or leave it blank.',
+        name: 'Enter a name between 3 and 100 characters.',
+        deliveryInstructions: 'Delivery instructions must be 200 characters or fewer.',
+      };
+      return res.status(400).json({ message: messages[field] || 'Check the profile fields and try again.' });
+    }
+    console.error('Profile update failed', error.name, error.code);
+    res.status(500).json({ message: 'Error updating profile' });
   }
 };
 
