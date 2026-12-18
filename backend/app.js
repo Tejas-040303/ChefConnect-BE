@@ -1,5 +1,5 @@
 const express = require("express");
-const dotenv = require("dotenv");
+require("dotenv").config();
 const cors = require("cors");
 const http = require("http");
 const WebSocket = require("ws");
@@ -40,8 +40,7 @@ const queriesRoutes = require("./routes/Admin/queriesRoutes");
 const chatRoute = require("./routes/chatRoute"); // to be worked on
 const Complaint = require("./models/Admin/Complaint");
 
-dotenv.config();
-require("./config/db");
+const connectDB = require("./config/db");
 require("./models/Chef/OrderSchema");
 
 const app = express();
@@ -87,13 +86,17 @@ app.use("/admin/complaints", complaintRoutes);
 
 
 const PORT = process.env.PORT || 8080;
-server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+app.get("/health", (req, res) => {
+  const ready = require("mongoose").connection.readyState === 1;
+  res.status(ready ? 200 : 503).json({ ready });
 });
 
-setInterval(() => {
-  handleExpiredOrders();
-}, 60000);
+connectDB().then(() => {
+  server.listen(PORT, process.env.CHEF_BIND_HOST, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+  setInterval(() => handleExpiredOrders(), 60000);
+});
 
 // WebSocket connection
 // Updated WebSocket code for app.js
@@ -259,3 +262,5 @@ async function sendPendingOrders(userId, ws) {
     console.error('Error sending pending orders via WebSocket:', error);
   }
 }
+
+module.exports = server;

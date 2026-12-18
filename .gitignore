@@ -128,3 +128,20 @@ dist
 .yarn/build-state.yml
 .yarn/install-state.gz
 .pnp.*
+
+# ChefConnect build outputs
+frontend/build/
+frontend/dist/
+backend/dist/
+
+# Local environment variables
+backend/.env
+frontend/.env
+.env
+.env.*
+
+# Allow environment templates
+!.env.example
+
+# Local audit reports
+audit-reports/
