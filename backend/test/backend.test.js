@@ -1,3 +1,11 @@
+const { randomBytes } = require('node:crypto');
+const path = require('node:path');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
+const testPassword = process.env.test_pwd;
+if (!testPassword || testPassword.trim().length < 4 || testPassword !== testPassword.trim()) {
+  throw new Error('Set test_pwd in backend/.env to a test password with at least 4 characters and no surrounding whitespace.');
+}
+
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { Readable, Writable } = require('node:stream');
@@ -10,10 +18,10 @@ const Customer = require('../models/Customer/CustomerSchema');
 for (const Model of [Admin, Customer]) {
   test(Model.modelName + ' hashes the password before insertion', async t => {
     t.mock.method(Model.collection, 'insertOne', async doc => ({ insertedId: doc._id }));
-    const account = new Model({ name: 'Tester', email: 'test@example.com', password: 'Test123!', passkey: 'test' });
+    const account = new Model({ name: 'Tester', email: 'test@example.com', password: testPassword, passkey: randomBytes(16).toString('hex') });
     await account.save();
-    assert.notEqual(account.password, 'Test123!');
-    assert.equal(await account.comparePassword('Test123!'), true);
+    assert.ok(account.password !== testPassword, 'Password must be hashed before insertion');
+    assert.equal(await account.comparePassword(testPassword), true);
   });
 }
 
@@ -58,8 +66,8 @@ const { updateCustomerProfile } = require('../controllers/Customer/customerProfi
 async function editProfile(t, body) {
   const customer = Customer.hydrate({
     _id: new (require('mongoose').Types.ObjectId)(), role: 'Customer',
-    name: 'Old name', phone: '1234567890', address: 'Old address', password: 'hash',
-    email: 'test@example.com', img: 'existing.jpg', resetPasswordOTP: 'secret',
+    name: 'Old name', phone: '1234567890', address: 'Old address', password: randomBytes(32).toString('hex'),
+    email: 'test@example.com', img: 'existing.jpg', resetPasswordOTP: randomBytes(8).toString('hex'),
   });
   t.mock.method(Customer, 'findById', async () => customer);
   const writes = [];
