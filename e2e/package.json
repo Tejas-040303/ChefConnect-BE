@@ -1,0 +1,12 @@
+{
+  "name": "chefconnect-e2e",
+  "private": true,
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "dependencies": {
+    "@inquirer/prompts": "^7.10.1",
+    "mongodb-memory-server-core": "^12.1.0",
+    "playwright": "^1.66.1"
+  }
+}

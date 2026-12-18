@@ -92,7 +92,7 @@ app.get("/health", (req, res) => {
 });
 
 connectDB().then(() => {
-  server.listen(PORT, () => {
+  server.listen(PORT, process.env.CHEF_BIND_HOST, () => {
     console.log(`Server running on port ${PORT}`);
   });
   setInterval(() => handleExpiredOrders(), 60000);
@@ -262,3 +262,5 @@ async function sendPendingOrders(userId, ws) {
     console.error('Error sending pending orders via WebSocket:', error);
   }
 }
+
+module.exports = server;
