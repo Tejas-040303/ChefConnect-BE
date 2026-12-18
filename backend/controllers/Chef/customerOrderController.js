@@ -7,15 +7,15 @@ const getChefOrders = async (req, res) => {
   try {
     await Order.updateMany(
       {
-        chef: req.user.user_id,
+        chef: req.user._id,
         status: "Pending",
         timerExpiry: { $lt: new Date() },
       },
-      { status: "Cancelled" }
+      { status: "Expired" }
     );
 
     const orders = await Order.find({
-      chef: req.user.user_id,
+      chef: req.user._id,
       status: "Pending",
       timerExpiry: { $gt: new Date() },
     })

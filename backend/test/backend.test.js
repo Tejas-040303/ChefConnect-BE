@@ -94,3 +94,18 @@ for (const [field, value, hint] of [['phone', '123', /10-digit/], ['deliveryInst
     assert.equal(writes.length, 0);
   });
 }
+
+test('reloading pending orders scopes expiry and lookup to the authenticated chef', async t => {
+  const Order = require('../models/Chef/OrderSchema');
+  const { getChefOrders } = require('../controllers/Chef/customerOrderController');
+  const chef = new (require('mongoose').Types.ObjectId)();
+  const expire = t.mock.method(Order, 'updateMany', async () => ({}));
+  const find = t.mock.method(Order, 'find', () => ({
+    populate() { return this; },
+    sort() { return []; },
+  }));
+  await getChefOrders({ user: { _id: chef } }, { json(data) { assert.deepEqual(data.orders, []); } });
+  assert.equal(expire.mock.calls[0].arguments[0].chef, chef);
+  assert.equal(expire.mock.calls[0].arguments[1].status, 'Expired');
+  assert.equal(find.mock.calls[0].arguments[0].chef, chef);
+});
