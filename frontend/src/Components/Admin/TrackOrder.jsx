@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
+import adminApi from '../../adminApi';
 
 function TrackOrder() {
   const [orders, setOrders] = useState([]);
@@ -85,7 +85,7 @@ function TrackOrder() {
         if (filters.status) queryParams.append("status", filters.status);
         if (filters.date) queryParams.append("date", filters.date);
         
-        const response = await axios.get(`http://localhost:8080/admin/track-order?${queryParams.toString()}`);
+        const response = await adminApi.get(`/track-order?${queryParams.toString()}`);
         setOrders(response.data);
         setStats(calculateStats(response.data));
         setLoading(false);

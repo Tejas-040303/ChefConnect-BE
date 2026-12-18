@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import adminApi from '../../adminApi';
 import { format } from 'date-fns';
 
 function UserConcerns() {
@@ -31,11 +31,8 @@ function UserConcerns() {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const token = localStorage.getItem('adminToken');
         if (activeTab === 'complaints') {
-          const res = await axios.get('http://localhost:8080/admin/complaints/complaints', {
-            headers: { Authorization: `Bearer ${token}` }
-          });
+          const res = await adminApi.get('/complaints/complaints');
           const processedComplaints = res.data.map(complaint => ({
             ...complaint,
             status: complaint.status || 'Pending'
@@ -44,9 +41,7 @@ function UserConcerns() {
           setResolutionTimestamps(storedTimestamps);
           setComplaints(processedComplaints)
         } else {
-          const res = await axios.get('http://localhost:8080/admin/complaints/messages', {
-            headers: { Authorization: `Bearer ${token}` }
-          });
+          const res = await adminApi.get('/complaints/messages');
           setMessages(res.data)
         }
         setLoading(false)
@@ -84,10 +79,7 @@ function UserConcerns() {
 
   const updateComplaintStatus = async (id, status) => {
     try {
-      const token = localStorage.getItem('adminToken');
-      await axios.patch(`http://localhost:8080/admin/complaints/${id}/status`, { status }, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      await adminApi.patch(`/complaints/${id}/status`, { status });
       let updatedTimestamps = { ...resolutionTimestamps };
       if (status === 'Resolved') {
         updatedTimestamps[id] = Date.now();
@@ -111,10 +103,7 @@ function UserConcerns() {
 
   const sendReply = async () => {
     try {
-      const token = localStorage.getItem('adminToken');
-      await axios.post(`http://localhost:8080/admin/complaints/messages/${selectedMessage._id}/reply`, { reply: replyContent }, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      await adminApi.post(`/complaints/messages/${selectedMessage._id}/reply`, { reply: replyContent });
       
       // Update the message in the state with all required flags
       setMessages(messages.map(m => m._id === selectedMessage._id ? {
@@ -153,10 +142,7 @@ function UserConcerns() {
     if (!emailContent.trim()) return;
     try {
       setEmailSending(true);
-      const token = localStorage.getItem('adminToken');
-      await axios.post(`http://localhost:8080/admin/complaints/${selectedComplaint._id}/email`, { emailContent }, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      await adminApi.post(`/complaints/${selectedComplaint._id}/email`, { emailContent });
       setEmailSending(false);
       setEmailSuccess(true);
       setTimeout(() => {

@@ -84,3 +84,15 @@ The backend is the substantial part: role-scoped controllers, schemas, middlewar
 - Add `dev` and `start` scripts, plus a `.env.example`.
 - Write tests for auth and the order flow first; those are where a mistake costs money.
 - Document the recommendation model's inputs and outputs.
+
+### Admin access
+
+Existing admins can sign in at `/admin-login` with their current email and password. Each login replaces the previous session and clears that account’s legacy signup key from MongoDB. Sessions expire after one hour. Logout invalidates the session on the server.
+
+For a fresh database only, set a randomly generated `ADMIN_PASSKEY` of at least 32 characters in `backend/.env`, restart the API and visit `/admin-signup`. Remove the key and restart after registration. Registration closes once any admin exists. Never commit the key.
+
+Use `http://localhost:3000` locally. Set `FRONTEND_URL` to the exact frontend origin if it differs. Production requires HTTPS, a same-site API, and a deployed API URL in `frontend/src/adminApi.js`. The failed sign-in and signup limit is shared per IP within one server process. Configure trusted proxies and a shared rate-limit store before scaling to multiple instances.
+
+All admin API calls require the `X-Admin-Request: 1` header. Management routes also require the HttpOnly session cookie. Public contact submissions use `POST /contact/queries`.
+
+Run `node --test e2e/admin.test.cjs` from the repository root after installing backend and e2e dependencies. This test starts a disposable MongoDB instance and may download its binary on first use.

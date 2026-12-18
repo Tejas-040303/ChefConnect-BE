@@ -18,7 +18,7 @@ const Customer = require('../models/Customer/CustomerSchema');
 for (const Model of [Admin, Customer]) {
   test(Model.modelName + ' hashes the password before insertion', async t => {
     t.mock.method(Model.collection, 'insertOne', async doc => ({ insertedId: doc._id }));
-    const account = new Model({ name: 'Tester', email: 'test@example.com', password: testPassword, passkey: randomBytes(16).toString('hex') });
+    const account = new Model({ name: 'Tester', email: 'test@example.com', password: testPassword });
     await account.save();
     assert.ok(account.password !== testPassword, 'Password must be hashed before insertion');
     assert.equal(await account.comparePassword(testPassword), true);

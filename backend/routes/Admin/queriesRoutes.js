@@ -1,6 +1,5 @@
 const express = require("express");
 const {
-  createQuery,
   getQueries,
   updateQueryStatus,
   sendQueryStatusEmail
@@ -8,7 +7,7 @@ const {
 
 const router = express.Router();
 
-router.post("/", createQuery);
+
 router.get("/", getQueries);
 router.patch('/:id', updateQueryStatus);
 router.post('/send-email/:id', sendQueryStatusEmail);

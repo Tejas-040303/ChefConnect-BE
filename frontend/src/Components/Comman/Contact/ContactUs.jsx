@@ -34,7 +34,7 @@ function ContactUs() {
 
     if (Object.keys(newErrors).length === 0) {
       try {
-        const response = await axios.post('http://localhost:8080/admin/queries', formData);
+        const response = await axios.post('http://localhost:8080/contact/queries', formData);
         if (response.status === 201) {
           setMessage({
             type: 'success',

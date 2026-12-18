@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import adminApi from '../../adminApi';
 import { Bar } from 'react-chartjs-2';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -47,9 +47,7 @@ function ExpenseSheet() {
         endDate: filters.endDate ? filters.endDate.toISOString() : '',
       });
 
-      const response = await axios.get(`http://localhost:8080/admin/expense-sheet?${queryParams}`, {
-        headers: { Authorization: localStorage.getItem('adminToken') }
-      });
+      const response = await adminApi.get(`/expense-sheet?${queryParams}`);
 
       setExpenses(response.data.expenses);
       setTotalPages(response.data.totalPages);
@@ -69,9 +67,7 @@ function ExpenseSheet() {
         endDate: filters.endDate ? filters.endDate.toISOString() : '',
       });
 
-      const response = await axios.get(`http://localhost:8080/admin/expense-sheet/summary?${queryParams}`, {
-        headers: { Authorization: localStorage.getItem('adminToken') }
-      });
+      const response = await adminApi.get(`/expense-sheet/summary?${queryParams}`);
 
       setSummary(response.data.summary);
     } catch (err) {
@@ -87,9 +83,8 @@ function ExpenseSheet() {
         endDate: filters.endDate ? filters.endDate.toISOString() : '',
       });
 
-      // Remove the token header since we've made this endpoint public
-      const response = await axios.get(
-        `http://localhost:8080/admin/expense-sheet/orders-summary?${queryParams}`
+      const response = await adminApi.get(
+        `/expense-sheet/orders-summary?${queryParams}`
       );
 
       console.log('Orders Summary:', response.data);
@@ -155,9 +150,7 @@ function ExpenseSheet() {
         expenseId: `EXP-${Date.now()}` // Generate a unique expense ID
       };
 
-      const response = await axios.post('http://localhost:8080/admin/expense-sheet', expenseFormData, {
-        headers: { Authorization: localStorage.getItem('adminToken') }
-      });
+      const response = await adminApi.post('/expense-sheet', expenseFormData);
 
       setShowAddModal(false);
       setFormData({
@@ -179,9 +172,7 @@ function ExpenseSheet() {
   const updateExpense = async () => {
     try {
       setLoading(true);
-      const response = await axios.put(`http://localhost:8080/admin/expense-sheet/${selectedExpense._id}`, formData, {
-        headers: { Authorization: localStorage.getItem('adminToken') }
-      });
+      const response = await adminApi.put(`/expense-sheet/${selectedExpense._id}`, formData);
 
       setShowEditModal(false);
       fetchExpenses();
@@ -197,9 +188,7 @@ function ExpenseSheet() {
     if (window.confirm('Are you sure you want to delete this expense?')) {
       try {
         setLoading(true);
-        await axios.delete(`http://localhost:8080/admin/expense-sheet/${id}`, {
-          headers: { Authorization: localStorage.getItem('adminToken') }
-        });
+        await adminApi.delete(`/expense-sheet/${id}`);
 
         fetchExpenses();
         fetchExpenseSummary();
@@ -214,9 +203,7 @@ function ExpenseSheet() {
   const updateApprovalStatus = async (id, status) => {
     try {
       setLoading(true);
-      await axios.patch(`http://localhost:8080/admin/expense-sheet/${id}/status`, { approvalStatus: status }, {
-        headers: { Authorization: localStorage.getItem('adminToken') }
-      });
+      await adminApi.patch(`/expense-sheet/${id}/status`, { approvalStatus: status });
 
       fetchExpenses();
     } catch (err) {

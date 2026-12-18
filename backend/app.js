@@ -30,12 +30,7 @@ const recommendationRoutes = require('./routes/Customer/recommendationRoutes');
 
 // admin side
 const adminRoute = require("./routes/Admin/adminRoute");
-const adminTrackUserRoute = require("./routes/Admin/adminTrackUserRoute");
-const adminTrackOrderRoute = require("./routes/Admin/adminTrackOrderRoute");
-const adminExpenseSheetRoute = require("./routes/Admin/adminExpenseSheetRoute");
-const chefTrainingRequestRoute = require("./routes/Admin/chefTrainingRequestRoute");
-const complaintRoutes = require("./routes/Admin/complaintRoutes");
-const queriesRoutes = require("./routes/Admin/queriesRoutes");
+
 
 const chatRoute = require("./routes/chatRoute"); // to be worked on
 const Complaint = require("./models/Admin/Complaint");
@@ -49,7 +44,9 @@ const wss = new WebSocket.Server({ server });
 const connections = new Map();
 const orderSubscribers = new Map();
 app.use(express.json());
+app.use("/admin", adminRoute);
 app.use(cors());
+app.post("/contact/queries", require("./controllers/Admin/queryController").createQuery);
 
 // Comman routes
 app.use("/comman/userreviews", userReviewRoutes);
@@ -75,14 +72,6 @@ app.use("/customer/settings", customerSettingsRoutes);
 app.use('/customer/reviews', reviewRoutes);
 app.use('/customer/recommendations', recommendationRoutes);
 
-// admin routes
-app.use("/admin", adminRoute);
-app.use("/admin/track-user", adminTrackUserRoute);
-app.use("/admin/track-order", adminTrackOrderRoute);
-app.use("/admin/expense-sheet", adminExpenseSheetRoute);
-app.use("/admin/cheftraining", chefTrainingRequestRoute);
-app.use("/admin/queries", queriesRoutes);
-app.use("/admin/complaints", complaintRoutes);
 
 
 const PORT = process.env.PORT || 8080;

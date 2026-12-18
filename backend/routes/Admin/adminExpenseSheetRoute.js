@@ -1,13 +1,10 @@
 const express = require("express");
 const router = express.Router();
 const expenseSheetController = require("../../controllers/Admin/adminExpenseSheetController");
-const authenticateAdmin = require("../../middleware/authAdminMiddleware");
 
 // Get orders summary
 router.get("/orders-summary", expenseSheetController.getOrdersSummary);
 
-// Apply authentication middleware to all routes
-router.use(authenticateAdmin);
 
 // Get all expenses with optional filtering
 router.get("/", expenseSheetController.getAllExpenses);

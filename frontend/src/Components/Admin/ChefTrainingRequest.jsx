@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import adminApi from '../../adminApi';
 
 function ChefTrainingRequest() {
     const [trainingRequests, setTrainingRequests] = useState([]);
@@ -14,12 +14,7 @@ function ChefTrainingRequest() {
     useEffect(() => {
         const fetchTrainingRequests = async () => {
             try {
-                const token = localStorage.getItem('token');
-                const response = await axios.get('http://localhost:8080/admin/cheftraining', {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                });
+                const response = await adminApi.get('/cheftraining');
                 setTrainingRequests(response.data);
                 setLoading(false);
             } catch (err) {
@@ -33,7 +28,6 @@ function ChefTrainingRequest() {
 
     const handleStatusUpdate = async (requestId, newStatus) => {
         try {
-            const token = localStorage.getItem('token');
             const updateData = {
                 status: newStatus,
                 adminFeedback: feedback
@@ -55,15 +49,9 @@ function ChefTrainingRequest() {
                 }
             }
 
-            const response = await axios.put(
-                `http://localhost:8080/admin/cheftraining/${requestId}`,
-                updateData,
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                        'Content-Type': 'application/json'
-                    }
-                }
+            const response = await adminApi.put(
+                `/cheftraining/${requestId}`,
+                updateData
             );
 
             if (response.data.success) {

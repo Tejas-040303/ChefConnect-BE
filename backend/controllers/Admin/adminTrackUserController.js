@@ -16,8 +16,8 @@ const getAllUsers = async (req, res) => {
         }
       : {};
 
-    const customers = await Customer.find(searchQuery, "-password -phone").lean();
-    const chefs = await Chef.find(searchQuery, "-password").lean();
+    const customers = await Customer.find(searchQuery, "-password -resetPasswordOTP -resetPasswordExpires -resetPasswordToken -phone").lean();
+    const chefs = await Chef.find(searchQuery, "-password -resetPasswordOTP -resetPasswordExpires -resetPasswordToken").lean();
     const allUsers = [...customers, ...chefs];
 
     res.status(200).json(allUsers);

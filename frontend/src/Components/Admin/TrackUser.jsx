@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
+import adminApi from '../../adminApi';
 
 function TrackUser() {
   const [users, setUsers] = useState([]);
@@ -12,8 +12,8 @@ function TrackUser() {
   useEffect(() => {
     const fetchUsers = async () => {
       try {
-        const response = await axios.get(
-          `http://localhost:8080/admin/track-user?search=${searchQuery}`
+        const response = await adminApi.get(
+          `/track-user?search=${searchQuery}`
         );
         setUsers(response.data);
         setFilteredUsers(response.data);
@@ -42,8 +42,8 @@ function TrackUser() {
 
   const handleToggleAvailability = async (chefId) => {
     try {
-      const response = await axios.patch(
-        `http://localhost:8080/admin/track-user/toggle-availability/${chefId}`
+      const response = await adminApi.patch(
+        `/track-user/toggle-availability/${chefId}`
       );
       const updatedAvailability = response.data.isAvailable;
       setUsers((prevUsers) =>
@@ -67,8 +67,8 @@ function TrackUser() {
 
   const handleToggleVerification = async (userId) => {
     try {
-      const response = await axios.patch(
-        `http://localhost:8080/admin/track-user/toggle-verification/${userId}`
+      const response = await adminApi.patch(
+        `/track-user/toggle-verification/${userId}`
       );
       const updatedVerification = response.data.isVerified;
       setUsers((prevUsers) =>

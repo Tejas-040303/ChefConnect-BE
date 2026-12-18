@@ -1,3 +1,4 @@
+import { logoutAdmin } from '../../adminApi';
 import React from "react";
 import { Routes, Route, Link } from "react-router-dom";
 import { FaChartBar, FaClipboardList, FaUsersCog, FaTruck } from "react-icons/fa";
@@ -74,7 +75,7 @@ function AdminHome() {
           </div>
           
           {/* Logout Button */}
-          <Link to="/logout" className="py-4 px-6 text-red-600 font-medium hover:text-red-800 transition-colors">Logout</Link>
+          <button type="button" onClick={logoutAdmin} className="py-4 px-6 text-red-600 font-medium hover:text-red-800 transition-colors">Logout</button>
         </div>
       </div>
       

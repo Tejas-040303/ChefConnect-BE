@@ -14,6 +14,7 @@ const AdminSchema = new mongoose.Schema({
     lowercase: true,
   },
   password: {
+    select: false,
     type: String,
     required: true,
   },
@@ -21,10 +22,10 @@ const AdminSchema = new mongoose.Schema({
     type: String,
     default: "Admin",
   },
-  passkey: {
-    type: String,
-    required: true, // One-time passkey required during signup
-  },
+  passkey: { type: String, select: false }, // Legacy cleanup on login only
+  bootstrap: { type: Boolean, unique: true, sparse: true, select: false },
+  sessionHash: { type: String, select: false, index: true },
+  sessionExpires: { type: Date, select: false },
   createdAt: {
     type: Date,
     default: Date.now,
