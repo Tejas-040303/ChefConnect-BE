@@ -82,39 +82,6 @@ function CustomerProfile() {
     }
   };
 
-  const handleImageUpload = async () => {
-    if (!imageFile) return null;
-    try {
-      setIsUploading(true);
-      const token = localStorage.getItem('token');
-      const formData = new FormData();
-      formData.append('image', imageFile);
-      
-      const response = await axios.post(
-        'http://localhost:8080/customer/customerprofile/upload-profile-image',
-        formData,
-        {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-            Authorization: `Bearer ${token}`
-          },
-          onUploadProgress: (progressEvent) => {
-            const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-            setUploadProgress(percentCompleted);
-          }
-        }
-      );
-      setIsUploading(false);
-      setUploadProgress(0);
-      return response.data.imageUrl;
-    } catch (err) {
-      setError('Failed to upload image: ' + (err.response?.data.message || err.message));
-      setIsUploading(false);
-      setUploadProgress(0);
-      return null;
-    }
-  };
-
   const clearImageSelection = () => {
     setImageFile(null);
     setImagePreview(null);
@@ -127,40 +94,29 @@ function CustomerProfile() {
     setRemoveProfileImage(true);
   };
 
-  // New function to call the backend delete endpoint
-  const deleteProfileImage = async () => {
-    try {
-      const token = localStorage.getItem('token');
-      await axios.delete('http://localhost:8080/customer/customerprofile/profile-image', {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      });
-      return true;
-    } catch (err) {
-      setError('Failed to remove profile image: ' + (err.response?.data.message || err.message));
-      return false;
-    }
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
       setError(null);
       const token = localStorage.getItem('token');
-      const updatedFormData = {};
+      const updatedFormData = new FormData();
+      setIsUploading(true);
       for (const field of ['name', 'phone', 'address', 'preference', 'notificationPreferences',
         'deliveryInstructions', 'specialtiesPreferences', 'allergies', 'dietaryRestrictions']) {
-        updatedFormData[field] = formData[field];
+        const value = formData[field];
+        if (value != null) updatedFormData.append(field, Array.isArray(value) ? JSON.stringify(value) : value);
       }
-      if (imageFile && !(await handleImageUpload())) return;
-      if (removeProfileImage && !(await deleteProfileImage())) return;
+      if (imageFile) updatedFormData.append('image', imageFile);
+      if (removeProfileImage) updatedFormData.append('removeImage', 'true');
 
       // Update the profile with the new data
       const response = await axios.patch(
         'http://localhost:8080/customer/customerprofile/me',
         updatedFormData,
         {
+          onUploadProgress: ({ loaded, total }) => {
+            if (total) setUploadProgress(Math.round(100 * loaded / total));
+          },
           headers: {
             Authorization: `Bearer ${token}`
           }
@@ -177,6 +133,9 @@ function CustomerProfile() {
       setRemoveProfileImage(false);
     } catch (err) {
       setError(err.response?.data.message || err.message);
+    } finally {
+      setIsUploading(false);
+      setUploadProgress(0);
     }
   };
 
@@ -326,7 +285,7 @@ function CustomerProfile() {
                     <label className="block text-gray-700 font-medium mb-2">Address:</label>
                     <input
                       type="text"
-                      name="address"
+                      name="address" maxLength={300}
                       value={formData.address || ""}
                       onChange={handleInputChange}
                       className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
@@ -491,7 +450,7 @@ function CustomerProfile() {
                 </button>
                 {error && <p role="alert" className="text-red-600">{error}</p>}
                 <button
-                  type="submit"
+                  type="submit" disabled={isUploading}
                   className="px-6 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 transition-colors"
                 >
                   Save Changes

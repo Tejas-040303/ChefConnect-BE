@@ -62,6 +62,10 @@ function ChefProfileComponent() {
     fetchProfile();
   }, []);
 
+  useEffect(() => () => {
+    if (imagePreview?.startsWith("blob:")) URL.revokeObjectURL(imagePreview);
+  }, [imagePreview]);
+
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -125,7 +129,7 @@ function ChefProfileComponent() {
         if (daySchedule.day === day) {
           return {
             ...daySchedule,
-            slots: [...daySchedule.slots, { startTime: '09:00', endTime: '17:00', maxOrders: 0 }]
+            slots: [...daySchedule.slots, { startTime: '09:00', endTime: '17:00', maxOrders: 5 }]
           };
         }
         return daySchedule;
@@ -185,9 +189,10 @@ function ChefProfileComponent() {
 
   const handleDishChange = (dishIndex, field, value) => {
     setFormData(prev => {
-      const updatedDishes = [...prev.dishes];
+      const updatedDishes = prev.dishes.map(dish => ({ ...dish }));
+      if (field === "category") updatedDishes[dishIndex].subCategory = "";
       if (field === 'ingredients' && typeof value === 'string') {
-        updatedDishes[dishIndex][field] = value.split(',').map(i => i.trim()).filter(i => i);
+        updatedDishes[dishIndex][field] = value;
       } else if (field === 'price') {
         updatedDishes[dishIndex][field] = Number(value);
       } else {
@@ -205,6 +210,16 @@ function ChefProfileComponent() {
       const token = localStorage.getItem("token");
       const form = new FormData();
       Object.entries(formData).forEach(([key, value]) => {
+        if (!Object.hasOwn(initialFormData, key) || key === "email" || value == null) return;
+        if (key === "profileImage" && !(value instanceof File)) return;
+        if (key === "dishes") {
+          value = value.map(dish => ({
+            ...dish,
+            ingredients: typeof dish.ingredients === "string"
+              ? dish.ingredients.split(",").map(item => item.trim()).filter(Boolean)
+              : dish.ingredients,
+          }));
+        }
         if (key === "profileImage" && value instanceof File) {
           form.append("profileImage", value);
         } else {
@@ -219,6 +234,8 @@ function ChefProfileComponent() {
       });
       if (response.data && response.data.chef) {
         setChefData(response.data.chef);
+        setFormData(response.data.chef);
+        setImagePreview(response.data.chef.profileImage);
         setIsEditing(false);
         setTimeout(() => {
           navigate("/chef");
@@ -273,7 +290,7 @@ function ChefProfileComponent() {
                   <span>Choose Image</span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png"
                     onChange={handleImageChange}
                     className="hidden" />
                 </label>
@@ -320,7 +337,7 @@ function ChefProfileComponent() {
               <div className="mt-6">
                 <label className="block text-black font-medium mb-2">Address</label>
                 <textarea
-                  name="address"
+                  name="address" maxLength={300}
                   value={formData.address || ""}
                   onChange={handleInputChange}
                   rows="2"
@@ -404,7 +421,7 @@ function ChefProfileComponent() {
                 <div>
                   <label className="block text-black font-medium mb-3">Payment Methods</label>
                   <div className="grid grid-cols-2 gap-2">
-                    {['Cash', 'Card{coming soon}', 'UPI', 'PayPal{coming soon}'].map((method) => (
+                    {["Cash", "UPI", "QR Code"].map((method) => (
                       <label key={method} className="flex items-center space-x-2 text-black cursor-pointer">
                         <input
                           type="checkbox"

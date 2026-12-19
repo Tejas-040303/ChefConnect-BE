@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 
 const CustomerSchema = new mongoose.Schema(
   {
+    imgPublicId: { type: String, select: false },
     img: { 
       type: String, 
       default: '', 

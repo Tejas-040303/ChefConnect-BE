@@ -106,3 +106,11 @@ The server checks the account's active status and role on protected HTTP request
 Recovery requires `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_SECURE`, `EMAIL_USER`, `EMAIL_PASS`, `EMAIL_FROM` and the correct `FRONTEND_URL`. The emailed link and OTP share a ten-minute deadline. A successful OTP exchange replaces the original link with a one-time reset token. Five incorrect codes disable OTP verification for that request. API rate limits are per server process.
 
 Run `node --test e2e/auth.test.cjs e2e/admin.test.cjs` from the repository root with backend and e2e dependencies installed. The tests use temporary databases and simulated email. See [browser tests](e2e/README.md) for the two-role checkout.
+
+### Profiles and menus
+
+Both chef forms save the signed-in chef's profile. The customer form can submit edits and a photo together. Optional phone numbers accept ten digits or a blank value. Addresses allow 300 characters. Customers can choose up to three distinct cuisines. Working days require at least one non-overlapping slot with a positive whole order capacity. A dish needs a name, positive price and matching category and subcategory.
+
+When supplied, the dishes list replaces the current menu. Omitted dishes remain available to historical orders. Atlas and replica sets commit menu and profile edits together. Standalone MongoDB validates the whole submission before writing but cannot roll back multiple documents after a database failure.
+
+Use JPEG or PNG files up to 5 MB each. For new uploads the server records Cloudinary public IDs privately. After a successful replacement or removal, it requests deletion of the previous managed asset. Invalid submissions discard new uploads. Legacy URLs without a recorded public ID are left in Cloudinary to avoid deleting shared assets. Check backend warnings for failed deletion requests. Uploads with uncertain database write outcomes require manual reconciliation.

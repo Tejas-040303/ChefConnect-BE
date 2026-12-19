@@ -22,6 +22,7 @@ async function save(p, path, action = () => submit(p)) {
 }
 
 export async function journey(customer, chef, accounts, db, step) {
+  const updatedDishPrice = 240;
   const users = db.collection("users");
   const orders = db.collection("orders");
   for (const [role, p] of [
@@ -119,8 +120,17 @@ export async function journey(customer, chef, accounts, db, step) {
     await button(chef, "Edit Profile");
     await fields(chef, { bio: "Mumbai home kitchen" });
     await save(chef, "/chefhprofile/me");
+    await button(chef, "Edit Profile");
+    await chef.getByText("Sunday", { exact: true }).first().waitFor();
+    await fields(chef, { experience: "0" });
+    await chef.getByPlaceholder("Price").fill(String(updatedDishPrice));
+    await save(chef, "/chefhprofile/me");
     await chef.reload();
     await chef.getByText("Mumbai home kitchen").waitFor();
+    const updated = await users.findOne({ _id: cook._id });
+    assert.equal(updated.experience, 0);
+    assert.equal(updated.dishes.length, 1);
+    assert.equal((await db.collection("dishes").findOne({ _id: updated.dishes[0] })).price, updatedDishPrice);
   });
   await step(
     "Setup • approve only the test chef in temporary MongoDB",
@@ -161,7 +171,7 @@ export async function journey(customer, chef, accounts, db, step) {
     const created = await save(customer, "/customer/cheforder");
     order = await orders.findOne({ customer: buyer._id, chef: cook._id });
     assert.equal(created._id, String(order._id));
-    assert.equal(order.total, 310);
+    assert.equal(order.total, updatedDishPrice + 60); // One guest at the default service duration.
     await check("Pending");
     await customer.waitForURL("**/booking-confirmation/*");
   });

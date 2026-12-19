@@ -1,342 +1,93 @@
-const User = require("../../models/Comman/UserSchema");
-const Chef = require("../../models/Chef/ChefSchema");
-const Dish = require("../../models/Chef/DishSchema");
-const jwt = require("jsonwebtoken");
+const Chef = require('../../models/Chef/ChefSchema');
+const { number, menu, withMenuSession } = require('../../services/menu');
+const { ProfileError, check, common, text, list, strings, image, cleanup, failure } = require('../../services/profile');
 
-exports.createOrUpdateChefProfile = async (req, res) => {
-  try {
-    const chefId = req.user._id;
-    const {
-      phone,
-      address,
-      specialties,
-      schedule,
-      experience,
-      bio,
-      isAvailable,
-      deliveryRadius,
-      minimumOrder,
-      paymentMethods,
-      dishes,
-      upiId,
-      paymentPhoneNumber
-    } = req.body;
-
-    let validatedSchedule = schedule;
-    if (schedule) {
-      if (typeof schedule === "string") {
-        validatedSchedule = JSON.parse(schedule);
-      }
-      validatedSchedule = validatedSchedule.map((day) => ({
-        day: day.day,
-        isWorking: day.isWorking || !1,
-        slots: day.slots?.map((slot) => ({
-          startTime: slot.startTime,
-          endTime: slot.endTime,
-          maxOrders: slot.maxOrders || 0,
-        })) || [],
-      }));
-    }
-
-    let chef = await Chef.findOne({ _id: chefId });
-    let profileImageUrl = chef?.profileImage || "/person.jpg";
-    let qrCodeImageUrl = chef?.qrCodeImage || "";
-
-    // Handle file uploads
-    if (req.files) {
-      if (req.files.profileImage && req.files.profileImage[0]) {
-        profileImageUrl = req.files.profileImage[0].path;
-      }
-      if (req.files.qrCodeImage && req.files.qrCodeImage[0]) {
-        qrCodeImageUrl = req.files.qrCodeImage[0].path;
-      }
-    }
-
-    // Validate payment phone number if provided
-    if (paymentPhoneNumber && !/^\d{10}$/.test(paymentPhoneNumber)) {
-      return res.status(400).json({
-        message: "Payment phone number must be 10 digits"
-      });
-    }
-
-    if (!chef) {
-      chef = new Chef({
-        _id: chefId,
-        profileImage: profileImageUrl,
-        qrCodeImage: qrCodeImageUrl,
-        phone,
-        address,
-        specialties: specialties ? (typeof specialties === "string" ? JSON.parse(specialties) : specialties) : [],
-        schedule: validatedSchedule || [],
-        experience: experience || 0,
-        bio: bio || "",
-        isAvailable: isAvailable !== undefined ? isAvailable === "true" || isAvailable === !0 : !0,
-        deliveryRadius: deliveryRadius || 0,
-        minimumOrder: minimumOrder || 0,
-        paymentMethods: paymentMethods ? (typeof paymentMethods === "string" ? JSON.parse(paymentMethods) : paymentMethods) : [],
-        averageRating: 0,
-        reviewCount: 0,
-        upiId: upiId || "",
-        paymentPhoneNumber: paymentPhoneNumber || "",
-      });
-    } else {
-      chef.profileImage = profileImageUrl;
-      chef.qrCodeImage = qrCodeImageUrl;
-      chef.phone = phone || chef.phone;
-      chef.address = address || chef.address;
-      chef.specialties = specialties ? (typeof specialties === "string" ? JSON.parse(specialties) : specialties) : chef.specialties;
-      chef.schedule = validatedSchedule || chef.schedule;
-      chef.experience = experience !== undefined ? Number(experience) : chef.experience;
-      chef.bio = bio || chef.bio;
-      chef.isAvailable = isAvailable !== undefined ? isAvailable === "true" || isAvailable === !0 : chef.isAvailable;
-      chef.deliveryRadius = deliveryRadius !== undefined ? Number(deliveryRadius) : chef.deliveryRadius;
-      chef.minimumOrder = minimumOrder !== undefined ? Number(minimumOrder) : chef.minimumOrder;
-      chef.paymentMethods = paymentMethods ? (typeof paymentMethods === "string" ? JSON.parse(paymentMethods) : paymentMethods) : chef.paymentMethods;
-      chef.upiId = upiId || chef.upiId;
-      chef.paymentPhoneNumber = paymentPhoneNumber || chef.paymentPhoneNumber;
-    }
-
-    if (dishes && (Array.isArray(dishes) || typeof dishes === "string")) {
-      const parsedDishes = typeof dishes === "string" ? JSON.parse(dishes) : dishes;
-      const dishPromises = parsedDishes.map(async (dish) => {
-        if (dish._id) {
-          return await Dish.findOneAndUpdate(
-            { _id: dish._id, chef: chefId },
-            {
-              name: dish.name,
-              description: dish.description,
-              price: dish.price,
-              ingredients: dish.ingredients,
-              category: dish.category,
-              subCategory: dish.subCategory,
-              chef: chefId,
-            },
-            { new: !0, runValidators: !0 }
-          );
-        } else {
-          return await Dish.create({
-            name: dish.name,
-            description: dish.description,
-            price: dish.price,
-            ingredients: dish.ingredients,
-            category: dish.category,
-            subCategory: dish.subCategory,
-            chef: chefId,
-          });
-        }
-      });
-      const savedDishes = await Promise.all(dishPromises);
-      if (savedDishes.some(dish => !dish)) {
-        return res.status(404).json({ message: "Dish not found" });
-      }
-      chef.dishes = savedDishes.map((dish) => dish._id);
-    }
-
-    const savedChef = await chef.save();
-    res.status(201).json({
-      message: "Chef profile and dishes saved successfully",
-      chef: savedChef,
-    });
-  } catch (error) {
-    console.error("Error saving chef profile or dishes:", error);
-    res.status(400).json({
-      message: "Error saving chef profile or dishes",
-      error: error.message,
-    });
-  }
-};
-
-exports.displayOrUpdateChefProfile = async (req, res) => {
-  const chefId = req.user._id;
-
-  if (req.method === "GET") {
-    try {
-      const chef = await Chef.findById(chefId).populate("dishes").lean();
-      if (!chef) {
-        return res.status(404).json({ message: "Chef profile not found" });
-      }
-
-      const user = await User.findById(chefId).select("name email location role");
-      if (!user) {
-        return res.status(404).json({ message: "User data not found" });
-      }
-
-      const chefProfile = {
-        name: user.name,
-        email: user.email,
-        location: user.location,
-        phone: chef.phone,
-        address: chef.address,
-        experience: chef.experience,
-        profileImage: chef.profileImage,
-        qrCodeImage: chef.qrCodeImage, // Include QR code in response
-        upiId: chef.upiId, // Include UPI ID in response
-        paymentPhoneNumber: chef.paymentPhoneNumber, // Include payment phone number in response
-        specialties: chef.specialties,
-        dishes: chef.dishes,
-        schedule: chef.schedule,
-        bio: chef.bio,
-        isAvailable: chef.isAvailable,
-        deliveryRadius: chef.deliveryRadius,
-        minimumOrder: chef.minimumOrder,
-        paymentMethods: chef.paymentMethods,
+function schedule(value) {
+  const seen = new Set();
+  return list(value, 'schedule').map(entry => {
+    check(entry && typeof entry.day === 'string' && typeof entry.isWorking === 'boolean', 'Check each working day');
+    const { day, isWorking } = entry;
+    check(!seen.has(day), 'Choose each day only once');
+    seen.add(day);
+    const slots = list(entry.slots ?? [], 'time slots').map(slot => {
+      const time = value => {
+        check(typeof value === 'string' && /^([01]?\d|2[0-3]):[0-5]\d$/.test(value), 'Use valid times on ' + day);
+        return value.padStart(5, '0');
       };
+      const startTime = time(slot?.startTime);
+      const endTime = time(slot.endTime);
+      check(startTime < endTime, 'End time must follow start time on ' + day);
+      const maxOrders = number(slot.maxOrders, 'Maximum orders');
+      check(Number.isSafeInteger(maxOrders) && maxOrders > 0, 'Use a positive whole order capacity on ' + day);
+      return { startTime, endTime, maxOrders };
+    }).sort((a, b) => a.startTime.localeCompare(b.startTime));
+    check(!isWorking || slots.length, 'Add a time slot on ' + day + ' or mark it closed');
+    check(slots.every((slot, i) => !i || slots[i - 1].endTime <= slot.startTime), 'Time slots overlap on ' + day);
+    return { day, isWorking, slots };
+  });
+}
 
-      res.json({ chef: chefProfile });
-    } catch (error) {
-      res.status(500).json({ message: "Server error", error: error.message });
+const fields = ['_id', 'name', 'email', 'location', 'phone', 'address', 'specialties', 'schedule',
+  'experience', 'bio', 'isAvailable', 'deliveryRadius', 'minimumOrder', 'paymentMethods',
+  'profileImage', 'qrCodeImage', 'paymentPhoneNumber', 'upiId', 'dishes', 'isVerified', 'averageRating', 'reviewCount'];
+const profile = doc => Object.fromEntries(fields.map(key => [key, doc[key]]));
+
+function applyChanges(chef, body, files, obsolete) {
+  common(chef, body);
+  for (const key of ['location', 'bio', 'upiId']) {
+    if (body[key] !== undefined) chef[key] = text(body[key], key, key === 'bio' ? 500 : 100);
+  }
+  for (const key of ['experience', 'deliveryRadius', 'minimumOrder']) {
+    if (body[key] !== undefined) chef[key] = body[key] === '' ? undefined : number(body[key], key);
+  }
+  if (body.isAvailable !== undefined) {
+    check([true, false, 'true', 'false'].includes(body.isAvailable), 'Choose an availability status');
+    chef.isAvailable = String(body.isAvailable) === 'true';
+  }
+  for (const key of ['specialties', 'paymentMethods']) {
+    if (body[key] !== undefined) chef[key] = strings(body[key], key);
+  }
+  if (body.schedule !== undefined) chef.schedule = schedule(body.schedule);
+  chef.$where = {};
+  for (const [key, flag] of [['profileImage', 'removeProfileImage'], ['qrCodeImage', 'removeQRCodeImage']]) {
+    const file = files?.[key]?.[0];
+    const remove = [true, 'true'].includes(body[flag]);
+    if (file || remove) chef.$where[key] = chef[key] || { $in: ['', null] };
+    image(chef, key, file, remove, obsolete);
+  }
+}
+
+async function save(req, session) {
+  const chef = await Chef.findById(req.user._id, '+profileImagePublicId +qrCodeImagePublicId').session(session);
+  if (!chef) throw new ProfileError('Chef profile not found', 404);
+  const body = req.body || {};
+  const obsolete = [];
+  applyChanges(chef, body, req.files, obsolete);
+  const dishes = body.dishes === undefined ? null : await menu(chef, body.dishes, session);
+  if (dishes) chef.dishes = dishes.map(dish => dish._id);
+  await chef.validate();
+  // Validate the entire submission before writing. Removed dishes stay available to historical orders.
+  if (dishes) {
+    for (const dish of dishes) await dish.save({ session });
+  }
+  await chef.save({ session });
+  await chef.populate({ path: 'dishes', match: { chef: chef._id }, options: { session } });
+  return { chef: profile(chef), obsolete };
+}
+
+exports.profile = async (req, res) => {
+  try {
+    if (req.method === 'GET') {
+      const chef = await Chef.findById(req.user._id).populate({ path: 'dishes', match: { chef: req.user._id } });
+      if (!chef) throw new ProfileError('Chef profile not found', 404);
+      return res.json({ chef: profile(chef) });
     }
-  } else if (req.method === "PATCH") {
-    try {
-      const updates = req.body;
-
-      // Handle file uploads
-      if (req.files) {
-        if (req.files.profileImage && req.files.profileImage[0]) {
-          updates.profileImage = req.files.profileImage[0].path;
-        }
-        if (req.files.qrCodeImage && req.files.qrCodeImage[0]) {
-          updates.qrCodeImage = req.files.qrCodeImage[0].path;
-        }
-      }
-
-      // Parse JSON strings if needed
-      if (updates.specialties && typeof updates.specialties === "string") {
-        updates.specialties = JSON.parse(updates.specialties);
-      }
-      if (updates.experience !== undefined) {
-        updates.experience = Number(updates.experience);
-      }
-      if (updates.minimumOrder !== undefined) {
-        updates.minimumOrder = Number(updates.minimumOrder);
-      }
-      if (updates.deliveryRadius !== undefined) {
-        updates.deliveryRadius = Number(updates.deliveryRadius);
-      }
-      if (updates.paymentMethods && typeof updates.paymentMethods === "string") {
-        updates.paymentMethods = JSON.parse(updates.paymentMethods);
-      }
-      if (updates.schedule && typeof updates.schedule === "string") {
-        updates.schedule = JSON.parse(updates.schedule);
-      }
-      if (updates.dishes && typeof updates.dishes === "string") {
-        updates.dishes = JSON.parse(updates.dishes);
-      }
-
-      // Validate phone numbers
-      if (updates.phone && !/^\d{10}$/.test(updates.phone)) {
-        return res.status(400).json({ message: "Phone number must be 10 digits" });
-      }
-      
-      if (updates.paymentPhoneNumber && !/^\d{10}$/.test(updates.paymentPhoneNumber)) {
-        return res.status(400).json({ message: "Payment phone number must be 10 digits" });
-      }
-
-      if (updates.schedule) {
-        updates.schedule = updates.schedule.map((day) => ({
-          day: day.day,
-          isWorking: day.isWorking || !1,
-          slots: day.slots?.map((slot) => ({
-            startTime: slot.startTime,
-            endTime: slot.endTime,
-            maxOrders: slot.maxOrders || 0,
-          })) || [],
-        }));
-      }
-
-      // Update user-level fields
-      const userUpdates = {};
-      if (updates.name) userUpdates.name = updates.name;
-      if (updates.email) userUpdates.email = updates.email;
-      if (updates.location) userUpdates.location = updates.location;
-
-      await User.findByIdAndUpdate(chefId, userUpdates, {
-        new: !0,
-        runValidators: !0,
-      });
-
-      let chef = await Chef.findById(chefId);
-      if (!chef) {
-        return res.status(404).json({ message: "Chef profile not found" });
-      }
-
-      // Handle dishes updates
-      if (updates.dishes && Array.isArray(updates.dishes)) {
-        const dishPromises = updates.dishes.map(async (dish) => {
-          if (dish._id) {
-            const fields = {};
-            for (const key of ['name', 'description', 'price', 'ingredients', 'category', 'subCategory']) {
-              if (dish[key] !== undefined) fields[key] = dish[key];
-            }
-            if (dish.category && !dish.subCategory) {
-              const subCategories = {
-                Veges: ["Paneer", "Aloo", "Gobi", "Bhindi", "Palak", "Mushroom", "Kofta", "Chole"],
-                Rotis: ["Tandoori Roti", "Naan", "Rumali Roti", "Paratha", "Bhakri", "Kulcha", "Missi Roti", "Puri"],
-                Rice: ["Biryani", "Fried Rice", "Pulao", "Khichdi", "Curd Rice", "Jeera Rice", "Vegetable Rice", "Lemon Rice"],
-                FastFoods: ["Pizza", "Burger", "Sandwich", "Fries", "Pasta", "Tacos", "Hot Dog", "Nachos"],
-                Desserts: ["Ice Cream", "Cake", "Pastry", "Pudding"],
-                Beverages: ["Tea", "Coffee", "Juice", "Smoothie"],
-              };
-              fields.subCategory = subCategories[dish.category][0];
-            }
-            return Dish.findOneAndUpdate(
-              { _id: dish._id, chef: chefId }, { $set: fields },
-              { returnDocument: "after", runValidators: true }
-            );
-          } else {
-            return await Dish.create({
-              name: dish.name,
-              description: dish.description,
-              price: dish.price,
-              ingredients: dish.ingredients,
-              category: dish.category,
-              subCategory: dish.subCategory,
-              chef: chefId,
-            });
-          }
-        });
-
-        const savedDishes = await Promise.all(dishPromises);
-        const validDishes = savedDishes.filter((dish) => dish !== null);
-        chef.dishes = validDishes.map((dish) => dish._id);
-        await chef.save();
-      }
-
-      // Update chef profile with new fields
-      chef = await Chef.findByIdAndUpdate(
-        chefId,
-        {
-          profileImage: updates.profileImage || undefined,
-          qrCodeImage: updates.qrCodeImage || undefined, // Add QR code image update
-          phone: updates.phone || undefined,
-          address: updates.address || undefined,
-          specialties: updates.specialties || undefined,
-          schedule: updates.schedule || undefined,
-          bio: updates.bio || undefined,
-          experience: updates.experience || undefined,
-          isAvailable: updates.isAvailable !== undefined ? updates.isAvailable : undefined,
-          deliveryRadius: updates.deliveryRadius || undefined,
-          minimumOrder: updates.minimumOrder || undefined,
-          paymentMethods: updates.paymentMethods || undefined,
-          upiId: updates.upiId || undefined, // Add UPI ID update
-          paymentPhoneNumber: updates.paymentPhoneNumber || undefined, // Add payment phone number update
-        },
-        {
-          new: !0,
-          runValidators: !0,
-        }
-      ).populate("dishes");
-
-      res.json({
-        message: "Chef profile updated successfully",
-        chef,
-      });
-    } catch (error) {
-      console.error("Update error:", error);
-      res.status(400).json({
-        message: "Error updating chef profile",
-        error: error.message,
-      });
-    }
+    const result = req.body?.dishes === undefined
+      ? await save(req, null)
+      : await withMenuSession(session => save(req, session));
+    await cleanup(result.obsolete);
+    res.status(req.method === 'POST' ? 201 : 200).json({ chef: result.chef, message: 'Chef profile saved' });
+  } catch (error) {
+    return failure(req, res, error);
   }
 };

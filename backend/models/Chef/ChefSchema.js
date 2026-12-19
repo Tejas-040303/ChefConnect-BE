@@ -3,9 +3,10 @@ const mongoose = require('mongoose');
 
 const ChefSchema = new mongoose.Schema(
   {
+    profileImagePublicId: { type: String, select: false },
     profileImage: { 
       type: String, 
-      default: '../../../../public/person.jpg', 
+      default: '',
       trim: true 
     },
     phone: { 
@@ -88,6 +89,7 @@ const ChefSchema = new mongoose.Schema(
       type: Number, 
       default: 0 
     },
+    qrCodeImagePublicId: { type: String, select: false },
     qrCodeImage: { 
       type: String, 
       trim: true 

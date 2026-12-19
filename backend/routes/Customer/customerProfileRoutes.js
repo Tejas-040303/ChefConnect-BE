@@ -6,7 +6,7 @@ const customerProfileController = require('../../controllers/Customer/customerPr
 const upload = require('../../middleware/upload');
 
 router.get('/me', protect, customerProfileController.getCustomerProfile);
-router.patch('/me', protect, customerProfileController.updateCustomerProfile);
-router.post('/upload-profile-image', protect, upload.single('image'), customerProfileController.uploadProfileImage);
+router.patch('/me', protect, upload.customer, customerProfileController.updateCustomerProfile);
+router.post('/upload-profile-image', protect, upload.customer, customerProfileController.uploadProfileImage);
 router.delete('/profile-image', protect, customerProfileController.removeProfileImage);
 module.exports = router;
