@@ -8,6 +8,18 @@ const BookingConfirmation = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [order, setOrder] = useState(null);
+  const cancelBooking = async () => {
+    if (!window.confirm("Cancel this pending booking?")) return;
+    try {
+      const response = await axios.put("http://localhost:8080/customer/cheforder/" + id + "/cancel", {}, {
+        headers: { Authorization: "Bearer " + localStorage.getItem("token") }
+      });
+      setOrder(response.data);
+    } catch (error) {
+      alert(error.response?.data?.message || "Cancellation failed. Check your bookings.");
+      window.location.reload();
+    }
+  };
   const [loading, setLoading] = useState(true);
   const [timeLeft, setTimeLeft] = useState("");
   const [isExpired, setIsExpired] = useState(false);
@@ -103,6 +115,7 @@ const BookingConfirmation = () => {
       if (error.response) {
         console.log("Error status:", error.response.status);
         console.log("Error data:", error.response.data);
+        if (error.response.status === 409) return fetchLatestOrder(token);
         if (error.response.status === 400) {
           const errorMsg = error.response.data.message;
           if (errorMsg === "Only pending orders can be expired") {
@@ -332,10 +345,10 @@ const BookingConfirmation = () => {
                 {order.dishes.map((item, index) => (
                   <div key={index} className="py-3 flex justify-between items-center">
                     <div>
-                      <p className="font-medium">{item.dish.name}</p>
+                      <p className="font-medium">{item.dishName || item.dish?.name || "Dish"}</p>
                       <p className="text-sm text-gray-500">Quantity: {item.quantity}</p>
                     </div>
-                    <div className="font-medium text-amber-600">${(item.dish.price * item.quantity).toFixed(2)}</div>
+                    <div className="font-medium text-amber-600">₹{((item.unitPrice ?? item.dish?.price ?? 0) * item.quantity).toFixed(2)}</div>
                   </div>
                 ))}
               </div>
@@ -379,6 +392,10 @@ const BookingConfirmation = () => {
                 <h3 className="text-xl font-bold text-gray-800">Total Amount</h3>
                 <div className="text-2xl font-bold text-amber-600"><FaRupeeSign className="inline-block text-xs mb-1" />{order.total.toFixed(2)}</div>
               </div>
+              {order.status === "Cancelled" && <p>Booking cancelled. You can book another shift.</p>}
+              {order.status === "Pending" && !isExpired && (
+                <button onClick={cancelBooking} className="text-red-700 underline mb-3">Cancel booking</button>
+              )}
               {order.status === "Pending" && !isExpired && (
                 <div className="bg-amber-50 p-4 rounded-lg mb-4">
                   <div className="flex items-center">

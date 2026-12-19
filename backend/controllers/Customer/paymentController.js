@@ -1,49 +1,7 @@
 const Order = require('../../models/Chef/OrderSchema');
 const asyncHandler = require('express-async-handler');
 
-// Original Razorpay controllers (keeping them for reference)
-const createOrder = asyncHandler(async (req, res) => {
-  const { orderId, orderAmount } = req.body;
-  try {
-    const order = await Order.findById(orderId);
-    if (!order) {
-      return res.status(404).json({ success: false, message: 'Order not found' });
-    }
-    
-    if (order.customer.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ 
-        success: false, 
-        message: 'You are not authorized to make payment for this order' 
-      });
-    }
-    
-    if (order.isPaid) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'This order has already been paid' 
-      });
-    }
-    
-    // Create a simple order ID (removed Razorpay integration)
-    const orderRef = `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-    
-    order.paymentStatus = 'Processing';
-    await order.save();
-    
-    res.status(200).json({
-      success: true,
-      razorpayOrderId: orderRef,
-      amount: orderAmount
-    });
-  } catch (error) {
-    console.error('Error creating payment order:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to create payment order', 
-      error: error.message 
-    });
-  }
-});
+const createOrder = (req, res) => res.status(501).json({ message: 'Online checkout is unavailable.' });
 
 // Customers can submit a payment, but only the assigned chef can confirm it.
 const verifyPayment = (req, res) => res.status(403).json({ message: 'Chef confirmation required' });
@@ -100,18 +58,14 @@ const directPayment = asyncHandler(async (req, res) => {
       });
     }
     
-    if (order.isPaid) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'This order has already been paid' 
-      });
-    }
-    
-    // Update payment status to awaiting verification
-    order.paymentStatus = 'Awaiting Verification';
-    order.paymentMethod = paymentMethod || order.paymentMethod;
-    await order.save();
-    
+    if (!['Cash', 'UPI', 'QR Code'].includes(paymentMethod || order.paymentMethod))
+      return res.status(400).json({ message: 'Invalid payment method.' });
+    const updated = await Order.findOneAndUpdate({
+      _id: order._id, customer: req.user._id, status: 'Completed', isPaid: false,
+      paymentStatus: { $in: ['Pending', 'Failed'] }
+    }, { paymentStatus: 'Awaiting Verification', paymentMethod: paymentMethod || order.paymentMethod });
+    if (!updated) return res.status(409).json({ message: 'Payment is not due.' });
+
     res.status(200).json({
       success: true,
       message: 'Payment initiated, waiting for chef verification',
@@ -145,6 +99,8 @@ const notifyChefPayment = asyncHandler(async (req, res) => {
       });
     }
     
+    if (order.status !== 'Completed' || order.paymentStatus !== 'Awaiting Verification')
+      return res.status(409).json({ message: 'No payment awaiting verification.' });
     // Send notification to chef via WebSocket
     const ws = req.app.locals.connections.get(String(order.chef._id));
     if (ws) {
@@ -187,36 +143,14 @@ const verifyChefPayment = asyncHandler(async (req, res) => {
   const { orderId, verified } = req.body;
   
   try {
-    const order = await Order.findById(orderId)
-      .populate('customer', 'name')
-      .populate('chef', 'name');
-      
-    if (!order) {
-      return res.status(404).json({
-        success: false,
-        message: 'Order not found'
-      });
-    }
-    
-    if (order.chef._id.toString() !== req.user._id.toString()) {
-      return res.status(403).json({
-        success: false,
-        message: 'You are not authorized to verify this payment'
-      });
-    }
-    
-    if (typeof verified !== 'boolean' || order.paymentStatus !== 'Awaiting Verification') {
-      return res.status(400).json({ message: 'A pending payment and a verification decision are required' });
-    }
-    if (verified) {
-      order.paymentStatus = 'Completed';
-      order.isPaid = true;
-    } else {
-      order.paymentStatus = 'Failed';
-    }
-    
-    await order.save();
-    
+    if (typeof verified !== 'boolean') return res.status(400).json({ message: 'Verification decision required.' });
+    const order = await Order.findOneAndUpdate({
+      _id: orderId, chef: req.user._id, status: 'Completed', isPaid: false,
+      paymentStatus: 'Awaiting Verification'
+    }, { paymentStatus: verified ? 'Completed' : 'Failed', isPaid: verified },
+    { returnDocument: 'after' }).populate('customer', 'name').populate('chef', 'name');
+    if (!order) return res.status(409).json({ message: 'No pending payment to verify.' });
+
     // Access connections and orderSubscribers from the app.locals or global objects
     const connections = req.app.locals.connections;
     const orderSubscribers = req.app.locals.orderSubscribers || global.orderSubscribers;

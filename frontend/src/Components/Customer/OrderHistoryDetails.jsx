@@ -234,6 +234,11 @@ const OrderHistoryDetails = () => {
         onClick={() => setStatusFilter('expired')}>
         Expired
       </button>
+      <button
+        className={`px-3 py-1.5 rounded-md text-sm transition-colors ${statusFilter === 'cancelled' ? 'bg-white shadow-sm' : 'hover:bg-gray-200'}`}
+        onClick={() => setStatusFilter('cancelled')}>
+        Cancelled
+      </button>
     </div>
   </div>
 )}

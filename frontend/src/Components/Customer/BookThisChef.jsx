@@ -15,7 +15,7 @@ const BookThisChef = () => {
     deliveryAddress: "Your Address",
     selectedDishes: [],
     numberOfPeople: 1,
-    selectedDate: new Date().toISOString().split("T")[0],
+    selectedDate: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
     selectedTimeSlot: null,
     duration: 2,
     diet: "None",
@@ -118,43 +118,9 @@ const BookThisChef = () => {
     }));
   };
 
-  const isDateValid = (date) => {
-    const selectedDate = new Date(date);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    return selectedDate >= today;
-  };
-  
-  // Check if a time slot is in the past (for today only)
-  const isTimeSlotPassed = (slot) => {
-    // Only apply this check for today's date
-    if (formData.selectedDate !== new Date().toISOString().split("T")[0]) {
-      return false;
-    }
-    
-    // Parse slot time
-    const [startHour, startMinutes] = slot.startTime
-      .replace(/[APM]/g, '')
-      .trim()
-      .split(':')
-      .map(part => parseInt(part, 10));
-      
-    let hours = startHour;
-    
-    // Convert to 24-hour format
-    if (slot.startTime.includes('PM') && hours < 12) {
-      hours += 12;
-    } else if (slot.startTime.includes('AM') && hours === 12) {
-      hours = 0;
-    }
-    
-    // Create date object for the slot start time
-    const slotTime = new Date();
-    slotTime.setHours(hours, startMinutes || 0, 0, 0);
-    
-    // Return true if slot time is in the past
-    return slotTime < currentTime;
-  };
+  const isDateValid = date => date >= currentTime.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const isTimeSlotPassed = slot =>
+    Date.parse(formData.selectedDate + "T" + slot.startTime.padStart(5, "0") + ":00+05:30") <= currentTime.getTime();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -187,7 +153,8 @@ const BookThisChef = () => {
         dish: dishId,
         quantity: 1,
       })),
-      numberOfPeople: parseInt(formData.numberOfPeople),
+      numberOfPeople: Number(formData.numberOfPeople),
+      duration: Number(formData.duration),
       selectedDate: new Date(formData.selectedDate).toISOString(),
       selectedTimeSlot: formData.selectedTimeSlot,
       deliveryAddress: formData.deliveryAddress,
@@ -261,7 +228,7 @@ const BookThisChef = () => {
     );
 
   const selectedDay = formData.selectedDate
-    ? new Date(formData.selectedDate).toLocaleString("en-us", {
+    ? new Date(formData.selectedDate).toLocaleString("en-us", { timeZone: "UTC",
         weekday: "long",
       })
     : null;
@@ -439,7 +406,7 @@ const BookThisChef = () => {
                       name="selectedDate"
                       value={formData.selectedDate}
                       onChange={handleChange}
-                      min={new Date().toISOString().split("T")[0]}
+                      min={new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })}
                       required
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
                     />

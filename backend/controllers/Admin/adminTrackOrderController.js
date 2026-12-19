@@ -6,6 +6,7 @@ const getAllOrders = async (req, res) => {
   try {
     const { status, chefId, customerId, date } = req.query;
     
+    await require('../../services/booking').expireDue();
     const filters = {};
     if (status) filters.status = status;
     if (chefId) filters.chef = chefId;
@@ -40,15 +41,14 @@ const updateOrderStatus = async (req, res) => {
     const { orderId } = req.params;
     const { status } = req.body;
 
-    if (!status) {
-      return res.status(400).json({ message: "Status is required" });
-    }
-
-    const order = await Order.findByIdAndUpdate(
-      orderId,
-      { status },
-      { new: true }
-    )
+    const pending = { status: 'Pending', timerExpiry: { $gt: new Date() } };
+    const allowed = new Map([
+      ['Confirmed', pending], ['Rejected', pending], ['Completed', { status: 'Confirmed' }],
+      ['Expired', { status: 'Pending', timerExpiry: { $lte: new Date() } }]
+    ]);
+    if (!allowed.has(status)) return res.status(400).json({ message: 'Invalid status.' });
+    const order = await Order.findOneAndUpdate(
+      { _id: orderId, ...allowed.get(status) }, { status }, { returnDocument: 'after', runValidators: true })
       .populate({
         path: "customer",
         select: "name email"

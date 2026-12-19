@@ -285,7 +285,9 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap })
     assert.equal(current.isPaid, isPaid);
     assert.equal(current.total, order.total);
   }
-  step("Customer • book Paneer Masala for next Monday", async () => {
+  let bookingURL;
+  async function bookMonday() {
+    bookingURL = customer.url();
     const date = new Date();
     date.setUTCDate(date.getUTCDate() + 8 - date.getUTCDay());
     await fields(customer, {
@@ -297,11 +299,23 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap })
     await customer.locator("input[type=checkbox]").first().check();
     await customer.locator("label:has([name=timeSlot]) span").first().click();
     const created = await save(customer, "/customer/cheforder");
-    order = await orders.findOne({ customer: buyer._id, chef: cook._id });
+    order = await orders.findOne({ customer: buyer._id, chef: cook._id, status: "Pending" });
     assert.equal(created._id, String(order._id));
     assert.equal(order.total, updatedDishPrice + 60); // One guest at the default service duration.
     await check("Pending");
     await customer.waitForURL("**/booking-confirmation/*");
+  }
+  step("Customer • book Paneer Masala for next Monday", bookMonday);
+  step("Customer • cancel pending booking and reload", async () => {
+    await save(customer, "/" + order._id + "/cancel", () => button(customer, "Cancel booking"));
+    await check("Cancelled");
+    await customer.reload();
+    await text(customer, "Booking Cancelled").waitFor();
+  });
+  step("Customer • rebook the released shift", async () => {
+    await customer.goto(bookingURL);
+    await customer.getByText("Paneer Masala").first().waitFor();
+    await bookMonday();
   });
   step("Chef • accept order", async () => {
     await chef.goto("/chef/dashboard");
@@ -338,7 +352,8 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap })
   step("Customer • confirm paid receipt after refresh", async () => {
     await customer.goto("/customer/booking/" + order._id);
     await text(customer, "Payment Completed").waitFor();
-    assert.equal(await orders.countDocuments(), 1);
+    assert.equal(await orders.countDocuments(), 2);
+    assert.equal(await orders.countDocuments({ status: "Cancelled" }), 1);
   });
   return plan;
 }

@@ -1,7 +1,7 @@
 import { report } from "./report.mjs";
 import { input, password } from "@inquirer/prompts";
 import { chromium } from "playwright";
-import { MongoMemoryServer } from "mongodb-memory-server-core";
+import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import { createRequire } from "node:module";
 import { fork } from "node:child_process";
 import { once } from "node:events";
@@ -88,7 +88,7 @@ async function step(title, action) {
 }
 try {
   console.log("Starting temporary MongoDB (first run downloads MongoDB)...");
-  mongo = await MongoMemoryServer.create({ binary: { version: "7.0.24" } });
+  mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 }, binary: { version: "7.0.24" } });
   const uri = mongo.getUri("chefconnect_e2e");
   await mongoose.connect(uri);
   const app = express();

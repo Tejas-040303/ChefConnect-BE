@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 
-const {createOrder, customerBooking, orderHistory, getOrderDetails, expireOrder, paymentStatus} = require("../../controllers/Customer/orderedChefController");
+const {cancelOrder, createOrder, customerBooking, orderHistory, getOrderDetails, expireOrder, paymentStatus} = require("../../controllers/Customer/orderedChefController");
 const { protect } = require("../../middleware/validate");
 
 
@@ -12,6 +12,8 @@ router.get("/bookings", protect, customerBooking);
 router.get("/history", protect, orderHistory);
 
 router.get("/:id", protect, getOrderDetails);
+
+router.put("/:id/cancel", protect, cancelOrder);
 
 router.put("/:id/expire", protect, expireOrder);
 

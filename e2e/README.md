@@ -6,7 +6,7 @@ Run this from the repository root after pulling changes.
 node e2e/check.mjs
 ```
 
-This runs backend unit tests, admin, authentication and profile API suites, a fresh React production build and the Chromium journey with generated accounts. It works alongside your development servers. The temporary build is removed afterward. No manual credentials or running servers are needed. On a fresh checkout, run `npm ci --prefix backend`, `npm ci --prefix frontend` and `npm ci --prefix e2e` first. Use Node 22.20 or newer. Initial downloads of Chromium and MongoDB need internet access.
+This runs backend unit tests, admin, authentication, profile and booking API suites, a fresh React production build and the Chromium journey with generated accounts. It works alongside your development servers. The temporary build is removed afterward. No manual credentials or running servers are needed. On a fresh checkout, run `npm ci --prefix backend`, `npm ci --prefix frontend` and `npm ci --prefix e2e` first. Use Node 22.20 or newer. Initial downloads of Chromium and MongoDB need internet access.
 
 ## Read the result
 
@@ -40,8 +40,16 @@ Chromium opens separate customer, chef and admin windows. Window placement depen
 - The customer saves contact data and changes the address. The chef creates a Monday schedule and paneer dish, edits the bio, saves a second edit with zero experience and a new dish price, then reloads. Signup creates the base profile documents.
 - Both chef forms reject a negative dish price and overlapping Monday shifts. The dashboard also checks reversed hours, zero capacity, server-side validation recovery and availability after a reload.
 - The test creates a disposable admin through the API. The admin signs in through the UI, verifies the chef, signs out and checks restricted access.
-- The customer finds that chef, chooses the dish and a future Monday slot and submits a booking. The chef accepts and completes the same order.
+- The customer finds that chef, chooses the dish and a future Monday slot and submits a booking. The customer cancels, reloads and rebooks the same shift. The chef accepts and completes the second order.
+- The booking API checks concurrent requests for one remaining opening, invalid dates, altered totals, cancellation, expiry, order history and repeated payment attempts. Run it alone with `node --test e2e/booking.test.cjs`.
+
 - The customer reports a simulated cash payment. The chef acknowledges receipt. The test checks the stored order transitions and the customer receipt. No money moves. The customer uploads, replaces and removes a photo. The chef uploads a profile photo and QR image. Real Cloudinary storage, Razorpay, UPI and live email delivery are outside this test.
+
+## Booking rules
+
+- The server uses the chef’s current menu prices plus ₹30 per guest per hour. The browser sends the selected duration in whole hours from 1 through 6 and the expected total. A stale quote requires a refresh.
+- Shifts use India time. A pending request holds one opening until the earlier of five minutes or shift start. Customers can cancel pending requests. A rejection, cancellation or timeout releases the opening. Confirmed and completed orders count toward capacity.
+- Booking requires MongoDB transactions. Atlas supports them and the tests launch a temporary single-node replica set.
 
 ## Isolation
 

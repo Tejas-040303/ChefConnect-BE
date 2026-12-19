@@ -69,6 +69,17 @@ test('admin authorization and session lifecycle', async t => {
   assert.equal((await dashboard({ ...first, 'X-Admin-Request': '' })).status, 403);
   assert.deepEqual(Object.keys((await (await dashboard(first)).json()).admin).sort(), ['_id','email','name','role']);
   assert.equal((await request('track-user', 'GET', undefined, first)).status, 200);
+  await t.test('admin cannot skip confirmation or reopen a completed order', async () => {
+    const orders = mongoose.connection.db.collection('orders');
+    const { insertedId } = await orders.insertOne({ status: 'Pending', timerExpiry: new Date(Date.now() + 60000) });
+    const change = async status => (await request('track-order/update-status/' + insertedId, 'PATCH', { status }, first)).status;
+    assert.equal(await change('Completed'), 404);
+    assert.equal(await change('Expired'), 404);
+    assert.equal(await change('Confirmed'), 200);
+    assert.equal(await change('Completed'), 200);
+    assert.equal(await change('Pending'), 400);
+    assert.equal((await orders.findOne({ _id: insertedId })).status, 'Completed');
+  });
   const next = await login();
   assert.equal((await dashboard(first)).status, 401);
   assert.equal((await request('logout', 'POST', {}, next)).status, 204);

@@ -24,6 +24,7 @@ const ChefSchema = new mongoose.Schema(
       type: String, 
       enum: ['Indian', 'Mexican', 'Italian', 'Chinese', 'Japanese', 'Mediterranean', 'French', 'Thai', 'Spanish'] 
     }],
+    bookingRevision: { type: Number, select: false },
     dishes: [{ 
       type: mongoose.Schema.Types.ObjectId, 
       ref: 'Dish' 

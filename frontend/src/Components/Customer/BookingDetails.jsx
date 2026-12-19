@@ -514,7 +514,7 @@ const BookingDetails = () => {
                       <span className="text-gray-900 text-right font-medium">
                         {order.dishes?.map((d, index) => (
                           <div key={index}>
-                            {d.dish?.name} (x{d.quantity})
+                            {d.dishName || d.dish?.name} (x{d.quantity})
                           </div>
                         ))}
                       </span>
@@ -607,7 +607,7 @@ const BookingDetails = () => {
                           value={method}
                           checked={order.paymentMethod === method}
                           onChange={handlePaymentMethodChange}
-                          disabled={order.isPaid}
+                          disabled={order.isPaid || order.status !== "Completed" || order.paymentStatus === "Awaiting Verification"}
                           className="sr-only"
                         />
                         <div className="text-center">
@@ -679,7 +679,7 @@ const BookingDetails = () => {
                 </div>
 
                 {renderPaymentMethodDetails()}
-                {order.paymentStatus !== "Paid" && !order.isPaid && (
+                {order.status === "Completed" && order.paymentStatus !== "Awaiting Verification" && !order.isPaid && (
                   <div className="mt-8 flex justify-center">
                     <button
                       onClick={handlePayNow}

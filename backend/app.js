@@ -89,7 +89,7 @@ connectDB().then(() => {
   server.listen(PORT, process.env.CHEF_BIND_HOST, () => {
     console.log(`Server running on port ${PORT}`);
   });
-  const timer = setInterval(() => handleExpiredOrders(), 60000);
+  const timer = setInterval(() => handleExpiredOrders(app), 60000);
   server.once("close", () => clearInterval(timer));
 });
 

@@ -1,41 +1,33 @@
 const Order = require("../../models/Chef/OrderSchema");
 
+const { reserve, BookingError, expireDue } = require('../../services/booking');
+
+function populate(query) {
+  return query.populate('customer', 'name email').populate('chef', 'name').populate('dishes.dish', 'name price');
+}
+
+function notify(req, chef, order, type = 'ORDER_UPDATE') {
+  const socket = req.app.locals.connections?.get(String(chef));
+  if (socket?.readyState === 1) socket.send(JSON.stringify({ type, order }));
+}
+
 const createOrder = async (req, res) => {
   try {
-    const { chefId, dishes, numberOfPeople, selectedDate, selectedTimeSlot, deliveryAddress, diet, allergies, total } = req.body;
-    const timerExpiry = new Date(Date.now() + 5 * 60 * 1000);
-    const order = new Order({
-      customer: req.user._id || req.user.user_id || req.user.id,
-      chef: chefId,
-      dishes,
-      numberOfPeople,
-      selectedDate: new Date(selectedDate),
-      selectedTimeSlot,
-      deliveryAddress,
-      diet,
-      allergies,
-      total,
-      status: "Pending",
-      customerStatus: "Pending",
-      chefStatus: "Pending",
-      timerExpiry,
-      orderDate: new Date(),
-      paymentMethod: "Cash",
-    });
-    await order.save();
-    const populatedOrder = await Order.findById(order._id).populate("customer", "name email").populate("chef", "name").populate("dishes.dish", "name price");
-    const ws = req.app.locals.connections.get(chefId);
-    if (ws) {
-      ws.send(JSON.stringify({ type: "NEW_ORDER", order: populatedOrder }));
-    }
-    res.status(201).json(populatedOrder);
+    const order = await reserve(req.user._id, req.body || {});
+    const result = await populate(Order.findById(order._id));
+    notify(req, order.chef, result, 'NEW_ORDER');
+    res.status(201).json(result);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    if (error instanceof BookingError) return res.status(error.status).json({ message: error.message });
+    if (error.name === 'ValidationError') return res.status(400).json({ message: 'Invalid booking details.' });
+    console.error('Booking failed', error.name);
+    res.status(500).json({ message: 'Could not create booking.' });
   }
 };
 
 const customerBooking = async (req, res) => {
   try {
+    await expireDue({ customer: req.user._id });
     const orders = await Order.find({
       customer: req.user._id,
       $or: [
@@ -65,6 +57,7 @@ const orderHistory = async (req, res) => {
       return res.status(401).json({ message: "Authentication required" });
     }
     
+    await expireDue({ customer: req.user._id });
     const orders = await Order.find({
       customer: req.user._id,
       $or: [
@@ -72,7 +65,7 @@ const orderHistory = async (req, res) => {
         { status: "Completed", paymentStatus: "Completed" },
         // Include rejected and expired orders regardless of payment
         { status: "Rejected" },
-        { status: "Expired" }
+        { status: "Expired" }, { status: "Cancelled" }
       ]
     })
       .populate("chef", "name")
@@ -87,6 +80,7 @@ const orderHistory = async (req, res) => {
 
 const getOrderDetails = async (req, res) => {
   try {
+    await expireDue({ _id: req.params.id, customer: req.user._id });
     const order = await Order.findById(req.params.id).populate("customer", "name email").populate("chef", "name").populate("dishes.dish", "name price");
 
     if (!order) {
@@ -105,41 +99,22 @@ const getOrderDetails = async (req, res) => {
   }
 };
 
-const expireOrder = async (req, res) => {
+const closePending = status => async (req, res) => {
   try {
-    const order = await Order.findOne({ _id: req.params.id, customer: req.user._id });
-    if (!order) return res.status(404).json({ message: "Order not found" });
-
-    if (order.status !== "Pending") {
-      return res.status(400).json({ message: "Only pending orders can be expired" });
-    }
-
-    const expiry = new Date(order.timerExpiry);
-    const bufferMs = 2000; // 2 seconds of tolerance
-    if (new Date().getTime() + bufferMs < expiry.getTime()) {
-      return res.status(400).json({ message: "Order timer has not expired yet" });
-    }
-
-    order.status = "Expired";
-    await order.save();
-
-    const populatedOrder = await Order.findById(order._id).populate("customer", "name email").populate("chef", "name").populate("dishes.dish", "name price");
-
-    const chefWs = req.app.locals.connections.get(order.chef.toString());
-    if (chefWs) {
-      chefWs.send(
-        JSON.stringify({
-          type: "ORDER_UPDATE",
-          order: populatedOrder,
-        })
-      );
-    }
-
-    res.json(populatedOrder);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
+    const now = new Date();
+    const order = await populate(Order.findOneAndUpdate({
+      _id: req.params.id, customer: req.user._id, status: 'Pending',
+      timerExpiry: status === 'Cancelled' ? { $gt: now } : { $lte: now }
+    }, { status }, { returnDocument: 'after' }));
+    if (!order) return res.status(409).json({ message: 'Booking changed. Refresh to see its current status.' });
+    notify(req, order.chef._id, order);
+    res.json(order);
+  } catch {
+    res.status(400).json({ message: 'Could not update booking.' });
   }
 };
+const expireOrder = closePending('Expired');
+const cancelOrder = closePending('Cancelled');
 
 const paymentStatus = async (req, res) => {
   try {
@@ -147,23 +122,13 @@ const paymentStatus = async (req, res) => {
     if (isPaid !== undefined || paymentStatus !== undefined) {
       return res.status(403).json({ message: "Chef confirmation required" });
     }
-    const order = await Order.findById(req.params.id);
-    
-    if (!order) return res.status(404).json({ message: "Order not found" });
-    
-    // Fix the ID comparison - convert both to strings
-    const customerId = String(order.customer);
-    const userId = String(req.user._id || req.user.id);
-    
-    if (customerId !== userId) {
-      return res.status(403).json({ message: "Not authorized to update this order" });
-    }
-    
-    order.paymentMethod = paymentMethod || order.paymentMethod;
-
-    
-    await order.save();
-    
+    if (!['Cash', 'UPI', 'QR Code'].includes(paymentMethod))
+      return res.status(400).json({ message: 'Invalid payment method.' });
+    const order = await Order.findOneAndUpdate({
+      _id: req.params.id, customer: req.user._id, status: 'Completed', isPaid: false,
+      paymentStatus: { $in: ['Pending', 'Failed'] }
+    }, { paymentMethod }, { returnDocument: 'after' });
+    if (!order) return res.status(409).json({ message: 'Payment method cannot be changed.' });
     const populatedOrder = await Order.findById(order._id)
       .populate("customer", "name email")
       .populate("chef", "name")
@@ -183,4 +148,4 @@ const paymentStatus = async (req, res) => {
   }
 };
 
-module.exports = { createOrder, customerBooking, orderHistory, getOrderDetails, expireOrder, paymentStatus };
+module.exports = { cancelOrder, createOrder, customerBooking, orderHistory, getOrderDetails, expireOrder, paymentStatus };
