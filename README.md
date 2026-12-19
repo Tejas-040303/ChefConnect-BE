@@ -6,6 +6,10 @@ The repository holds three parts: the Express/MongoDB **backend**, the **fronten
 
 ---
 
+## Run all checks
+
+With dependencies installed, run `node e2e/check.mjs` from the project root. Open `e2e/reports/latest.html` or share `e2e/reports/latest.txt`. See [setup and test coverage](e2e/README.md).
+
 ## Roles
 
 | Role | What they can do |
@@ -105,7 +109,7 @@ The server checks the account's active status and role on protected HTTP request
 
 Recovery requires `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_SECURE`, `EMAIL_USER`, `EMAIL_PASS`, `EMAIL_FROM` and the correct `FRONTEND_URL`. The emailed link and OTP share a ten-minute deadline. A successful OTP exchange replaces the original link with a one-time reset token. Five incorrect codes disable OTP verification for that request. API rate limits are per server process.
 
-Run `node --test e2e/auth.test.cjs e2e/admin.test.cjs` from the repository root with backend and e2e dependencies installed. The tests use temporary databases and simulated email. See [browser tests](e2e/README.md) for the two-role checkout.
+Run `node --test e2e/auth.test.cjs e2e/admin.test.cjs` from the repository root with backend and e2e dependencies installed. The tests use temporary databases and simulated email. See [browser tests](e2e/README.md) for the customer, chef and admin journey.
 
 ### Profiles and menus
 

@@ -1,4 +1,22 @@
-# ChefConnect two-person checkout
+# ChefConnect regression checks
+
+Run this from the repository root after pulling changes.
+
+```powershell
+node e2e/check.mjs
+```
+
+This runs backend unit tests, admin, authentication and profile API suites, a fresh React production build and the Chromium journey with generated accounts. It works alongside your development servers. The temporary build is removed afterward. No manual credentials or running servers are needed. On a fresh checkout, run `npm ci --prefix backend`, `npm ci --prefix frontend` and `npm ci --prefix e2e` first. Use Node 22.20 or newer. Initial downloads of Chromium and MongoDB need internet access.
+
+## Read the result
+
+- Upload **e2e/reports/latest.txt** for diagnosis. It contains the revision, test names, results, timings, failure categories and available source locations. Avoid sharing raw terminal logs or .env files.
+- Open **e2e/reports/latest.html** in a browser to read or print to PDF. **latest.json** has the same data for scripts.
+- Each run replaces the three ignored files. Copy the report before running again if you need a historical record. Check the timestamp if you interrupted a run.
+- The command returns 0 only for a complete pass. API and backend suites continue independently after failures. Build failure skips the browser journey. A failed browser step skips dependent steps. Counts include the build, parent tests and individual subtests. Compiler warnings are visible in the terminal.
+- For a detailed local failure trace run `node --test e2e/profile.test.cjs` or the other affected suite from the root. For browser failures use the interactive run below.
+
+## Watch the browser journey separately
 
 Use Node 22.20+. Run these commands from the repository root in PowerShell for the first run.
 
@@ -14,20 +32,20 @@ npm test
 
 The first run also downloads a MongoDB binary. Refresh the frontend build after changing the React code. Later runs only need `npm test` from this directory. Enter two different **test** email addresses and separate disposable passwords. Accept the example addresses with Enter. The password prompts are masked. The screens show the signup email addresses. Never use live credentials.
 
-The left Chromium window plays the customer and the right plays the chef. Window placement depends on the desktop. The terminal lists each action. For unattended testing run `npm test -- --headless --generated`. A nonzero exit indicates failure. Open `last-run.html` for the role, result and duration of each step. `last-run.json` provides the same data for scripts. Both files are replaced on every run.
+Chromium opens separate customer, chef and admin windows. Window placement depends on the desktop. The terminal lists each action. For unattended testing run `npm test -- --headless --generated`. A nonzero exit indicates failure. Open `last-run.html` for the role, result and duration of each step. `last-run.json` provides the same data for scripts. Both files are replaced on every run.
 
 ## What counts as a pass
 
 - Both people sign up, try the other role’s dashboard, verify the redirect, log out, check that signed-out access is blocked and log in again.
 - The customer saves contact data and changes the address. The chef creates a Monday schedule and paneer dish, edits the bio, saves a second edit with zero experience and a new dish price, then reloads. Signup creates the base profile documents.
 - Both chef forms reject a negative dish price and overlapping Monday shifts. The dashboard also checks reversed hours, zero capacity, server-side validation recovery and availability after a reload.
-- The test approves its own chef in temporary MongoDB. Admin login and review are outside this test.
+- The test creates a disposable admin through the API. The admin signs in through the UI, verifies the chef, signs out and checks restricted access.
 - The customer finds that chef, chooses the dish and a future Monday slot and submits a booking. The chef accepts and completes the same order.
-- The customer reports a simulated cash payment. The chef acknowledges receipt. The test checks the stored order transitions and the customer receipt. No money moves. Razorpay, UPI, email delivery and file uploads are outside this test.
+- The customer reports a simulated cash payment. The chef acknowledges receipt. The test checks the stored order transitions and the customer receipt. No money moves. The customer uploads, replaces and removes a photo. The chef uploads a profile photo and QR image. Real Cloudinary storage, Razorpay, UPI and live email delivery are outside this test.
 
 ## Isolation
 
-The test uses separate random ports and rewrites the built-in localhost API address in memory for this run. The runner starts a fresh local MongoDB instance, a loopback-only backend and a static server for the built React app. It uses a random JWT secret and redirects outbound mail to an in-memory transport. The backend runs without loading development .env files. The database and browser sessions are discarded when the run finishes. No signup details are written to the report.
+The test uses separate random ports and rewrites the built-in localhost API address in memory for this run. The runner starts a fresh local MongoDB instance, a loopback-only backend and a static server for the built React app. It uses a random JWT secret and redirects outbound mail to an in-memory transport. The browser backend runs without loading development .env files and replaces Cloudinary with an in-memory adapter. The database and browser sessions are discarded when the run finishes. No signup details are written to the report.
 
 ## Profile API tests
 

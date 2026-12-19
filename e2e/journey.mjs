@@ -21,7 +21,9 @@ async function save(p, path, action = () => submit(p)) {
   if (!path.startsWith("/auth/")) return r.json();
 }
 
-export async function journey(customer, chef, accounts, db, step) {
+export function journey(customer, chef, admin, accounts, db, { api, bootstrap }) {
+  const plan = [];
+  const step = (title, action) => plan.push({ title, action });
   const updatedDishPrice = 240;
   async function rejectedEdit(message) {
     await submit(chef);
@@ -33,6 +35,19 @@ export async function journey(customer, chef, accounts, db, step) {
       await chef.getByLabel("Monday " + field + " " + index, { exact: true }).fill(String(value));
     }
   }
+  async function image(page, selector, color) {
+    const base64 = await page.evaluate(value => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 16;
+      const context = canvas.getContext("2d");
+      context.fillStyle = value;
+      context.fillRect(0, 0, 16, 16);
+      return canvas.toDataURL().split(",")[1];
+    }, color);
+    await page.locator(selector).setInputFiles({
+      name: "fixture.png", mimeType: "image/png", buffer: Buffer.from(base64, "base64"),
+    });
+  }
   const users = db.collection("users");
   const orders = db.collection("orders");
   for (const [role, p] of [
@@ -40,7 +55,7 @@ export async function journey(customer, chef, accounts, db, step) {
     ["Chef", chef],
   ]) {
     const credentials = accounts[role];
-    await step(role + " • sign up", async () => {
+    step(role + " • sign up", async () => {
       await p.goto("/signup");
       await p.selectOption("[name=role]", role);
       await fields(p, { name: role + " Demo", ...credentials });
@@ -48,7 +63,7 @@ export async function journey(customer, chef, accounts, db, step) {
       await save(p, "/auth/signup");
       await p.waitForURL("**/" + role.toLowerCase() + "/**");
     });
-    await step(role + " • check role redirect and sign out", async () => {
+    step(role + " • check role redirect and sign out", async () => {
       const home = "/" + role.toLowerCase() + "/";
       await p.goto(role === "Chef" ? "/customer/" : "/chef/");
       await p.waitForURL("**" + home);
@@ -61,7 +76,7 @@ export async function journey(customer, chef, accounts, db, step) {
       await p.goto(home);
       await p.waitForURL("**/login");
     });
-    await step(role + " • sign in from a clean session", async () => {
+    step(role + " • sign in from a clean session", async () => {
       await p.goto("/login");
       await p.selectOption("select", role);
       await fields(p, credentials);
@@ -75,10 +90,25 @@ export async function journey(customer, chef, accounts, db, step) {
       await p.waitForURL("**/" + role.toLowerCase() + "/**");
     });
   }
-  const buyer = await users.findOne({ role: "Customer" });
-  const cook = await users.findOne({ role: "Chef" });
+  let buyer, cook;
+  step("Admin • create a disposable admin and sign in", async () => {
+    buyer = await users.findOne({ role: "Customer" });
+    cook = await users.findOne({ role: "Chef" });
+    const signup = await admin.request.post(api + "/admin/signup", {
+      headers: { "X-Admin-Request": "1" },
+      data: { ...accounts.Admin, passkey: bootstrap, name: "Admin Demo" },
+    });
+    assert.equal(signup.status(), 201);
+    await admin.goto("/admin/track-user");
+    await admin.waitForURL("**/admin-login");
+    await fields(admin, accounts.Admin);
+    await submit(admin);
+    await admin.waitForURL("**/admin/");
+    await text(admin, "Track User").click();
+    await admin.getByRole("row").filter({ hasText: "Chef Demo" }).getByText("Unverified", { exact: true }).waitFor();
+  });
   for (const address of ["12 Test Road", "18 Test Road"]) {
-    await step(
+    step(
       "Customer • " +
         (address.startsWith("12") ? "create" : "update") +
         " profile",
@@ -86,10 +116,16 @@ export async function journey(customer, chef, accounts, db, step) {
         await customer.goto("/customer/profile");
         await button(customer, "Edit Profile");
         const deliveryInstructions = address.startsWith("12") ? "#".repeat(200) : "";
+        if (deliveryInstructions) {
+          await customer.selectOption("[name=preference]", "Vegetarian");
+          for (const cuisine of ["Indian", "Thai", "Italian"]) await text(customer, cuisine).click();
+          assert.ok(await customer.getByRole("checkbox", { name: "Mexican" }).isDisabled());
+        }
         await fields(customer, { phone: "9876543210", address, deliveryInstructions });
         await save(customer, "/customerprofile/me");
         await customer.reload();
         await customer.getByText(address).waitFor();
+        await text(customer, "Vegetarian").waitFor();
         const card = customer.getByTestId("personal-info");
         await card.getByText(deliveryInstructions || "None", { exact: true }).waitFor();
         await card.getByText(deliveryInstructions.length + "/200 characters", { exact: true }).waitFor();
@@ -112,7 +148,29 @@ export async function journey(customer, chef, accounts, db, step) {
       },
     );
   }
-  await step("Chef • create profile, Monday slot and dish", async () => {
+  let previousImage;
+  for (const action of ["upload", "replace", "remove"]) {
+    step("Customer • " + action + " profile photo and reload", async () => {
+      await button(customer, "Edit Profile");
+      if (action === "remove") await button(customer, "Remove Photo");
+      else await image(customer, "#image-upload", action === "upload" ? "red" : "blue");
+      await save(customer, "/customerprofile/me");
+      await customer.reload();
+      await text(customer, "Customer Demo").waitFor();
+      const stored = await users.findOne({ _id: buyer._id });
+      const picture = customer.getByRole("img", { name: "Customer Demo", exact: true });
+      if (action === "remove") {
+        assert.equal(stored.img, "");
+        assert.equal(await picture.count(), 0);
+      } else {
+        await picture.waitFor();
+        assert.ok(stored.img && stored.img !== previousImage);
+        assert.equal(await picture.getAttribute("src"), stored.img);
+        previousImage = stored.img;
+      }
+    });
+  }
+  step("Chef • create profile, Monday slot and dish", async () => {
     await chef.goto("/chef/chef-profile");
     await button(chef, "Edit Profile");
     await fields(chef, {
@@ -153,10 +211,12 @@ export async function journey(customer, chef, accounts, db, step) {
     assert.equal(doc.schedule[0].isWorking, true);
     assert.equal(doc.dishes.length, 1);
   });
-  await step("Chef • update profile and reload", async () => {
+  step("Chef • update profile and reload", async () => {
     await chef.goto("/chef/profile");
     await button(chef, "Edit Profile");
     await fields(chef, { bio: "Mumbai home kitchen" });
+    await image(chef, 'input[type=file]:not([name=qrCodeImage])', "green");
+    await image(chef, '[name=qrCodeImage]', "purple");
     await save(chef, "/chefhprofile/me");
     await button(chef, "Edit Profile");
     await chef.getByText("Sunday", { exact: true }).first().waitFor();
@@ -174,11 +234,12 @@ export async function journey(customer, chef, accounts, db, step) {
     await chef.reload();
     await chef.getByText("Mumbai home kitchen").waitFor();
     const updated = await users.findOne({ _id: cook._id });
+    assert.ok(updated.profileImage && updated.qrCodeImage && updated.profileImage !== updated.qrCodeImage);
     assert.equal(updated.experience, 0);
     assert.equal(updated.dishes.length, 1);
     assert.equal((await db.collection("dishes").findOne({ _id: updated.dishes[0] })).price, updatedDishPrice);
   });
-  await step("Chef • reject conflicting shifts, correct and save without refreshing", async () => {
+  step("Chef • reject conflicting shifts, correct and save without refreshing", async () => {
     await button(chef, "Edit Profile");
     await setSlot(2, "11:00", "13:00", 3);
     await rejectedEdit(/overlaps/);
@@ -199,17 +260,17 @@ export async function journey(customer, chef, accounts, db, step) {
     await text(chef, "Available for Orders").click();
     await save(chef, "/chefhprofile/me");
   });
-  await step(
-    "Setup • approve only the test chef in temporary MongoDB",
-    async () => {
-      const r = await users.updateOne(
-        { _id: cook._id, role: "Chef" },
-        { $set: { isVerified: true } },
-      );
-      assert.equal(r.matchedCount, 1);
-    },
-  );
-  await step("Customer • find verified chef and open booking", async () => {
+  step("Admin • verify the chef, sign out and check access", async () => {
+    const row = admin.getByRole("row").filter({ hasText: "Chef Demo" });
+    await row.getByRole("button", { name: "Verify", exact: true }).click();
+    await row.getByText("Verified", { exact: true }).waitFor();
+    assert.equal((await users.findOne({ _id: cook._id })).isVerified, true);
+    await button(admin, "Logout");
+    await admin.waitForURL("**/admin-login");
+    await admin.goto("/admin/track-user");
+    await admin.waitForURL("**/admin-login");
+  });
+  step("Customer • find verified chef and open booking", async () => {
     await customer.goto("/customer/dashboard");
     await button(customer, "View Chef Demo's profile");
     await button(customer, "Book This Chef");
@@ -224,7 +285,7 @@ export async function journey(customer, chef, accounts, db, step) {
     assert.equal(current.isPaid, isPaid);
     assert.equal(current.total, order.total);
   }
-  await step("Customer • book Paneer Masala for next Monday", async () => {
+  step("Customer • book Paneer Masala for next Monday", async () => {
     const date = new Date();
     date.setUTCDate(date.getUTCDate() + 8 - date.getUTCDay());
     await fields(customer, {
@@ -242,21 +303,21 @@ export async function journey(customer, chef, accounts, db, step) {
     await check("Pending");
     await customer.waitForURL("**/booking-confirmation/*");
   });
-  await step("Chef • accept order", async () => {
+  step("Chef • accept order", async () => {
     await chef.goto("/chef/dashboard");
     await save(chef, "/accept/" + order._id, () =>
       button(chef, "Accept Order"),
     );
     await check("Confirmed");
   });
-  await step("Chef • mark order completed", async () => {
+  step("Chef • mark order completed", async () => {
     await chef.goto("/chef/order");
     await save(chef, "/complete/" + order._id, () =>
       button(chef, "Mark as Completed"),
     );
     await check("Completed");
   });
-  await step("Customer • confirm cash payment (simulation)", async () => {
+  step("Customer • confirm cash payment (simulation)", async () => {
     await customer.goto("/customer/booking/" + order._id);
     await button(customer, "Confirm Payment");
     await save(customer, "/direct_payment", () =>
@@ -264,7 +325,7 @@ export async function journey(customer, chef, accounts, db, step) {
     );
     await check("Completed", "Awaiting Verification");
   });
-  await step("Chef • acknowledge cash received", async () => {
+  step("Chef • acknowledge cash received", async () => {
     await chef.goto("/chef/order");
     await button(chef, "Payment Pending");
     await button(chef, "Verify Payment");
@@ -274,9 +335,10 @@ export async function journey(customer, chef, accounts, db, step) {
     );
     await check("Completed", "Completed", true);
   });
-  await step("Customer • confirm paid receipt after refresh", async () => {
+  step("Customer • confirm paid receipt after refresh", async () => {
     await customer.goto("/customer/booking/" + order._id);
     await text(customer, "Payment Completed").waitFor();
     assert.equal(await orders.countDocuments(), 1);
   });
+  return plan;
 }
