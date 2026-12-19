@@ -82,10 +82,10 @@ const getOrderDetails = async (req, res) => {
 
 const acceptOrder = async (req, res) => {
   try {
-    const order = await Order.findByIdAndUpdate(
-      req.params.id,
+    const order = await Order.findOneAndUpdate(
+      { _id: req.params.id, chef: req.user._id, status: "Pending" },
       { status: "Confirmed" },
-      { new: true }
+      { returnDocument: "after" }
     )
       .populate("customer", "name email")
       .populate("chef", "name")
@@ -130,10 +130,10 @@ const acceptOrder = async (req, res) => {
 
 const rejectOrder = async (req, res) => {
   try {
-    const order = await Order.findByIdAndUpdate(
-      req.params.id,
+    const order = await Order.findOneAndUpdate(
+      { _id: req.params.id, chef: req.user._id, status: "Pending" },
       { status: "Rejected" },
-      { new: true }
+      { returnDocument: "after" }
     )
       .populate("customer", "name email")
       .populate("chef", "name")
@@ -181,7 +181,7 @@ const completeOrder = async (req, res) => {
     const order = await Order.findById(req.params.id);
     if (!order) return res.status(404).json({ message: "Order not found" });
 
-    if (order.chef.toString() !== req.user._id) {
+    if (order.chef.toString() !== String(req.user._id)) {
       return res.status(403).json({
         message: "Not authorized to update this order"
       });

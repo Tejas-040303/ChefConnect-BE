@@ -18,7 +18,7 @@ async function save(p, path, action = () => submit(p)) {
     action(),
   ]);
   assert.ok(r.ok(), path + " HTTP " + r.status());
-  return r.json();
+  if (!path.startsWith("/auth/")) return r.json();
 }
 
 export async function journey(customer, chef, accounts, db, step) {
@@ -36,13 +36,30 @@ export async function journey(customer, chef, accounts, db, step) {
       if (role === "Chef") await fields(p, { location: "Mumbai" });
       await save(p, "/auth/signup");
       await p.waitForURL("**/" + role.toLowerCase() + "/**");
-      await p.evaluate(() => localStorage.clear());
+    });
+    await step(role + " • check role redirect and sign out", async () => {
+      const home = "/" + role.toLowerCase() + "/";
+      await p.goto(role === "Chef" ? "/customer/" : "/chef/");
+      await p.waitForURL("**" + home);
+      const [response] = await Promise.all([
+        p.waitForResponse(r => r.url().endsWith("/auth/logout") && r.request().method() === "POST"),
+        text(p, "Logout").click(),
+      ]);
+      assert.equal(response.status(), 204);
+      await p.waitForURL("**/login");
+      await p.goto(home);
+      await p.waitForURL("**/login");
     });
     await step(role + " • sign in from a clean session", async () => {
       await p.goto("/login");
       await p.selectOption("select", role);
       await fields(p, credentials);
-      const { user } = await save(p, "/auth/login");
+      const [session] = await Promise.all([
+        p.waitForResponse(r => r.url().endsWith("/auth/me") && r.request().method() === "GET"),
+        save(p, "/auth/login"),
+      ]);
+      assert.equal(session.status(), 200);
+      const user = await session.json();
       assert.equal(user.role, role);
       await p.waitForURL("**/" + role.toLowerCase() + "/**");
     });

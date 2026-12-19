@@ -96,3 +96,13 @@ Use `http://localhost:3000` locally. Set `FRONTEND_URL` to the exact frontend or
 All admin API calls require the `X-Admin-Request: 1` header. Management routes also require the HttpOnly session cookie. Public contact submissions use `POST /contact/queries`.
 
 Run `node --test e2e/admin.test.cjs` from the repository root after installing backend and e2e dependencies. This test starts a disposable MongoDB instance and may download its binary on first use.
+
+### Customer and chef access
+
+Set a strong random `JWT_SECRET` in `backend/.env`. Existing customers and chefs must sign in again after this update. Each account has one active 24-hour bearer session. The browser keeps the JWT in local storage for compatibility, so same-origin JavaScript can read it. Use HTTPS and WSS in deployment. Session hashes are stored in MongoDB. Sign-in replaces the previous session. Logout, password changes, recovery and account deletion revoke access.
+
+The server checks the account's active status and role on protected HTTP requests and WebSocket authentication. Unverified chefs can sign in to finish their profile. Customers submit payment for confirmation. The assigned chef acknowledges receipt. This does not verify settlement with a payment provider.
+
+Recovery requires `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_SECURE`, `EMAIL_USER`, `EMAIL_PASS`, `EMAIL_FROM` and the correct `FRONTEND_URL`. The emailed link and OTP share a ten-minute deadline. A successful OTP exchange replaces the original link with a one-time reset token. Five incorrect codes disable OTP verification for that request. API rate limits are per server process.
+
+Run `node --test e2e/auth.test.cjs e2e/admin.test.cjs` from the repository root with backend and e2e dependencies installed. The tests use temporary databases and simulated email. See [browser tests](e2e/README.md) for the two-role checkout.

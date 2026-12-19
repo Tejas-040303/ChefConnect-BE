@@ -107,19 +107,8 @@ const getOrderDetails = async (req, res) => {
 
 const expireOrder = async (req, res) => {
   try {
-    const order = await Order.findById(req.params._id);
-    const customerId = String(order.customer._id || order.customer);
-    const userId = String(req.user._id || req.user.id);
-    if (customerId !== userId) {
-      return res.status(403).json({ message: "Not authorized to update this order" });
-    }
-    if (!order) {
-      return res.status(404).json({ message: "Order not found" });
-    }
-
-    if (order.customer.toString() !== req.user._id) {
-      return res.status(403).json({ message: "Not authorized to update this order" });
-    }
+    const order = await Order.findOne({ _id: req.params.id, customer: req.user._id });
+    if (!order) return res.status(404).json({ message: "Order not found" });
 
     if (order.status !== "Pending") {
       return res.status(400).json({ message: "Only pending orders can be expired" });
@@ -155,6 +144,9 @@ const expireOrder = async (req, res) => {
 const paymentStatus = async (req, res) => {
   try {
     const { paymentMethod, paymentStatus, isPaid } = req.body;
+    if (isPaid !== undefined || paymentStatus !== undefined) {
+      return res.status(403).json({ message: "Chef confirmation required" });
+    }
     const order = await Order.findById(req.params.id);
     
     if (!order) return res.status(404).json({ message: "Order not found" });
@@ -168,8 +160,7 @@ const paymentStatus = async (req, res) => {
     }
     
     order.paymentMethod = paymentMethod || order.paymentMethod;
-    order.paymentStatus = paymentStatus || order.paymentStatus;
-    order.isPaid = isPaid !== undefined ? isPaid : order.isPaid;
+
     
     await order.save();
     

@@ -18,6 +18,10 @@ const submitReview = async (req, res) => {
       return res.status(403).json({ message: 'Not authorized to review this order' });
     }
 
+    if (String(order.chef) !== chefId) {
+      return res.status(403).json({ message: 'Reviews must refer to the chef on this order' });
+    }
+
     // Check if payment is completed
     if (order.paymentStatus !== 'Completed') {
       return res.status(400).json({ message: 'Cannot review an order before payment is completed' });

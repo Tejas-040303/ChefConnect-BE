@@ -1,123 +1,108 @@
-// src/context/AuthContext.jsx
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { Navigate } from 'react-router-dom';
+import { jwtDecode } from 'jwt-decode';
 import axios from 'axios';
 
-// Create context
 const AuthContext = createContext();
+export const useAuth = () => useContext(AuthContext);
+const api = 'http://localhost:8080';
 
-// Custom hook to use the auth context
-export const useAuth = () => {
-  return useContext(AuthContext);
-};
+function clearSession() {
+  for (const key of ['token', 'role', 'user', 'resetToken']) localStorage.removeItem(key);
+}
 
-// Provider component
-export const AuthProvider = ({ children }) => {
+export function startSession(token, path) {
+  clearSession();
+  localStorage.setItem('token', token);
+  window.location.replace(path);
+}
+
+export async function logout(event) {
+  event?.preventDefault();
+  try {
+    await axios.post(api + '/comman/auth/logout');
+  } catch (err) {
+    if (err.response?.status !== 401) {
+      window.alert('Could not end the session. Please retry.');
+      return;
+    }
+  }
+  clearSession();
+  window.location.replace('/login');
+}
+
+// Never attach a user credential to unrelated services or the admin API.
+function protectedRequest(config) {
+  const url = new URL(config.url, window.location.origin);
+  return url.origin === api && /^\/(chef|customer|api\/chat|comman\/auth\/(me|logout))(\/|$)/.test(url.pathname);
+}
+axios.interceptors.request.use(config => {
+  const token = localStorage.getItem('token');
+  if (token && protectedRequest(config)) config.headers.Authorization = 'Bearer ' + token;
+  return config;
+});
+axios.interceptors.response.use(response => {
+  if (protectedRequest(response.config) && /\/settings\/(password|delete-request)$/.test(response.config.url)) {
+    clearSession();
+    window.location.replace('/login');
+  }
+  return response;
+}, error => {
+  const config = error.config;
+  if (error.response?.status === 401 && config && protectedRequest(config) &&
+      config.headers.Authorization === 'Bearer ' + localStorage.getItem('token')) {
+    clearSession();
+    if (/^\/(chef|customer)(\/|$)/.test(window.location.pathname)) window.location.replace('/login');
+  }
+  return Promise.reject(error);
+});
+
+export function RoleRoute({ role, children }) {
+  const { loading, user, error } = useAuth();
+  if (loading) return <p>Checking your session…</p>;
+  if (error) return <p>Could not check your session. Reload to retry.</p>;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role !== role) return <Navigate to={user.role === 'Chef' ? '/chef/' : '/customer/'} replace />;
+  return children;
+}
+
+export function AuthProvider({ children }) {
+  const [token] = useState(() => localStorage.getItem('token'));
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('token') || null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  // Set authorization header for all requests
+  const [loading, setLoading] = useState(Boolean(token));
+  const [error, setError] = useState(false);
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    console.log('Token:', token);
-    if (token) {
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    } else {
-      delete axios.defaults.headers.common['Authorization'];
-    }
-  }, [token]);
-
-  // Fetch current user on mount or token change
-  useEffect(() => {
-    const fetchUser = async () => {
-      if (!token) {
-        setLoading(false);
-        return;
-      }
-
-      try {
-        const response = await axios.get('http://localhost:8080/comman/auth/me');
-        setUser(response.data);
-        setError(null);
-      } catch (err) {
-        console.error('Failed to fetch user:', err);
-        setError('Authentication failed');
-        // Clear invalid token
-        if (err.response && (err.response.status === 401 || err.response.status === 403)) {
-          logout();
-        }
-      } finally {
-        setLoading(false);
-      }
+    const sync = event => {
+      if (event.key === 'token' || event.key === null) window.location.reload();
     };
-
-    fetchUser();
+    window.addEventListener('storage', sync);
+    const controller = new AbortController();
+    let timer;
+    if (token) {
+      axios.get(api + '/comman/auth/me', { signal: controller.signal }).then(({ data }) => {
+        setUser(data);
+        timer = setTimeout(() => {
+          if (token === localStorage.getItem('token')) {
+            clearSession();
+            window.location.reload();
+          }
+        }, jwtDecode(token).exp * 1000 - Date.now());
+      }).catch(err => {
+        if (!controller.signal.aborted && err.response?.status !== 401) setError(true);
+      }).finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    }
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      window.removeEventListener('storage', sync);
+    };
   }, [token]);
 
-  // Login function
-  const login = async (email, password) => {
-    try {
-      setLoading(true);
-      const response = await axios.post('http://localhost:8080/comman/auth/login', { email, password });
-
-      const { jwtToken: newToken, user: userData } = response.data;
-
-      // Save token to localStorage
-      localStorage.setItem('token', newToken);
-      console.log('Token set in localStorage:', newToken);
-      setToken(newToken);
-      setUser(userData);
-      setError(null);
-      return userData;
-    } catch (err) {
-      console.error('Login error:', err);
-      const errorMessage = err.response?.data?.message || 'Login failed';
-      setError(errorMessage);
-      throw new Error(errorMessage);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Signup function
-  const signup = async (userData) => {
-    try {
-      setLoading(true);
-      const response = await axios.post('http://localhost:8080/comman/auth/signup', userData);
-      return response.data;
-    } catch (err) {
-      console.error('Signup error:', err);
-      const errorMessage = err.response?.data?.message || 'Signup failed';
-      setError(errorMessage);
-      throw new Error(errorMessage);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Logout function
-  const logout = () => {
-    localStorage.removeItem('token');
-    setToken(null);
-    setUser(null);
-  };
-
-  const value = {
-    user,
-    token,
-    loading,
-    error,
-    login,
-    signup,
-    logout
-  };
-
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
-};
+  return <AuthContext.Provider value={{ user, token: user ? token : null, loading, error, logout }}>
+    {children}
+  </AuthContext.Provider>;
+}
 
 export default AuthContext;

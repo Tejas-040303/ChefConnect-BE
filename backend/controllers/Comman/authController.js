@@ -2,7 +2,8 @@
 const User = require('../../models/Comman/UserSchema');
 const Chef = require('../../models/Chef/ChefSchema');
 const Customer = require('../../models/Customer/CustomerSchema');
-const jwt = require('jsonwebtoken');
+const bcrypt = require('bcrypt');
+const { issueSession, closeSessions, digest, validEmail, validRole, validPassword, passwordMessage } = require('../../middleware/validate');
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const dotenv = require("dotenv");
@@ -41,8 +42,7 @@ const signup = async (req, res) => {
 
     await newUser.save();
 
-    // Generate JWT token (adjust secret & expiration as needed)
-    const token = jwt.sign({ _id: newUser._id, role: newUser.role }, process.env.JWT_SECRET, { expiresIn: '1d' });
+    const token = await issueSession(newUser);
     const redirectUrl = role === 'Chef' ? '/chef/profile' : '/customer/profile';
 
     return res.status(201).json({
@@ -61,17 +61,10 @@ const signup = async (req, res) => {
 const login = async (req, res) => {
   try {
     const { email, password, role } = req.body;
-    const user = await User.findOne({ email, role });
-    if (!user) {
-      return res.status(400).json({ success: false, message: "Invalid email or role" });
-    }
-    const isMatch = await user.comparePassword(password);
-    if (!isMatch) {
-      return res.status(400).json({ success: false, message: "Invalid credentials" });
-    }
-
-    // Generate JWT token
-    const token = jwt.sign({ _id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '1d' });
+    const user = await User.findOne({ email, role, status: 'active' }).select('+password');
+    const matches = await bcrypt.compare(password, user?.password || dummyHash);
+    if (!user || !matches) return res.status(401).json({ message: 'Invalid email, password or role' });
+    const token = await issueSession(user);
     const redirectUrl = role === "Chef" ? "/chef/profile" : "/customer/profile";
     return res.status(200).json({
       success: true,
@@ -86,29 +79,14 @@ const login = async (req, res) => {
   }
 };
 
-const getCurrentUser = async (req, res) => {
-  try {
-    const user = await User.findById(req.user._id).select('-password');
-    if (!user) {
-      return res.status(404).json({ success: false, message: "User not found" });
-    }
-    res.status(200).json(user);
-  } catch (error) {
-    console.error('Get current user error:', error.name, error.code);
-    res.status(500).json({ success: false, message: "Server error"});
-  }
-};
-
-// Generate a 6-digit OTP
-const generateOTP = () => {
-  return Math.floor(100000 + Math.random() * 900000).toString();
-};
+const dummyHash = bcrypt.hashSync(crypto.randomBytes(32).toString('hex'), 10);
+const getCurrentUser = (req, res) => res.json(req.user);
 
 // Send email with OTP and reset link
 const sendPasswordResetEmail = async (email, otp, resetToken) => {
   // Create frontend reset URL
   const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password/${resetToken}`;
-  
+
   // Email content
   const mailOptions = {
     from: process.env.EMAIL_FROM || 'noreply@yourdomain.com',
@@ -134,160 +112,92 @@ const sendPasswordResetEmail = async (email, otp, resetToken) => {
   await transporter.sendMail(mailOptions);
 };
 
-const forgotPassword = async (req, res) => {
-  try {
-    const { email, role } = req.body;
-    
-    if (!email) {
-      return res.status(400).json({ success: false, message: "Email is required" });
-    }
+const clearRecovery = { resetPasswordToken: 1, resetPasswordOTP: 1, resetPasswordExpires: 1, resetAttempts: 1 };
+const otpHash = (email, otp) => crypto.createHmac('sha256', process.env.JWT_SECRET)
+  .update(email + ':' + otp).digest('hex');
+const secret = () => crypto.randomBytes(32).toString('hex');
 
-    // Find user by email (and role if provided)
-    const query = { email };
-    if (role) query.role = role;
-    
-    const user = await User.findOne(query);
-    if (!user) {
-      return res.status(404).json({ success: false, message: "User not found" });
-    }
-
-    // Generate OTP and resetToken
-    const otp = generateOTP();
-    const resetToken = crypto.randomBytes(32).toString('hex');
-    
-    // Set expiry to 10 minutes from now
-    const resetTokenExpiry = Date.now() + 10 * 60 * 1000;
-    
-    // Hash the token for security before storing in DB
-    const hashedToken = crypto
-      .createHash('sha256')
-      .update(resetToken)
-      .digest('hex');
-      
-    // Update user with reset information
-    user.resetPasswordToken = hashedToken;
-    user.resetPasswordOTP = otp;
-    user.resetPasswordExpires = resetTokenExpiry;
-    await user.save();
-    
-    // Send email with OTP and reset link
-    await sendPasswordResetEmail(user.email, otp, resetToken);
-    
-    res.status(200).json({ 
-      success: true, 
-      message: "Password reset email sent successfully"
-    });
-  } catch (error) {
-    console.error('Forgot password error:', error.name, error.code);
-    res.status(500).json({ 
-      success: false, 
-      message: "Server error"
-    });
+async function forgotPassword(req, res) {
+  const { email, role } = req.body || {};
+  if (!validEmail(email) || !validRole(role)) return res.sendStatus(400);
+  const address = email.trim().toLowerCase();
+  const otp = crypto.randomInt(100000, 1000000).toString();
+  const link = secret();
+  const user = await User.findOneAndUpdate({ email: address, role, status: 'active' }, {
+    $set: { resetPasswordToken: digest(link), resetPasswordOTP: otpHash(address, otp),
+      resetPasswordExpires: new Date(Date.now() + 600000), resetAttempts: 0 },
+  });
+  if (user) {
+    sendPasswordResetEmail(user.email, otp, link).catch(() => console.error('Recovery email delivery failed'));
   }
-};
+  res.json({ success: true, message: 'If your account is eligible, check your email.' });
+}
 
-const verifyOTP = async (req, res) => {
-  try {
-    const { email, otp } = req.body;
-    
-    if (!email || !otp) {
-      return res.status(400).json({ 
-        success: false, 
-        message: "Email and OTP are required" 
-      });
-    }
-    
-    const user = await User.findOne({
-      email,
-      resetPasswordOTP: otp,
-      resetPasswordExpires: { $gt: Date.now() }
-    });
-    
-    if (!user) {
-      return res.status(400).json({ 
-        success: false, 
-        message: "Invalid or expired OTP" 
-      });
-    }
-    
-    // OTP verified, generate a temporary token for password reset
-    const tempToken = jwt.sign(
-      { _id: user._id, email: user.email },
-      process.env.JWT_SECRET,
-      { expiresIn: '10m' }
-    );
-    
-    res.status(200).json({
-      success: true,
-      message: "OTP verified successfully",
-      tempToken
-    });
-  } catch (error) {
-    console.error('Verify OTP error:', error.name, error.code);
-    res.status(500).json({ 
-      success: false, 
-      message: "Server error"
-    });
+async function verifyOTP(req, res) {
+  const { email, otp } = req.body || {};
+  if (!validEmail(email) || typeof otp !== 'string' || !/^\d{6}$/.test(otp)) return res.sendStatus(400);
+  const address = email.trim().toLowerCase();
+  const filter = { email: address, status: 'active', resetPasswordExpires: { $gt: new Date() },
+    resetAttempts: { $lt: 5 }, resetPasswordOTP: { $exists: true } };
+  const tempToken = secret();
+  const user = await User.findOneAndUpdate({ ...filter, resetPasswordOTP: otpHash(address, otp) }, {
+    $set: { resetPasswordToken: digest(tempToken) }, $unset: { resetPasswordOTP: 1 },
+  });
+  if (!user) {
+    await User.updateOne(filter, { $inc: { resetAttempts: 1 } });
+    return res.status(400).json({ message: 'Invalid or expired OTP' });
   }
-};
+  res.json({ success: true, tempToken });
+}
 
-const resetPassword = async (req, res) => {
-  try {
-    const { token, password } = req.body;
-    
-    if (!token || !password) {
-      return res.status(400).json({ 
-        success: false, 
-        message: "Token and new password are required" 
-      });
-    }
-    
-    // Verify token
-    let decoded;
-    try {
-      decoded = jwt.verify(token, process.env.JWT_SECRET);
-    } catch (err) {
-      return res.status(400).json({ 
-        success: false, 
-        message: "Invalid or expired token" 
-      });
-    }
-    
-    // Find user by id
-    const user = await User.findById(decoded._id);
-    if (!user) {
-      return res.status(404).json({ 
-        success: false, 
-        message: "User not found" 
-      });
-    }
-    
-    // Update password and clear reset fields
-    user.password = password;
-    user.resetPasswordToken = undefined;
-    user.resetPasswordOTP = undefined;
-    user.resetPasswordExpires = undefined;
-    
-    await user.save();
-    
-    res.status(200).json({
-      success: true,
-      message: "Password reset successful"
-    });
-  } catch (error) {
-    console.error('Reset password error:', error.name, error.code);
-    res.status(500).json({ 
-      success: false, 
-      message: "Server error"
-    });
+async function replacePassword(filter, password) {
+  const hash = await bcrypt.hash(password, 10);
+  const user = await User.findOneAndUpdate({ ...filter, status: 'active' }, {
+    $set: { password: hash }, $unset: { ...clearRecovery, sessionHash: 1 },
+  });
+  if (user) closeSessions(user.id);
+  return user;
+}
+
+async function resetPassword(req, res) {
+  const { token, password } = req.body || {};
+  if (!validPassword(password)) return res.status(400).json({ message: passwordMessage });
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token) ||
+      !await replacePassword({ resetPasswordToken: digest(token), resetPasswordExpires: { $gt: new Date() } }, password)) {
+    return res.status(400).json({ message: 'Invalid or expired reset link' });
   }
-};
+  res.json({ success: true, message: 'Password updated. Please sign in again.' });
+}
 
-module.exports = { 
-  signup, 
-  login, 
-  getCurrentUser, 
-  forgotPassword,
-  verifyOTP,
-  resetPassword
-};
+async function changePassword(req, res) {
+  const { currentPassword, newPassword } = req.body || {};
+  if (!validPassword(newPassword)) return res.status(400).json({ message: passwordMessage });
+  const filter = { _id: req.user._id, sessionHash: req.sessionHash };
+  const user = await User.findOne(filter).select('+password');
+  if (!user || typeof currentPassword !== 'string' || !await user.comparePassword(currentPassword) ||
+      !await replacePassword(filter, newPassword)) {
+    return res.status(400).json({ message: 'Unable to verify current password' });
+  }
+  res.json({ message: 'Password updated. Please sign in again.' });
+}
+
+async function requestAccountDeletion(req, res) {
+  const result = await User.updateOne({ _id: req.user._id, sessionHash: req.sessionHash }, {
+    $set: { status: 'deleted' }, $unset: { ...clearRecovery, sessionHash: 1 },
+  });
+  if (!result.matchedCount) return res.sendStatus(401);
+  closeSessions(req.user.id);
+  res.json({ message: 'Account deletion request submitted' });
+}
+
+async function logout(req, res) {
+  await User.updateOne({ _id: req.user._id, sessionHash: req.sessionHash }, { $unset: { sessionHash: 1 } });
+  closeSessions(req.user.id, req.sessionHash);
+  res.sendStatus(204);
+}
+
+const handle = fn => (req, res) => fn(req, res).catch(() =>
+  res.status(503).json({ message: 'Authentication service unavailable' }));
+module.exports = { signup, login, getCurrentUser, forgotPassword: handle(forgotPassword),
+  verifyOTP: handle(verifyOTP), resetPassword: handle(resetPassword),
+  requestAccountDeletion: handle(requestAccountDeletion), changePassword: handle(changePassword), logout: handle(logout) };

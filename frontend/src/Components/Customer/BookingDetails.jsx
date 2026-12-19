@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { jwtDecode } from "jwt-decode";
 import { FaRupeeSign } from "react-icons/fa";
 
 const BookingDetails = () => {
@@ -66,7 +65,7 @@ const BookingDetails = () => {
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    console.log(token);
+
     if (!token) {
       setError("You are not logged in. Please log in to view your order.");
       setLoading(false);
@@ -105,10 +104,8 @@ const BookingDetails = () => {
     wsRef.current.onopen = () => {
       setTimeout(() => {
         try {
-          const decoded = jwtDecode(token);
-          const userId = decoded.id || decoded._id;
           if (wsRef.current?.readyState === WebSocket.OPEN) {
-            wsRef.current.send(JSON.stringify({ type: "AUTH", userId }));
+            wsRef.current.send(JSON.stringify({ type: "AUTH", token }));
           }
         } catch (err) {
           console.error("Error sending WebSocket message:", err);

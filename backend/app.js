@@ -53,6 +53,11 @@ app.use("/comman/userreviews", userReviewRoutes);
 app.use("/comman/auth", authRoutes);// it's in admin route folder as it is required there as well.
 app.use("/api/chat", chatRoute); 
 
+const { protect, authorizeRole, verifySession, sockets } = require('./middleware/validate');
+app.use('/chef', protect, authorizeRole('Chef'));
+app.use('/customer', protect, authorizeRole('Customer'));
+app.post('/chef/payment/verify_chef_payment', require('./controllers/Customer/paymentController').verifyChefPayment);
+
 // Chef routes
 app.use("/chef/chefprofile", chefProfileRoutes);
 app.use("/chef/chefhprofile", chefHProfileRoute);
@@ -84,7 +89,8 @@ connectDB().then(() => {
   server.listen(PORT, process.env.CHEF_BIND_HOST, () => {
     console.log(`Server running on port ${PORT}`);
   });
-  setInterval(() => handleExpiredOrders(), 60000);
+  const timer = setInterval(() => handleExpiredOrders(), 60000);
+  server.once("close", () => clearInterval(timer));
 });
 
 // WebSocket connection
@@ -103,23 +109,29 @@ global.orderSubscribers = orderSubscribers;
 wss.on('connection', (ws) => {
   let userId = null;
   
-  ws.on('message', (message) => {
+  const timeout = setTimeout(() => ws.close(1008), 10000);
+  let expiry;
+  let authenticating = false;
+  ws.on('message', async (message) => {
     try {
       const data = JSON.parse(message);
-      
-      // Authentication handling
       if (data.type === 'AUTHENTICATION' || data.type === 'AUTH') {
-        userId = data.userId || (data.token ? extractUserIdFromToken(data.token) : null);
-        
-        if (userId) {
-          connections.set(userId, ws);
-          console.log(`User ${userId} connected via WebSocket`);
-          // Store the userId directly on the websocket object for identification
-          ws.userId = userId;
-          sendPendingOrders(userId, ws);
-        }
+        if (userId || authenticating) return ws.close(1008);
+        authenticating = true;
+        const session = await verifySession(data.token);
+        if (!session || ws.readyState !== WebSocket.OPEN) return ws.close(1008);
+        clearTimeout(timeout);
+        expiry = setTimeout(() => ws.close(1008), session.expires - Date.now());
+        userId = session.user.id;
+        ws.userId = userId;
+        ws.sessionHash = session.sessionHash;
+        sockets.add(ws);
+        connections.set(userId, ws);
+        if (session.user.role === 'Chef') sendPendingOrders(userId, ws);
+        return;
       }
-      
+      if (!userId) return;
+
       // Chat typing notification - only send to the intended recipient
       if (data.type === 'CHAT_TYPING') {
         const recipientId = data.recipientId;
@@ -150,8 +162,11 @@ wss.on('connection', (ws) => {
   });
   
   ws.on('close', () => {
+    clearTimeout(timeout);
+    clearTimeout(expiry);
+    sockets.delete(ws);
     if (userId) {
-      connections.delete(userId);
+      if (connections.get(userId) === ws) connections.delete(userId);
       // Clean up any subscriptions
       for (const [orderId, subscribers] of orderSubscribers.entries()) {
         if (subscribers.has(ws)) {
@@ -165,18 +180,6 @@ wss.on('connection', (ws) => {
     }
   });
 });
-
-function extractUserIdFromToken(token) {
-  try {
-    // This is a placeholder - implement based on your token structure
-    const jwt = require('jsonwebtoken');
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    return decoded.id || decoded._id || decoded.userId;
-  } catch (error) {
-    console.error('Error extracting user ID from token:', error);
-    return null;
-  }
-}
 
 function broadcastPrivateMessage(senderId, recipientId, messageData) {
   const connections = global.connections;
@@ -209,7 +212,7 @@ async function handleMarkMessagesRead(userId, chatId) {
     const Chat = require('./models/Comman/chatSchema');
     await Chat.updateMany(
       { 
-        _id: chatId,
+        _id: chatId, users: userId,
         'messages.sender': { $ne: userId },
         'messages.read': false
       },

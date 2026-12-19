@@ -100,8 +100,8 @@ exports.createOrUpdateChefProfile = async (req, res) => {
       const parsedDishes = typeof dishes === "string" ? JSON.parse(dishes) : dishes;
       const dishPromises = parsedDishes.map(async (dish) => {
         if (dish._id) {
-          return await Dish.findByIdAndUpdate(
-            dish._id,
+          return await Dish.findOneAndUpdate(
+            { _id: dish._id, chef: chefId },
             {
               name: dish.name,
               description: dish.description,
@@ -126,6 +126,9 @@ exports.createOrUpdateChefProfile = async (req, res) => {
         }
       });
       const savedDishes = await Promise.all(dishPromises);
+      if (savedDishes.some(dish => !dish)) {
+        return res.status(404).json({ message: "Dish not found" });
+      }
       chef.dishes = savedDishes.map((dish) => dish._id);
     }
 
@@ -261,17 +264,11 @@ exports.displayOrUpdateChefProfile = async (req, res) => {
       if (updates.dishes && Array.isArray(updates.dishes)) {
         const dishPromises = updates.dishes.map(async (dish) => {
           if (dish._id) {
-            const existingDish = await Dish.findById(dish._id);
-            if (!existingDish) {
-              return null;
+            const fields = {};
+            for (const key of ['name', 'description', 'price', 'ingredients', 'category', 'subCategory']) {
+              if (dish[key] !== undefined) fields[key] = dish[key];
             }
-
-            if (dish.category && dish.subCategory) {
-              return await Dish.findByIdAndUpdate(dish._id, dish, {
-                new: !0,
-                runValidators: !0,
-              });
-            } else if (dish.category) {
+            if (dish.category && !dish.subCategory) {
               const subCategories = {
                 Veges: ["Paneer", "Aloo", "Gobi", "Bhindi", "Palak", "Mushroom", "Kofta", "Chole"],
                 Rotis: ["Tandoori Roti", "Naan", "Rumali Roti", "Paratha", "Bhakri", "Kulcha", "Missi Roti", "Puri"],
@@ -280,17 +277,12 @@ exports.displayOrUpdateChefProfile = async (req, res) => {
                 Desserts: ["Ice Cream", "Cake", "Pastry", "Pudding"],
                 Beverages: ["Tea", "Coffee", "Juice", "Smoothie"],
               };
-              dish.subCategory = subCategories[dish.category][0];
-              return await Dish.findByIdAndUpdate(dish._id, dish, {
-                new: !0,
-                runValidators: !0,
-              });
-            } else {
-              return await Dish.findByIdAndUpdate(dish._id, dish, {
-                new: !0,
-                runValidators: !0,
-              });
+              fields.subCategory = subCategories[dish.category][0];
             }
+            return Dish.findOneAndUpdate(
+              { _id: dish._id, chef: chefId }, { $set: fields },
+              { returnDocument: "after", runValidators: true }
+            );
           } else {
             return await Dish.create({
               name: dish.name,

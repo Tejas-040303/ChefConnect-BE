@@ -1,129 +1,92 @@
+const { rateLimit } = require('express-rate-limit');
 const jwt = require('jsonwebtoken');
+const crypto = require('node:crypto');
 const User = require('../models/Comman/UserSchema');
 
-// Validate required fields for signup
-const validateSignUp = (req, res, next) => {
-  const { name, email, password, role, location } = req.body;
-  if (!name || !email || !password || !role) {
-    return res.status(400).json({ message: 'Name, email, password, and role are required' });
+const digest = text => crypto.createHash('sha256').update(text).digest('hex');
+const validEmail = value => typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+const validRole = role => ['Chef', 'Customer'].includes(role);
+const validPassword = value => typeof value === 'string' && value.length >= 8 &&
+  Buffer.byteLength(value) <= 72 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /[^A-Za-z0-9\s]/.test(value);
+const passwordMessage = 'Use at least 8 characters with uppercase, lowercase and a special character (72 bytes maximum).';
+
+function validateLogin(req, res, next) {
+  const { email, password, role } = req.body || {};
+  if (!validEmail(email) || !validRole(role) || typeof password !== 'string' || !password) {
+    return res.status(400).json({ message: 'Valid email, password and role required' });
   }
-  if (role === 'Chef' && !location) {
-    return res.status(400).json({ message: 'Location is required for Chef' });
-  }
+  req.body.email = email.trim().toLowerCase();
   next();
-};
+}
 
-// Validate required fields for login
-const validateLogin = (req, res, next) => {
-  const { email, password } = req.body;
-  if (!email || !password) {
-    return res.status(400).json({ message: 'Email and password are required' });
+function validateSignUp(req, res, next) {
+  const { name, password, location, role } = req.body || {};
+  if (typeof name !== 'string' || name.trim().length < 3 || name.trim().length > 100 ||
+      (role === 'Chef' && (typeof location !== 'string' || !location.trim()))) {
+    return res.status(400).json({ message: 'Provide a valid name and a location for chefs' });
   }
-  next();
-};
+  if (!validPassword(password)) return res.status(400).json({ message: passwordMessage });
+  validateLogin(req, res, next);
+}
 
-// Middleware to protect routes
-const protect = async (req, res, next) => {
-  let token;
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-    try {
-      token = req.headers.authorization.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      req.user = await User.findById(decoded._id).select('-password');
-      if (!req.user) {
-        return res.status(401).json({ message: 'Not authorized, user not found' });
-      }
-      next();
-    } catch (error) {
-      res.status(401).json({ message: 'Not authorized, token failed' });
-    }
-  } else {
-    res.status(401).json({ message: 'Not authorized, no token' });
-  }
-};
+const audience = 'chefconnect-user';
+async function issueSession(user) {
+  const token = jwt.sign({ _id: user.id, role: user.role }, process.env.JWT_SECRET, {
+    algorithm: 'HS256', audience, expiresIn: '1d', jwtid: crypto.randomUUID(),
+  });
+  // A password change or suspension racing this login must win.
+  const result = await User.updateOne({
+    _id: user._id, password: user.password, status: 'active', role: user.role,
+  }, { $set: { sessionHash: digest(token), lastLogin: new Date() } });
+  if (!result.matchedCount) throw new Error('Account changed during login');
+  closeSessions(user.id);
+  return token;
+}
 
-const authenticateUser = async (req, res, next) => {
+async function verifySession(token) {
+  if (typeof token !== 'string') return null;
+  let claims;
   try {
-    const authHeader = req.headers.authorization;
-    
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({
-        success: false,
-        message: 'Authentication token is missing'
-      });
-    }
-    
-    const token = authHeader.split(' ')[1];
-    
-    // Fix: Use the correct field name from jwt payload
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    
-    // Fix: Use decoded.id or decoded._id depending on how you create tokens
-    const userId = decoded.id || decoded._id;
-    
-    if (!userId) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid token format'
-      });
-    }
-    
-    const user = await User.findById(userId);
-    
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: 'User not found'
-      });
-    }
-    
-    if (user.status !== 'active') {
-      return res.status(401).json({
-        success: false,
-        message: 'User account is inactive or suspended'
-      });
-    }
-    
-    req.user = user;
-    next();
-  } catch (error) {
-    if (error.name === 'TokenExpiredError') {
-      return res.status(401).json({
-        success: false,
-        message: 'Token has expired',
-        error: error.message
-      });
-    }
-    
-    return res.status(401).json({
-      success: false,
-      message: 'Invalid authentication token',
-      error: error.message
-    });
+    claims = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'], audience });
+  } catch { return null; }
+  if (!validRole(claims.role) || !claims.exp || !/^[a-f0-9]{24}$/.test(claims._id)) return null;
+  const sessionHash = digest(token);
+  const user = await User.findOne({ _id: claims._id, role: claims.role, status: 'active', sessionHash });
+  return user && { user, sessionHash, expires: claims.exp * 1000 };
+}
+
+const sockets = new Set();
+function closeSessions(id, hash) {
+  for (const socket of sockets) {
+    if (socket.userId === String(id) && (!hash || socket.sessionHash === hash)) socket.close(1008);
   }
+}
+
+async function protect(req, res, next) {
+  if (req.sessionHash) return next();
+  try {
+    const session = await verifySession(/^Bearer (\S+)$/i.exec(req.get('Authorization'))?.[1]);
+    if (!session) return res.status(401).json({ message: 'Please sign in again' });
+    req.user = session.user;
+    req.sessionHash = session.sessionHash;
+    res.set('Cache-Control', 'no-store');
+    next();
+  } catch {
+    res.status(503).json({ message: 'Session check unavailable' });
+  }
+}
+
+const authorizeRole = roles => (req, res, next) => {
+  if (!req.user) return res.sendStatus(401);
+  if (![roles].flat().includes(req.user.role)) return res.sendStatus(403);
+  next();
 };
 
-const authorizeRole = (roles) => {
-  return (req, res, next) => {
-      if (!req.user) {
-          return res.status(401).json({
-              success: false,
-              message: 'User not authenticated'
-          });
-      }
-      
-      // Convert roles to array if it's a single string
-      const allowedRoles = Array.isArray(roles) ? roles : [roles];
-      
-      if (!allowedRoles.includes(req.user.role)) {
-          return res.status(403).json({
-              success: false,
-              message: 'You do not have permission to access this resource'
-          });
-      }
-      
-      next();
-  };
-};
+const passwordLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 10, keyGenerator: req => req.user.id,
+  skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false,
+  message: { message: 'Too many attempts. Try again in 15 minutes.' },
+});
 
-module.exports = { validateSignUp, validateLogin, protect, authenticateUser, authorizeRole};
+module.exports = { passwordLimit, validateSignUp, validateLogin, protect, authenticateUser: protect, authorizeRole,
+  digest, validPassword, passwordMessage, validEmail, validRole, issueSession, verifySession, sockets, closeSessions };

@@ -3,11 +3,10 @@ const router = express.Router();
 const { protect } = require('../../middleware/validate');
 const customerSettingsController = require('../../controllers/Customer/customerSettingsController');
 
-// Change Password
-router.patch('/password', protect, customerSettingsController.changePassword);
-
-// Request Account Deletion
-router.post('/delete-request', protect, customerSettingsController.requestAccountDeletion);
+const auth = require('../../controllers/Comman/authController');
+const { passwordLimit } = require('../../middleware/validate');
+router.patch('/password', protect, passwordLimit, auth.changePassword);
+router.post('/delete-request', protect, auth.requestAccountDeletion);
 
 // Submit Complaint
 router.post('/complaint', protect, customerSettingsController.submitComplaint);

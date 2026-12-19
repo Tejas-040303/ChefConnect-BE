@@ -17,8 +17,7 @@ const PasswordReset = () => {
     if (token) {
       try {
         // This is a simple check, but a real validation would happen on the server
-        const tokenParts = token.split('.');
-        if (tokenParts.length !== 3) {
+        if (!/^[a-f0-9]{64}$/.test(token)) {
           setValidToken(false);
           setError("Invalid reset link");
         }
@@ -40,8 +39,8 @@ const PasswordReset = () => {
       return;
     }
     
-    if (password.length < 4) {
-      setError("Password must be at least 4 characters long");
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters long");
       setLoading(false);
       return;
     }
@@ -56,7 +55,7 @@ const PasswordReset = () => {
         setSuccess(true);
       }
     } catch (error) {
-      console.error("Password reset error:", error);
+
       setError(error.response?.data?.message || "Failed to reset password. The link may have expired.");
     } finally {
       setLoading(false);

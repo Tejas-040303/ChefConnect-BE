@@ -21,7 +21,7 @@ class WebSocketService {
   }
   
   connect(token) {
-    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+    if (this.socket && this.socket.readyState <= WebSocket.OPEN) {
       console.log("WebSocket already connected");
       return;
     }
@@ -43,7 +43,7 @@ class WebSocketService {
         this.currentUser = { id: userId }; // Store current user ID
         this.send(JSON.stringify({
           type: "AUTH",
-          userId
+          token
         }));
       }
       
@@ -85,7 +85,7 @@ class WebSocketService {
       this.isConnected = false;
       this.notifyListeners({ type: "DISCONNECT" });
       
-      if (event.code !== 1000) {
+      if (event.code !== 1000 && event.code !== 1008) {
         this.reconnectTimeout = setTimeout(() => {
           console.log("Attempting to reconnect WebSocket...");
           this.connect(token);

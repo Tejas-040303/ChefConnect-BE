@@ -1,5 +1,6 @@
+import { logout as handleLogout } from '../../contexts/AuthContext';
 import React from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { 
   MdHome,
   MdSpaceDashboard,
@@ -12,13 +13,9 @@ import {
 } from "react-icons/md";
 
 function BottomNavBar() {
-  const navigate = useNavigate();
 
-  // Handle logout
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    navigate('/');
-  };
+
+
 
   const navItems = [
     { path: "/customer/", icon: MdHome, label: "Home" },

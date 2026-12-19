@@ -59,9 +59,7 @@ const BookingConfirmation = () => {
 
     const ws = new WebSocket("ws://localhost:8080");
     ws.onopen = () => {
-      const decoded = jwtDecode(token);
-      const userId = decoded.id || decoded._id;
-      ws.send(JSON.stringify({ type: "AUTH", userId }));
+      ws.send(JSON.stringify({ type: "AUTH", token }));
     };
 
     ws.onmessage = (message) => {

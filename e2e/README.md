@@ -18,7 +18,7 @@ The left Chromium window plays the customer and the right plays the chef. Window
 
 ## What counts as a pass
 
-- Both people sign up and log in again with cleared browser storage.
+- Both people sign up, try the other role’s dashboard, verify the redirect, log out, check that signed-out access is blocked and log in again.
 - The customer saves contact data and changes the address. The chef creates a Monday schedule and paneer dish, edits the bio and reloads. Signup creates the base profile documents.
 - The test approves its own chef in temporary MongoDB. Admin login and review are outside this test.
 - The customer finds that chef, chooses the dish and a future Monday slot and submits a booking. The chef accepts and completes the same order.

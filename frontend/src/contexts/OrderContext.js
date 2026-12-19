@@ -1,3 +1,4 @@
+import { useAuth } from './AuthContext';
 import React, { createContext, useState, useEffect, useContext } from "react";
 import axios from "axios";
 import WebSocketService from './WebSocketService';
@@ -7,6 +8,7 @@ const OrderContext = createContext();
 export const useOrders = () => useContext(OrderContext);
 
 export const OrderProvider = ({ children }) => {
+  const { user, token } = useAuth();
   const [orders, setOrders] = useState([]);
   const [now, setNow] = useState(new Date());
   const [isConnected, setIsConnected] = useState(false);
@@ -21,11 +23,7 @@ export const OrderProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      console.error("No token found");
-      return;
-    }
+    if (!token || user?.role !== 'Chef') return;
 
     // Fetch orders initially
     fetchOrders(token);
@@ -53,9 +51,8 @@ export const OrderProvider = ({ children }) => {
     return () => {
       unsubscribe();
       connectionUnsubscribe();
-      // clearInterval(timer);
     };
-  }, []);
+  }, [user, token, wsService]);
   
   // WebSocket message handler for order-related messages
   const handleWebSocketMessage = (data) => {

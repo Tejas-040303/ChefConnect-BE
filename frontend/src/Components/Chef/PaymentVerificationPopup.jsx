@@ -6,7 +6,7 @@ const PaymentVerificationPopup = ({ payment, onClose, onVerified }) => {
     try {
       const token = localStorage.getItem('token');
       const response = await axios.post(
-        'http://localhost:8080/customer/cheforder/verify_chef_payment',
+        'http://localhost:8080/chef/payment/verify_chef_payment',
         {
           orderId: payment._id,
           verified

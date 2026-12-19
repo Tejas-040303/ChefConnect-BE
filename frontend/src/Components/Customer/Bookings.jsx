@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { jwtDecode } from 'jwt-decode';
 import { FaRupeeSign } from "react-icons/fa";
 
 const BookingProgress = ({ status, paymentStatus }) => {
@@ -124,8 +123,7 @@ const Bookings = () => {
 
     const ws = new WebSocket('ws://localhost:8080');
     ws.onopen = () => {
-      const decoded = jwtDecode(token);
-      ws.send(JSON.stringify({ type: 'AUTH', userId: decoded._id }));
+      ws.send(JSON.stringify({ type: 'AUTH', token }));
     };
 
     ws.onmessage = (message) => {

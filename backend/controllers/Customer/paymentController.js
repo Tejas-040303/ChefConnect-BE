@@ -45,41 +45,14 @@ const createOrder = asyncHandler(async (req, res) => {
   }
 });
 
-const verifyPayment = asyncHandler(async (req, res) => {
-  const { orderId } = req.body;
-  try {
-    const order = await Order.findById(orderId);
-    if (!order) {
-      return res.status(404).json({ success: false, message: 'Order not found' });
-    }
-    
-    if (order.customer.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ 
-        success: false, 
-        message: 'You are not authorized to verify this payment' 
-      });
-    }
-    
-    order.paymentStatus = 'Completed';
-    order.isPaid = true;
-    await order.save();
-    
-    res.status(200).json({ success: true, message: 'Payment verified successfully' });
-  } catch (error) {
-    console.error('Error verifying payment:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to verify payment', 
-      error: error.message 
-    });
-  }
-});
+// Customers can submit a payment, but only the assigned chef can confirm it.
+const verifyPayment = (req, res) => res.status(403).json({ message: 'Chef confirmation required' });
 
 const getPaymentDetails = asyncHandler(async (req, res) => {
   const orderId = req.params.id;
   try {
     const order = await Order.findById(orderId)
-      .select('paymentStatus isPaid total')
+      .select('customer chef paymentStatus isPaid total')
       .populate('chef', 'name');
     
     if (!order) {
@@ -155,7 +128,7 @@ const directPayment = asyncHandler(async (req, res) => {
 });
 
 const notifyChefPayment = asyncHandler(async (req, res) => {
-  const { orderId, chefId } = req.body;
+  const { orderId } = req.body;
   try {
     const order = await Order.findById(orderId)
       .populate('customer', 'name')
@@ -173,7 +146,7 @@ const notifyChefPayment = asyncHandler(async (req, res) => {
     }
     
     // Send notification to chef via WebSocket
-    const ws = req.app.locals.connections.get(chefId);
+    const ws = req.app.locals.connections.get(String(order.chef._id));
     if (ws) {
       ws.send(JSON.stringify({
         type: 'PAYMENT_NOTIFICATION',
@@ -232,11 +205,14 @@ const verifyChefPayment = asyncHandler(async (req, res) => {
       });
     }
     
+    if (typeof verified !== 'boolean' || order.paymentStatus !== 'Awaiting Verification') {
+      return res.status(400).json({ message: 'A pending payment and a verification decision are required' });
+    }
     if (verified) {
       order.paymentStatus = 'Completed';
       order.isPaid = true;
     } else {
-      order.paymentStatus = 'Rejected';
+      order.paymentStatus = 'Failed';
     }
     
     await order.save();
