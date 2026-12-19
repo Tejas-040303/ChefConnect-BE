@@ -23,6 +23,16 @@ async function save(p, path, action = () => submit(p)) {
 
 export async function journey(customer, chef, accounts, db, step) {
   const updatedDishPrice = 240;
+  async function rejectedEdit(message) {
+    await submit(chef);
+    await chef.getByRole("alert").filter({ hasText: message }).waitFor();
+    assert.equal(await chef.locator("button[type=submit]").isEnabled(), true);
+  }
+  async function setSlot(index, start, end, capacity) {
+    for (const [field, value] of Object.entries({ start, end, capacity })) {
+      await chef.getByLabel("Monday " + field + " " + index, { exact: true }).fill(String(value));
+    }
+  }
   const users = db.collection("users");
   const orders = db.collection("orders");
   for (const [role, p] of [
@@ -107,6 +117,14 @@ export async function journey(customer, chef, accounts, db, step) {
     await chef.getByPlaceholder("Price").fill("250");
     await chef.getByPlaceholder("Description").fill("Fresh paneer curry");
     await chef.getByPlaceholder("Ingredients (comma-separated)").fill("Paneer");
+    await chef.getByPlaceholder("Price").fill("-10");
+    await rejectedEdit(/greater than zero/);
+    await chef.getByPlaceholder("Price").fill("250");
+    await setSlot(1, "09:00", "12:00", 5);
+    await button(chef, "Add Time Slot");
+    await setSlot(2, "11:00", "13:00", 3);
+    await rejectedEdit(/overlaps/);
+    await setSlot(2, "15:00", "17:00", 5);
     await save(chef, "/chefprofile/profile");
     const doc = await users.findOne({ _id: cook._id });
     assert.equal(doc.isAvailable, true);
@@ -123,7 +141,15 @@ export async function journey(customer, chef, accounts, db, step) {
     await button(chef, "Edit Profile");
     await chef.getByText("Sunday", { exact: true }).first().waitFor();
     await fields(chef, { experience: "0" });
+    await chef.getByPlaceholder("Price").fill("-1");
+    await rejectedEdit(/greater than zero/);
+    assert.equal(await chef.locator("[name=experience]").inputValue(), "0");
     await chef.getByPlaceholder("Price").fill(String(updatedDishPrice));
+    // A server-side rejection must also leave the current edits intact.
+    await fields(chef, { phone: "123" });
+    await rejectedEdit(/10-digit/);
+    assert.equal(await chef.getByPlaceholder("Price").inputValue(), String(updatedDishPrice));
+    await fields(chef, { phone: "9876543211" });
     await save(chef, "/chefhprofile/me");
     await chef.reload();
     await chef.getByText("Mumbai home kitchen").waitFor();
@@ -131,6 +157,27 @@ export async function journey(customer, chef, accounts, db, step) {
     assert.equal(updated.experience, 0);
     assert.equal(updated.dishes.length, 1);
     assert.equal((await db.collection("dishes").findOne({ _id: updated.dishes[0] })).price, updatedDishPrice);
+  });
+  await step("Chef • reject conflicting shifts, correct and save without refreshing", async () => {
+    await button(chef, "Edit Profile");
+    await setSlot(2, "11:00", "13:00", 3);
+    await rejectedEdit(/overlaps/);
+    await setSlot(2, "14:00", "12:00", 5);
+    await rejectedEdit(/end time/);
+    await setSlot(2, "15:00", "17:00", 0);
+    await rejectedEdit(/positive whole number/);
+    const stored = await users.findOne({ _id: cook._id });
+    assert.equal(stored.schedule[0].slots[1].maxOrders, 5);
+    await setSlot(2, "15:00", "17:00", 5);
+    await text(chef, "Available for Orders").click();
+    await save(chef, "/chefhprofile/me");
+    await chef.reload();
+    await button(chef, "Edit Profile");
+    assert.equal(await chef.isChecked("[name=isAvailable]"), false);
+    assert.equal(await chef.getByLabel("Monday start 2").inputValue(), "15:00");
+    assert.equal(await chef.getByLabel("Monday capacity 2").inputValue(), "5");
+    await text(chef, "Available for Orders").click();
+    await save(chef, "/chefhprofile/me");
   });
   await step(
     "Setup • approve only the test chef in temporary MongoDB",

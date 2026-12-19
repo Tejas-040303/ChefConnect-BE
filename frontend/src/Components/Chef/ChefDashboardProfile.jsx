@@ -1,3 +1,4 @@
+import { ProfileAlert, useProfileValidation } from './ProfileValidation';
 import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { FaRupeeSign } from "react-icons/fa";
@@ -16,6 +17,7 @@ const subCategories = {
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 function ChefDashboardProfile() {
+  const { issue, checkProfile, clearIssue } = useProfileValidation();
   const [chefData, setChefData] = useState(null); // Original profile data from server
   const [formData, setFormData] = useState({}); // Local copy for editing
   const [isEditing, setIsEditing] = useState(false);
@@ -133,6 +135,7 @@ function ChefDashboardProfile() {
 
   // Remove a dish
   const removeDish = (index) => {
+    clearIssue();
     const updatedDishes = formData.dishes.filter((_, i) => i !== index);
     setFormData({ ...formData, dishes: updatedDishes });
   };
@@ -161,6 +164,7 @@ function ChefDashboardProfile() {
 
   // Add a new time slot for a specific day
   const addTimeSlot = (day) => {
+    clearIssue();
     const updatedSchedule = formData.schedule.map((scheduleDay) => {
       if (scheduleDay.day === day) {
         return {
@@ -175,6 +179,7 @@ function ChefDashboardProfile() {
 
   // Remove a time slot for a specific day
   const removeTimeSlot = (day, slotIndex) => {
+    clearIssue();
     const updatedSchedule = formData.schedule.map((scheduleDay) => {
       if (scheduleDay.day === day) {
         const updatedSlots = scheduleDay.slots.filter((_, index) => index !== slotIndex);
@@ -190,6 +195,7 @@ function ChefDashboardProfile() {
     e.preventDefault();
     setError(null);
     const changedFields = getChangedFields();
+    if (!checkProfile(changedFields)) return;
     if (!imagePreview && chefData.profileImage) changedFields.removeProfileImage = true;
     if (!qrCodePreview && chefData.qrCodeImage) changedFields.removeQRCodeImage = true;
     if (Object.keys(changedFields).length === 0 && !profileImage && !qrCodeImage) {
@@ -265,7 +271,7 @@ function ChefDashboardProfile() {
         </div>
 
         {isEditing ? (
-          <form onSubmit={handleSubmit} className="p-6 space-y-8" encType="multipart/form-data">
+          <form onSubmit={handleSubmit} onChange={() => { clearIssue(); setError(null); }} className="p-6 space-y-8" encType="multipart/form-data">
             {/* Profile Section */}
             <div className="bg-white/20 rounded-xl p-6 shadow-md">
               <h3 className="text-xl font-semibold text-black mb-6 border-b border-white/30 pb-2">Personal Information</h3>
@@ -529,27 +535,28 @@ function ChefDashboardProfile() {
                       </label>
                     </div>
 
+                    <ProfileAlert message={issue?.day === daySchedule.day ? issue.message : null} />
                     {daySchedule.isWorking && (
                       <div className="space-y-2 pl-2 pt-2 border-t border-white/20">
                         {daySchedule.slots.map((slot, slotIndex) => (
-                          <div key={slotIndex} className="flex items-center space-x-2">
+                          <div key={slotIndex} className="flex flex-wrap items-center gap-2">
                             <input
                               type="time"
-                              value={slot.startTime || ""}
+                              aria-label={daySchedule.day + " start " + (slotIndex + 1)} value={slot.startTime ?? ""}
                               onChange={(e) => handleTimeSlotChange(daySchedule.day, slotIndex, "startTime", e.target.value)}
                               className="px-2 py-1 bg-white/20 border border-white/30 rounded text-black text-sm w-24"
                             />
                             <span className="text-black">-</span>
                             <input
                               type="time"
-                              value={slot.endTime || ""}
+                              aria-label={daySchedule.day + " end " + (slotIndex + 1)} value={slot.endTime ?? ""}
                               onChange={(e) => handleTimeSlotChange(daySchedule.day, slotIndex, "endTime", e.target.value)}
                               className="px-2 py-1 bg-white/20 border border-white/30 rounded text-black text-sm w-24"
                             />
                             <div className="flex items-center bg-white/20 border border-white/30 rounded px-2">
                               <input
                                 type="number"
-                                value={slot.maxOrders || 0}
+                                aria-label={daySchedule.day + " capacity " + (slotIndex + 1)} value={slot.maxOrders ?? ""}
                                 onChange={(e) => handleTimeSlotChange(daySchedule.day, slotIndex, "maxOrders", e.target.value)}
                                 className="px-1 py-1 bg-transparent text-black text-sm w-10 focus:outline-none"
                               />
@@ -567,7 +574,7 @@ function ChefDashboardProfile() {
                         <button
                           type="button"
                           onClick={() => addTimeSlot(daySchedule.day)}
-                          className="text-white hover:text-amber-100 text-sm font-medium flex items-center mt-2"
+                          className="text-amber-950 underline text-sm font-medium flex items-center mt-2"
                         >
                           <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -600,6 +607,7 @@ function ChefDashboardProfile() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {(formData.dishes || []).map((dish, index) => (
                   <div key={index} className="bg-white/10 p-4 rounded-lg relative group">
+                    <ProfileAlert message={issue?.dish === index ? issue.message : null} />
                     <button
                       type="button"
                       onClick={() => removeDish(index)}
@@ -652,7 +660,7 @@ function ChefDashboardProfile() {
                           <span className="absolute left-3 top-2 text-black"><FaRupeeSign className="inline text-xs mb-1" /></span>
                           <input
                             type="number"
-                            value={dish.price || 0}
+                            step="any" value={dish.price ?? ""}
                             onChange={(e) => handleDishChange(index, "price", e.target.value)}
                             placeholder="Price"
                             className="w-full pl-8 pr-3 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
@@ -681,7 +689,7 @@ function ChefDashboardProfile() {
               </div>
             </div>
 
-            {error && <p role="alert" className="text-red-700">{error}</p>}
+            <ProfileAlert message={error} />
             {/* Form Actions */}
             <div className="flex justify-end space-x-4 pt-4">
               <button
@@ -689,6 +697,7 @@ function ChefDashboardProfile() {
                 disabled={saving}
                 onClick={() => {
                   setIsEditing(false);
+                  clearIssue();
                   setError(null);
                   setProfileImage(null);
                   setQRCodeImage(null);

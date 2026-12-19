@@ -122,6 +122,28 @@ test('profile API with transactional MongoDB and simulated Cloudinary', async t 
     }
   });
 
+  await t.test('multipart shift conflicts on both forms leave saved hours unchanged', async () => {
+    const morning = { startTime: '09:00', endTime: '12:00', maxOrders: 5 };
+    const overlap = { startTime: '11:00', endTime: '13:00', maxOrders: 3 };
+    const afternoon = { startTime: '15:00', endTime: '17:00', maxOrders: 5 };
+    for (const path of [setup, chef]) {
+      const submit = (slots, status) => {
+        const body = new FormData();
+        body.append('schedule', JSON.stringify([{ ...day, slots }]));
+        return call(path, cook, body, status, path === setup ? 'POST' : 'PATCH');
+      };
+      const ok = path === setup ? 201 : 200;
+      await submit([morning], ok);
+      const error = await submit([overlap, morning], 400);
+      assert.match(error.message, /overlap on Monday/);
+      const saved = (await call(chef, cook)).chef.schedule[0].slots;
+      assert.equal(saved.length, 1);
+      assert.equal(saved[0].endTime, '12:00');
+      await submit([morning, afternoon], ok);
+      assert.equal((await call(chef, cook)).chef.schedule[0].slots.length, 2);
+    }
+  });
+
   await t.test('menu ownership, all-or-nothing edits and reloading zero values', async () => {
     const dish = { name: 'Curry', category: 'Veges', subCategory: 'Paneer', price: 200 };
     const { chef: created } = await call(setup, cook, {
