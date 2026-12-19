@@ -164,7 +164,7 @@ function CustomerProfile() {
           <h2 className="text-3xl font-bold text-white text-center">My Profile</h2>
         </div>
 
-        <div className="p-8">
+        <div className="p-4 sm:p-8" style={{ overflowWrap: "anywhere" }}>
           {isEditing ? (
             <form onSubmit={handleSubmit} className="space-y-8">
               <div className="flex flex-col items-center justify-center space-y-4">
@@ -338,7 +338,7 @@ function CustomerProfile() {
                   </div>
                   <div className="md:col-span-2">
                     <label className="block text-gray-700 font-medium mb-2">
-                      Delivery Instructions(Grocery):
+                      Grocery delivery instructions
                       <span className="text-sm text-gray-500 ml-2">(Max {DELIVERY_INSTRUCTIONS_CHAR_LIMIT} characters)</span>
                     </label>
                     <textarea
@@ -473,7 +473,7 @@ function CustomerProfile() {
                     </div>
                   )}
                 </div>
-                <div className="flex-1 text-center sm:text-left">
+                <div className="min-w-0 flex-1 text-center sm:text-left">
                   <h3 className="text-2xl font-bold text-gray-800">{profile.name}</h3>
                   <p className="text-amber-500 font-medium">{profile.loyaltyPoints} Loyalty Points</p>
                   <p className="text-gray-600 mt-2">{profile.email}</p>
@@ -483,17 +483,15 @@ function CustomerProfile() {
 
               <div>
                 <h3 className="text-xl font-semibold text-amber-600 mb-4 border-b border-amber-200 pb-2">Personal Information</h3>
-                <div className="bg-amber-50 rounded-lg p-4">
+                <div className="bg-amber-50 rounded-lg p-4" data-testid="personal-info">
                   <p className="mb-3">
                     <span className="font-semibold text-gray-700">Address:</span>{" "}
                     {profile.address || "Not provided"}
                   </p>
-                  <p className="mb-3">
-                    <span className="font-semibold text-gray-700">Delivery Instructions(Grocery):</span>{" "}
-                    {profile.deliveryInstructions || "None"}
-                    <span className="text-xs text-gray-500 ml-2">
-                      ({profile.deliveryInstructions ? profile.deliveryInstructions.length : 0}/{DELIVERY_INSTRUCTIONS_CHAR_LIMIT} chars)
-                    </span>
+                  <p className="font-semibold text-gray-700">Grocery delivery instructions</p>
+                  <p className="whitespace-pre-wrap">{profile.deliveryInstructions || "None"}</p>
+                  <p className="mt-1 text-right text-xs text-gray-600">
+                    {profile.deliveryInstructions?.length || 0}/{DELIVERY_INSTRUCTIONS_CHAR_LIMIT} characters
                   </p>
                 </div>
               </div>

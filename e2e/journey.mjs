@@ -85,10 +85,30 @@ export async function journey(customer, chef, accounts, db, step) {
       async () => {
         await customer.goto("/customer/profile");
         await button(customer, "Edit Profile");
-        await fields(customer, { phone: "9876543210", address });
+        const deliveryInstructions = address.startsWith("12") ? "#".repeat(200) : "";
+        await fields(customer, { phone: "9876543210", address, deliveryInstructions });
         await save(customer, "/customerprofile/me");
         await customer.reload();
         await customer.getByText(address).waitFor();
+        const card = customer.getByTestId("personal-info");
+        await card.getByText(deliveryInstructions || "None", { exact: true }).waitFor();
+        await card.getByText(deliveryInstructions.length + "/200 characters", { exact: true }).waitFor();
+        if (deliveryInstructions) {
+          const original = await customer.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+          try {
+            for (const width of [1365, 375]) {
+              await customer.setViewportSize({ width, height: 768 });
+              const fits = await card.evaluate(element => {
+                const box = element.getBoundingClientRect();
+                return box.left >= 0 && box.right <= window.innerWidth &&
+                  [element, ...element.children].every(node => node.scrollWidth <= node.clientWidth);
+              });
+              assert.ok(fits, "Customer instructions overflow at width " + width);
+            }
+          } finally {
+            await customer.setViewportSize(original);
+          }
+        }
       },
     );
   }
