@@ -1,3 +1,4 @@
+const payments = require('../../services/payments');
 const Order = require("../../models/Chef/OrderSchema");
 
 const { reserve, BookingError, expireDue } = require('../../services/booking');
@@ -92,7 +93,7 @@ const getOrderDetails = async (req, res) => {
       return res.status(403).json({ message: "Not authorized to view this order" });
     }
 
-    res.json(order);
+    res.json({ ...order.toObject(), availableMethods: await payments.methods(order.chef._id) });
   } catch (error) {
     console.error("Error in order detail route:", error);
     res.status(500).json({ message: error.message });
@@ -108,7 +109,7 @@ const closePending = status => async (req, res) => {
     }, { status }, { returnDocument: 'after' }));
     if (!order) return res.status(409).json({ message: 'Booking changed. Refresh to see its current status.' });
     notify(req, order.chef._id, order);
-    res.json(order);
+    res.json({ ...order.toObject(), availableMethods: await payments.methods(order.chef._id) });
   } catch {
     res.status(400).json({ message: 'Could not update booking.' });
   }
@@ -122,7 +123,9 @@ const paymentStatus = async (req, res) => {
     if (isPaid !== undefined || paymentStatus !== undefined) {
       return res.status(403).json({ message: "Chef confirmation required" });
     }
-    if (!['Cash', 'UPI', 'QR Code'].includes(paymentMethod))
+    const current = await Order.findOne({ _id: req.params.id, customer: req.user._id });
+    if (!current) return res.status(404).json({ message: 'Booking unavailable.' });
+    if (!(await payments.methods(current.chef)).includes(paymentMethod))
       return res.status(400).json({ message: 'Invalid payment method.' });
     const order = await Order.findOneAndUpdate({
       _id: req.params.id, customer: req.user._id, status: 'Completed', isPaid: false,

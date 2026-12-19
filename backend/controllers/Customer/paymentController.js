@@ -1,3 +1,4 @@
+const payments = require('../../services/payments');
 const Order = require('../../models/Chef/OrderSchema');
 const asyncHandler = require('express-async-handler');
 
@@ -10,7 +11,7 @@ const getPaymentDetails = asyncHandler(async (req, res) => {
   const orderId = req.params.id;
   try {
     const order = await Order.findById(orderId)
-      .select('customer chef paymentStatus isPaid total')
+      .select('customer chef paymentStatus isPaid total paymentHistory receipt')
       .populate('chef', 'name');
     
     if (!order) {
@@ -29,6 +30,7 @@ const getPaymentDetails = asyncHandler(async (req, res) => {
       payment: {
         status: order.paymentStatus,
         isPaid: order.isPaid,
+        history: order.paymentHistory, receipt: order.receipt,
         amount: order.total
       }
     });
@@ -58,17 +60,16 @@ const directPayment = asyncHandler(async (req, res) => {
       });
     }
     
-    if (!['Cash', 'UPI', 'QR Code'].includes(paymentMethod || order.paymentMethod))
-      return res.status(400).json({ message: 'Invalid payment method.' });
-    const updated = await Order.findOneAndUpdate({
-      _id: order._id, customer: req.user._id, status: 'Completed', isPaid: false,
-      paymentStatus: { $in: ['Pending', 'Failed'] }
-    }, { paymentStatus: 'Awaiting Verification', paymentMethod: paymentMethod || order.paymentMethod });
+    const method = paymentMethod ?? order.paymentMethod;
+    if (!(await payments.methods(order.chef)).includes(method))
+      return res.status(400).json({ message: 'Payment method unavailable. Review the booking.' });
+    const updated = await payments.submit(order, method);
     if (!updated) return res.status(409).json({ message: 'Payment is not due.' });
 
     res.status(200).json({
       success: true,
       message: 'Payment initiated, waiting for chef verification',
+      paymentAttempt: updated.paymentAttempt,
       orderId: order._id
     });
   } catch (error) {
@@ -108,6 +109,7 @@ const notifyChefPayment = asyncHandler(async (req, res) => {
         type: 'PAYMENT_NOTIFICATION',
         order: {
           _id: order._id,
+          paymentAttempt: order.paymentAttempt,
           customerName: order.customer.name,
           total: order.total,
           paymentMethod: order.paymentMethod,
@@ -144,11 +146,7 @@ const verifyChefPayment = asyncHandler(async (req, res) => {
   
   try {
     if (typeof verified !== 'boolean') return res.status(400).json({ message: 'Verification decision required.' });
-    const order = await Order.findOneAndUpdate({
-      _id: orderId, chef: req.user._id, status: 'Completed', isPaid: false,
-      paymentStatus: 'Awaiting Verification'
-    }, { paymentStatus: verified ? 'Completed' : 'Failed', isPaid: verified },
-    { returnDocument: 'after' }).populate('customer', 'name').populate('chef', 'name');
+    const order = await payments.decide(orderId, req.user._id, req.body.paymentAttempt, verified, req.body.paymentMethod);
     if (!order) return res.status(409).json({ message: 'No pending payment to verify.' });
 
     // Access connections and orderSubscribers from the app.locals or global objects

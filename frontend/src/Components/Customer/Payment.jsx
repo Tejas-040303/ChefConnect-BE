@@ -32,6 +32,8 @@ const Payment = () => {
         
         setOrder(response.data);
         
+        if (response.data.status !== 'Completed') setError('Payment is available after completion.');
+        if (response.data.paymentStatus === 'Failed') setPaymentVerificationStatus('rejected');
         if (response.data.paymentStatus === 'Completed' && response.data.isPaid) {
           setPaymentSuccess(true);
         } else if (response.data.paymentStatus === 'Awaiting Verification') {
@@ -74,11 +76,7 @@ const Payment = () => {
           headers: { Authorization: `Bearer ${token}` }
         });
         
-        // If payment status has changed to paid, reload the page
-        if (response.data.isPaid && !order.isPaid) {
-          console.log('Payment status changed to paid, reloading page...');
-          window.location.reload();
-        }
+        if (response.data.paymentStatus !== order.paymentStatus) window.location.reload();
       } catch (err) {
         console.error('Error checking payment status:', err);
       }
@@ -138,6 +136,7 @@ const Payment = () => {
               isPaid: true
             }));
           } else {
+            setOrder(prev => ({ ...prev, paymentStatus: 'Failed' }));
             setPaymentVerificationStatus('rejected');
             setPaymentSuccess(false);
           }
@@ -189,35 +188,17 @@ const Payment = () => {
       );
 
       if (paymentResponse.data.success) {
-        const notifyChefResponse = await axios.post(
-          'http://localhost:8080/customer/payment/notify_payment',
-          {
-            orderId: order._id,
-            chefId: order.chef._id,
-          },
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            }
-          }
-        );
-
-        if (notifyChefResponse.data.success) {
-          setPaymentVerificationStatus('pending');
-          setOrder(prevOrder => ({
-            ...prevOrder,
-            paymentStatus: 'Awaiting Verification'
-          }));
-        } else {
-          console.error('Chef notification failed:', notifyChefResponse.data.message);
-        }
+        setPaymentVerificationStatus('pending');
+        setOrder(prev => ({ ...prev, paymentStatus: 'Awaiting Verification' }));
+        axios.post('http://localhost:8080/customer/payment/notify_payment', { orderId: order._id },
+          { headers: { Authorization: 'Bearer ' + token } }).catch(() => {
+            // The chef can also review the saved claim in Orders.
+          });
       } else {
         setError('Payment processing failed. Please try again later.');
       }
     } catch (err) {
-      console.error('Payment error:', err.response?.data || err.message);
-      setError('Payment processing failed. Please try again later.');
+      setError(err.response?.data?.message || 'Check your booking before retrying.');
     } finally {
       setPaymentProcessing(false);
     }
@@ -436,15 +417,17 @@ const Payment = () => {
                 />
               </svg>
               <p className="text-red-800 font-medium">Payment Verification Failed</p>
-              <p className="text-gray-600 mt-2">{chefName} couldn't verify your payment. Please contact them directly or try again.</p>
+              <p className="text-gray-600 mt-2">{chefName} couldn't verify your payment. Check with the chef before sending money again.</p>
               <button
                 onClick={handlePayment}
+                disabled={paymentProcessing}
                 className="mt-4 bg-amber-500 text-white px-4 py-2 rounded hover:bg-amber-600 transition-colors">
-                Try Again
+                Resubmit for verification
               </button>
             </div>
           ) : (
             <div className="flex flex-col space-y-4">
+              <p>Only confirm after paying the chef directly. This button sends a verification request and moves no money.</p>
               <button
                 onClick={handlePayment}
                 disabled={paymentProcessing}

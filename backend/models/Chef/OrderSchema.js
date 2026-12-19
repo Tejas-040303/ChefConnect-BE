@@ -99,6 +99,11 @@ const OrderSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  paymentAttempt: String,
+  paymentHistory: [{ _id: false, attempt: String, method: String, action: String, at: Date }],
+  receipt: { type: new mongoose.Schema({
+    number: String, at: Date, amount: Number, method: String
+  }, { _id: false }) },
   paymentStatus: {
     type: String,
     enum: ["Pending", "Completed", 'Awaiting Verification', "Failed", "Refunded"],

@@ -43,7 +43,11 @@ Chromium opens separate customer, chef and admin windows. Window placement depen
 - The customer finds that chef, chooses the dish and a future Monday slot and submits a booking. The customer cancels, reloads and rebooks the same shift. The chef accepts and completes the second order.
 - The booking API checks concurrent requests for one remaining opening, invalid dates, altered totals, cancellation, expiry, order history and repeated payment attempts. Run it alone with `node --test e2e/booking.test.cjs`.
 
-- The customer reports a simulated cash payment. The chef acknowledges receipt. The test checks the stored order transitions and the customer receipt. No money moves. The customer uploads, replaces and removes a photo. The chef uploads a profile photo and QR image. Real Cloudinary storage, Razorpay, UPI and live email delivery are outside this test.
+- The customer reports a simulated cash payment. The chef rejects the first claim. The customer reloads and resubmits. The chef acknowledges receipt and the customer checks the receipt number. The test checks the stored order transitions and the customer receipt. No money moves. The customer uploads, replaces and removes a photo. The chef uploads a profile photo and QR image. Real Cloudinary storage, Razorpay, UPI and live email delivery are outside this test.
+
+## Direct payment checks
+
+Run `node --test e2e/booking.test.cjs` for API coverage of method availability, UPI rejection, QR retry, competing decisions, history access and receipts. Chef verification records manual acknowledgement. It does not query a bank. Each retry gets a fresh attempt identifier. The chef must review the current claim. Historical paid bookings do not receive backdated receipts.
 
 ## Booking rules
 

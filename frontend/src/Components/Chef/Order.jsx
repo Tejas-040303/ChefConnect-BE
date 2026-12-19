@@ -65,30 +65,19 @@ const Order = () => {
     }
   };
 
-  const handlePaymentReceived = async (orderId, paymentMethod) => {
+  const handlePaymentReceived = async (order, verified) => {
+    const headers = { Authorization: "Bearer " + localStorage.getItem("token") };
+    const data = { orderId: order._id, paymentMethod: order.paymentMethod, paymentAttempt: order.paymentAttempt, verified };
     try {
-      const token = localStorage.getItem("token");
-      await axios.put(
-        `http://localhost:8080/chef/chefsideorder/payment-received/${orderId}`,
-        { paymentMethod },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-      
-      // Update payment status in state
-      setOrders((prev) => {
-        return prev.map(order =>
-          order._id === orderId
-            ? { ...order, paymentStatus: "Completed", paymentMethod }
-            : order
-        );
-      });
-    } catch (error) {
-      console.error("Error updating payment status:", error);
+      if (verified) {
+        await axios.put("http://localhost:8080/chef/chefsideorder/payment-received/" + order._id, data, { headers });
+      } else {
+        await axios.post("http://localhost:8080/chef/payment/verify_chef_payment", data, { headers });
+      }
+    } catch {
+      alert("Could not record your decision. Check the latest payment status.");
     }
+    await fetchOrders();
   };
 
   const filteredOrders = activeTab === "all"
@@ -99,7 +88,7 @@ const Order = () => {
             return order.status === "Confirmed";
           case "payment-pending":
             return order.status === "Completed" && 
-                  (order.paymentStatus === "Pending" || 
+                  (order.paymentStatus === "Pending" || order.paymentStatus === "Failed" ||
                    order.paymentStatus === "Awaiting Verification");
           case "order-completed":
             return order.status === "Completed";

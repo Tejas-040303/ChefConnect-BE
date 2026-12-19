@@ -81,25 +81,9 @@ const chefSideOrderController = {
       
       const chefId = req.user.id || req.user.user_id;
       
-      const order = await Order.findOneAndUpdate(
-        {
-          _id: orderId,
-          chef: chefId,
-          status: "Completed",
-          isPaid: false,
-          paymentStatus: "Awaiting Verification"
-        },
-        { 
-          isPaid: true,
-          paymentStatus: "Completed",
-          paymentMethod: paymentMethod
-        },
-        { returnDocument: 'after' }
-      )
-      .populate("customer", "name email")
-      .populate("chef", "name")
-      .populate("dishes.dish", "name price");
-      
+      const order = await require('../../services/payments').decide(
+        orderId, chefId, req.body.paymentAttempt, true, paymentMethod);
+
       if (!order) {
         return res.status(404).json({
           success: false,

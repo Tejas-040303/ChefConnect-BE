@@ -339,11 +339,23 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap })
     );
     await check("Completed", "Awaiting Verification");
   });
+  step("Chef • reject an unverified payment", async () => {
+    await chef.goto("/chef/order");
+    await button(chef, "Payment Pending");
+    await button(chef, "Verify Payment");
+    await save(chef, "/verify_chef_payment", () => button(chef, "Not Received"));
+    await check("Completed", "Failed");
+  });
+  step("Customer • reload and resubmit the rejected claim", async () => {
+    await customer.reload();
+    await save(customer, "/direct_payment", () => button(customer, "Resubmit for verification"));
+    await check("Completed", "Awaiting Verification");
+  });
   step("Chef • acknowledge cash received", async () => {
     await chef.goto("/chef/order");
     await button(chef, "Payment Pending");
     await button(chef, "Verify Payment");
-    await button(chef, "Cash");
+
     await save(chef, "/payment-received/" + order._id, () =>
       button(chef, "Confirm Payment"),
     );
@@ -352,6 +364,7 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap })
   step("Customer • confirm paid receipt after refresh", async () => {
     await customer.goto("/customer/booking/" + order._id);
     await text(customer, "Payment Completed").waitFor();
+    await text(customer, "CC-" + order._id).waitFor();
     assert.equal(await orders.countDocuments(), 2);
     assert.equal(await orders.countDocuments({ status: "Cancelled" }), 1);
   });

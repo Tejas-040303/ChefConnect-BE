@@ -86,7 +86,7 @@ const BookingDetails = () => {
         setChefDetails(chefResponse.data);
 
         // Call fetchQRCode after getting chef details
-        if (response.data.chef._id) {
+        if (response.data.availableMethods?.includes("QR Code")) {
           fetchQRCode(response.data.chef._id);
         }
 
@@ -98,7 +98,7 @@ const BookingDetails = () => {
     };
 
     fetchOrder();
-    fetchQRCode(order?.chef?._id);
+
 
     wsRef.current = new WebSocket("ws://localhost:8080");
     wsRef.current.onopen = () => {
@@ -116,7 +116,7 @@ const BookingDetails = () => {
     wsRef.current.onmessage = (message) => {
       const data = JSON.parse(message.data);
       if (data.type === "ORDER_UPDATE" && data.order._id === id) {
-        setOrder(data.order);
+        setOrder(prev => ({ ...prev, ...data.order }));
       }
     };
 
@@ -137,25 +137,13 @@ const BookingDetails = () => {
     if (order.isPaid) {
       return;
     }
-    const newPaymentMethod = e.target.value;
+    const paymentMethod = e.target.value;
     try {
-      const token = localStorage.getItem("token");
-      setOrder((prev) => ({
-        ...prev,
-        paymentMethod: newPaymentMethod,
-      }));
-
-      await axios.put(
-        `http://localhost:8080/customer/cheforder/${id}/payment`,
-        { paymentMethod: newPaymentMethod },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-    } catch (error) {
-      console.error("Error updating payment method:", error.response?.data || error.message);
-      setOrder((prev) => ({
-        ...prev,
-        paymentMethod: prev.paymentMethod,
-      }));
+      const response = await axios.put("http://localhost:8080/customer/cheforder/" + id + "/payment",
+        { paymentMethod }, { headers: { Authorization: "Bearer " + localStorage.getItem("token") } });
+      setOrder(prev => ({ ...prev, ...response.data }));
+    } catch {
+      alert("Payment method unavailable. Refresh your booking.");
     }
   };
 
@@ -590,7 +578,7 @@ const BookingDetails = () => {
                     Payment Method {order.isPaid && <span className="text-green-600 ml-2">(Finalized)</span>}
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {["Cash", "QR Code", "UPI"].map((method) => (
+                    {(order.isPaid ? [order.paymentMethod] : order.availableMethods || []).map((method) => (
                       <label
                         key={method}
                         className={`flex items-center justify-center p-3 rounded-lg border-2 transition-all ${order.paymentMethod === method
@@ -678,8 +666,22 @@ const BookingDetails = () => {
                   </div>
                 </div>
 
-                {renderPaymentMethodDetails()}
-                {order.status === "Completed" && order.paymentStatus !== "Awaiting Verification" && !order.isPaid && (
+                {!order.isPaid && order.status === "Completed" && !order.availableMethods?.length && (
+                  <p role="alert">No payment method is available. Contact the chef before paying.</p>
+                )}
+                {!order.isPaid && order.availableMethods?.includes(order.paymentMethod) && renderPaymentMethodDetails()}
+                {order.paymentHistory?.length > 0 && <section className="my-4">
+                  <h4 className="font-bold">Payment history</h4>
+                  {order.paymentHistory.map(event => <p key={event.at}>{event.method} · {event.action} · {new Date(event.at).toLocaleString()}</p>)}
+                </section>}
+                {order.receipt && <section className="my-4 rounded border bg-white p-4">
+                  <h4 className="font-bold">ChefConnect payment receipt</h4>
+                  <p>{order.receipt.number}</p>
+                  <p>₹{order.receipt.amount.toFixed(2)} · {order.receipt.method} · {new Date(order.receipt.at).toLocaleString()}</p>
+                  <p>Receipt confirmed by {order.chef.name}</p>
+                  <button className="underline print:hidden" onClick={() => window.print()}>Print booking and receipt</button>
+                </section>}
+                {order.availableMethods?.includes(order.paymentMethod) && order.status === "Completed" && order.paymentStatus !== "Awaiting Verification" && !order.isPaid && (
                   <div className="mt-8 flex justify-center">
                     <button
                       onClick={handlePayNow}

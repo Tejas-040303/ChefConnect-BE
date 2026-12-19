@@ -8,7 +8,7 @@ const PaymentVerificationPopup = ({ payment, onClose, onVerified }) => {
       const response = await axios.post(
         'http://localhost:8080/chef/payment/verify_chef_payment',
         {
-          orderId: payment._id,
+          orderId: payment._id, paymentAttempt: payment.paymentAttempt, paymentMethod: payment.paymentMethod,
           verified
         },
         {
@@ -26,7 +26,8 @@ const PaymentVerificationPopup = ({ payment, onClose, onVerified }) => {
         console.error('Verification failed:', response.data.message);
       }
     } catch (error) {
-      console.error('Error verifying payment:', error);
+      alert('Check the latest payment status in Orders.');
+      onClose();
     }
   };
 

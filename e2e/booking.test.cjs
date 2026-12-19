@@ -137,11 +137,73 @@ test('booking lifecycle on transactional MongoDB', async t => {
     await call(receipt, cook, { paymentMethod: 'Cash' }, 404, 'PUT');
     const submit = status => call('/customer/payment/direct_payment', responses[0].ok ? buyer : second,
       { orderId: order._id, paymentMethod: 'Cash' }, status, 'POST');
-    await submit(200);
+    const { paymentAttempt } = await submit(200);
     await submit(409);
-    await call(receipt, cook, { paymentMethod: 'Cash' }, 200, 'PUT');
+    await call(receipt, cook, { paymentMethod: 'Cash', paymentAttempt }, 200, 'PUT');
     await submit(409);
     await call(receipt, cook, { paymentMethod: 'Cash' }, 404, 'PUT');
     assert.equal((await Order.findById(order._id)).isPaid, true);
+  });
+
+  const paymentPath = '/customer/payment/direct_payment';
+  const decisionPath = '/chef/payment/verify_chef_payment';
+  async function completed(weeks) {
+    const date = new Date(monday);
+    date.setUTCDate(date.getUTCDate() + weeks * 7);
+    const order = await create({ selectedDate: date.toISOString().slice(0, 10) });
+    await change(order._id, 'accept');
+    await change(order._id, 'complete');
+    return order._id;
+  }
+
+  await t.test('only configured payment methods and the booking customer can submit', async () => {
+    const orderId = await completed(1);
+    await Chef.updateOne({ _id: chef._id }, { paymentMethods: ['UPI', 'QR Code'] });
+    for (const paymentMethod of ['Cash', 'QR Code', 'UPI']) {
+      await call(paymentPath, buyer, { orderId, paymentMethod }, 400, 'POST');
+      await call(path + '/' + orderId + '/payment', buyer, { paymentMethod }, 400, 'PUT');
+    }
+    await call(paymentPath, second, { orderId, paymentMethod: 'Cash' }, 403, 'POST');
+    assert.equal((await Order.findById(orderId)).paymentHistory.length, 0);
+  });
+
+  await t.test('UPI rejection, QR retry, stale decisions and private receipt history', async () => {
+    await Chef.updateOne({ _id: chef._id }, { upiId: 'test@example', qrCodeImage: 'https://images.example/qr' });
+    const orderId = await completed(2);
+    const submit = (paymentMethod, status = 200) => call(paymentPath, buyer, { orderId, paymentMethod }, status, 'POST');
+    const first = await submit('UPI');
+    const reject = { orderId, verified: false, paymentAttempt: first.paymentAttempt };
+    await call(decisionPath, other, reject, 409, 'POST');
+    await call(decisionPath, cook, reject, 200, 'POST');
+    assert.equal((await Order.findById(orderId)).receipt, undefined);
+    const retry = await submit('QR Code');
+    assert.notEqual(retry.paymentAttempt, first.paymentAttempt);
+    await call(decisionPath, cook, { ...reject, verified: true }, 409, 'POST');
+    const receipt = '/chef/chefsideorder/payment-received/' + orderId;
+    await call(receipt, cook, { paymentMethod: 'Cash', paymentAttempt: retry.paymentAttempt }, 404, 'PUT');
+    await call(decisionPath, cook, { orderId, verified: true, paymentAttempt: retry.paymentAttempt }, 200, 'POST');
+    await submit('QR Code', 409);
+    const details = '/customer/payment/' + orderId + '/payment';
+    await call(details, second, undefined, 403);
+    const { payment } = await call(details, buyer);
+    assert.deepEqual(payment.history.map(e => e.action), ['Submitted', 'Rejected', 'Submitted', 'Verified']);
+    assert.equal(payment.receipt.number, 'CC-' + orderId);
+    assert.equal(payment.receipt.amount, body.total);
+    assert.equal(payment.receipt.method, 'QR Code');
+    assert.deepEqual((await call(path + '/' + orderId, buyer)).receipt, payment.receipt);
+  });
+
+  await t.test('concurrent chef decisions create only one outcome', async () => {
+    const orderId = await completed(3);
+    const { paymentAttempt } = await call(paymentPath, buyer, { orderId, paymentMethod: 'UPI' }, 200, 'POST');
+    const results = await Promise.all([true, false].map(verified => fetch(base + decisionPath, {
+      method: 'POST', headers: { Authorization: 'Bearer ' + cook, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId, verified, paymentAttempt }),
+    })));
+    assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+    const saved = await Order.findById(orderId);
+    assert.equal(saved.paymentHistory.length, 2);
+    assert.equal(saved.isPaid, results[0].ok);
+    assert.equal(Boolean(saved.receipt), saved.isPaid);
   });
 });
