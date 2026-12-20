@@ -180,7 +180,7 @@ function SingleChefContainer({ appliedFilters, searchQuery }) {
       )}
       
       <div className="mt-4 text-right text-sm text-gray-500">
-        Showing {filteredChefData.length} {filteredChefData.length === 1 ? 'chef' : 'chefs'}
+        Showing {matchingChefs.length} {matchingChefs.length === 1 ? 'chef' : 'chefs'}
       </div>
     </div>
   );
