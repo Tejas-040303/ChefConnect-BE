@@ -91,6 +91,7 @@ const chefSideOrderController = {
         });
       }
       
+      req.app.locals.connections.get(String(order.chef._id))?.send(JSON.stringify({ type: 'ORDER_UPDATE', order }));
       // Send email to customer about payment confirmation
       try {
         const emailContent = generateOrderStatusEmail({

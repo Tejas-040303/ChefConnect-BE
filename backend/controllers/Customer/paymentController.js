@@ -65,6 +65,16 @@ const directPayment = asyncHandler(async (req, res) => {
       return res.status(400).json({ message: 'Payment method unavailable. Review the booking.' });
     const updated = await payments.submit(order, method);
     if (!updated) return res.status(409).json({ message: 'Payment is not due.' });
+    // Only the successful atomic submission emits the alert.
+    req.app.locals.connections.get(String(updated.chef))?.send(JSON.stringify({
+      type: 'PAYMENT_NOTIFICATION',
+      order: {
+        _id: updated._id, paymentAttempt: updated.paymentAttempt, customerName: req.user.name,
+        total: updated.total, paymentMethod: updated.paymentMethod, orderDate: updated.orderDate,
+        selectedDate: updated.selectedDate, selectedTimeSlot: updated.selectedTimeSlot,
+        numberOfPeople: updated.numberOfPeople
+      }
+    }));
 
     res.status(200).json({
       success: true,
@@ -102,35 +112,8 @@ const notifyChefPayment = asyncHandler(async (req, res) => {
     
     if (order.status !== 'Completed' || order.paymentStatus !== 'Awaiting Verification')
       return res.status(409).json({ message: 'No payment awaiting verification.' });
-    // Send notification to chef via WebSocket
-    const ws = req.app.locals.connections.get(String(order.chef._id));
-    if (ws) {
-      ws.send(JSON.stringify({
-        type: 'PAYMENT_NOTIFICATION',
-        order: {
-          _id: order._id,
-          paymentAttempt: order.paymentAttempt,
-          customerName: order.customer.name,
-          total: order.total,
-          paymentMethod: order.paymentMethod,
-          orderDate: order.orderDate,
-          selectedDate: order.selectedDate,
-          selectedTimeSlot: order.selectedTimeSlot,
-          numberOfPeople: order.numberOfPeople
-        }
-      }));
-      
-      res.status(200).json({
-        success: true,
-        message: 'Chef has been notified about your payment'
-      });
-    } else {
-      // Chef is offline, but we'll update the order anyway
-      res.status(200).json({
-        success: true,
-        message: 'Payment recorded, but chef is currently offline. They will be notified when they come online.'
-      });
-    }
+    // Compatibility for older clients that still call this after direct_payment.
+    res.json({ success: true, message: 'Payment is in the chef verification queue.' });
   } catch (error) {
     console.error('Error notifying chef:', error);
     res.status(500).json({ 
@@ -149,10 +132,9 @@ const verifyChefPayment = asyncHandler(async (req, res) => {
     const order = await payments.decide(orderId, req.user._id, req.body.paymentAttempt, verified, req.body.paymentMethod);
     if (!order) return res.status(409).json({ message: 'No pending payment to verify.' });
 
-    // Access connections and orderSubscribers from the app.locals or global objects
     const connections = req.app.locals.connections;
-    const orderSubscribers = req.app.locals.orderSubscribers || global.orderSubscribers;
-    
+    connections.get(String(order.chef._id))?.send(JSON.stringify({ type: 'ORDER_UPDATE', order }));
+
     // Notify the customer via their personal WebSocket
     const customerWs = connections.get(order.customer._id.toString());
     if (customerWs && customerWs.readyState === 1) { // 1 = WebSocket.OPEN
@@ -164,27 +146,6 @@ const verifyChefPayment = asyncHandler(async (req, res) => {
           ? 'Your payment has been verified by the chef' 
           : 'Your payment claim was rejected by the chef. Please contact them directly.'
       }));
-    }
-    
-    // Notify all subscribers to this order (includes the payment page)
-    if (orderSubscribers && orderSubscribers.has(orderId)) {
-      const subscribers = orderSubscribers.get(orderId);
-      if (subscribers && subscribers.size > 0) {
-        const message = JSON.stringify({
-          type: 'PAYMENT_VERIFICATION',
-          verified,
-          orderId: order._id,
-          message: verified
-            ? 'Payment has been verified by the chef'
-            : 'Payment verification was rejected by the chef.'
-        });
-        
-        subscribers.forEach(sub => {
-          if (sub.readyState === 1) { // 1 = WebSocket.OPEN
-            sub.send(message);
-          }
-        });
-      }
     }
     
     res.status(200).json({

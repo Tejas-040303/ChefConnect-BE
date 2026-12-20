@@ -16,12 +16,7 @@ const getChefOrders = async (req, res) => {
       .populate("dishes.dish", "name price")
       .sort({ createdAt: -1 });
 
-    res.json({ orders });  
-    if (orders && orders.length > 0) {
-      for (const order of orders) {
-        notifyChef(req, order);
-      }
-    }
+    res.json({ orders });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -88,6 +83,7 @@ const acceptOrder = async (req, res) => {
 
     if (!order) return res.status(404).json({ message: "Order not found" });
 
+    req.app.locals.connections.get(String(req.user._id))?.send(JSON.stringify({ type: 'ORDER_UPDATE', order }));
     // Send email to customer
     try {
       const emailContent = generateOrderStatusEmail({
@@ -136,6 +132,7 @@ const rejectOrder = async (req, res) => {
 
     if (!order) return res.status(404).json({ message: "Order not found" });
 
+    req.app.locals.connections.get(String(req.user._id))?.send(JSON.stringify({ type: 'ORDER_UPDATE', order }));
     // Send email to customer
     try {
       const emailContent = generateOrderStatusEmail({
@@ -183,6 +180,7 @@ const completeOrder = async (req, res) => {
       .populate("chef", "name")
       .populate("dishes.dish", "name price");
 
+    req.app.locals.connections.get(String(req.user._id))?.send(JSON.stringify({ type: 'ORDER_UPDATE', order }));
     // Send email to customer
     try {
       const emailContent = generateOrderStatusEmail({
@@ -265,24 +263,6 @@ const handleExpiredOrders = async (app) => {
     }
   } catch (error) {
     console.error("Error handling expired orders:", error);
-  }
-};
-
-const notifyChef = async (req, order) => {
-  try {
-    const populatedOrder = await Order.findById(order._id)
-      .populate('customer', 'name email')
-      .populate('dishes.dish', 'name price');
-    
-    const chefWs = req.app.locals.connections.get(order.chef.toString());
-    if (chefWs) {
-      chefWs.send(JSON.stringify({
-        type: 'NEW_ORDER',
-        order: populatedOrder
-      }));
-    }
-  } catch (error) {
-    console.error('Error notifying chef of new order:', error);
   }
 };
 

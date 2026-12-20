@@ -1,423 +1,114 @@
-// controllers/chatController.js
 const Chat = require('../models/Comman/chatSchema');
 const User = require('../models/Comman/UserSchema');
-const mongoose = require('mongoose');
+const { Types } = require('mongoose');
 
-// controllers/chatController.js - Add this controller function
-exports.getUsers = async (req, res) => {
-  try {
-    const userId = req.user._id;
-    
-    // Find all users except the current user
-    const users = await User.find({ 
-      _id: { $ne: userId },
-      status: 'active'
-    })
-    .select('name role')
-    .sort({ name: 1 });
-    
-    return res.status(200).json(users);
-  } catch (error) {
-    console.error('Get users error:', error);
-    return res.status(500).json({ message: 'Server error', error: error.message });
-  }
-};
-// Private chat controllers
-// exports.sendPrivateMessage = async (req, res) => {
-//   try {
-//     const { recipientId, content } = req.body;
-//     const senderId = req.user._id;
-    
-//     if (!content.trim()) {
-//       return res.status(400).json({ message: 'Message content is required' });
-//     }
-    
-//     // Find or create a chat between these two users
-//     let chat = await Chat.findOne({
-//       chatType: 'private',
-//       users: { $all: [senderId, recipientId] }
-//     });
-    
-//     if (!chat) {
-//       chat = new Chat({
-//         users: [senderId, recipientId],
-//         messages: [],
-//         chatType: 'private'
-//       });
-//     }
-    
-//     // Add the new message
-//     chat.messages.push({
-//       sender: senderId,
-//       content,
-//       timestamp: Date.now(),
-//       read: false
-//     });
-    
-//     chat.lastMessage = Date.now();
-//     await chat.save();
-    
-//     // Emit to socket if recipient is online
-//     const connections = global.connections;
-//     const recipientSocket = connections.get(recipientId);
-//     const senderSocket = connections.get(senderId);
-
-//     const messageData = {
-//       chatId: chat._id,
-//       sender: senderId,
-//       content,
-//       timestamp: Date.now()
-//     };
-
-//     if (recipientSocket) {
-//       recipientSocket.send(JSON.stringify({
-//         type: 'NEW_PRIVATE_MESSAGE',
-//         message: messageData
-//       }));
-//     }
-
-//     if (senderSocket) {
-//       senderSocket.send(JSON.stringify({
-//         type: 'NEW_PRIVATE_MESSAGE',
-//         message: messageData
-//       }));
-//     }
-    
-//     return res.status(201).json({ 
-//       success: true, 
-//       message: 'Message sent successfully',
-//       chat
-//     });
-//   } catch (error) {
-//     console.error('Send private message error:', error);
-//     return res.status(500).json({ message: 'Server error', error: error.message });
-//   }
-// };
-
-exports.sendPrivateMessage = async (req, res) => {
-  try {
-    const { recipientId, content } = req.body;
-    const senderId = req.user._id;
-    
-    if (!content.trim()) {
-      return res.status(400).json({ message: 'Message content is required' });
-    }
-    
-    let chat = await Chat.findOne({
-      chatType: 'private',
-      users: { $all: [senderId, recipientId] }
-    });
-    
-    if (!chat) {
-      chat = new Chat({
-        users: [senderId, recipientId],
-        messages: [],
-        chatType: 'private'
-      });
-    }
-    
-    chat.messages.push({
-      sender: senderId,
-      content,
-      timestamp: Date.now(),
-      read: false
-    });
-    
-    chat.lastMessage = Date.now();
-    await chat.save();
-    
-    const connections = global.connections;
-    const recipientSocket = connections.get(recipientId);
-    const senderSocket = connections.get(senderId);
-    
-    // Get sender info to include in the message
-    const sender = await User.findById(senderId).select('name role');
-    
-    const messageData = {
-      chatId: chat._id,
-      sender: {
-        _id: sender._id,
-        name: sender.name,
-        role: sender.role
-      },
-      content,
-      timestamp: Date.now(),
-      recipient: recipientId // Add recipient info to ensure it's only sent to the right people
-    };
-    
-    // Only send to the recipient and sender, nobody else
-    if (recipientSocket) {
-      recipientSocket.send(JSON.stringify({
-        type: 'NEW_PRIVATE_MESSAGE',
-        message: messageData
-      }));
-    }
-    
-    if (senderSocket) {
-      senderSocket.send(JSON.stringify({
-        type: 'NEW_PRIVATE_MESSAGE',
-        message: messageData
-      }));
-    }
-    
-    return res.status(201).json({
-      success: true,
-      message: 'Message sent successfully',
-      chat
-    });
-  } catch (error) {
-    console.error('Send private message error:', error);
-    return res.status(500).json({ message: 'Server error', error: error.message });
-  }
+const valid = id => typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id);
+const privatePair = (a, b) => ({ chatType: 'private', users: { $all: [a, b], $size: 2 } });
+const handler = fn => async (req, res) => {
+  try { await fn(req, res); }
+  catch { res.status(500).json({ message: 'Chat unavailable. Please try again.' }); }
 };
 
-// exports.getPrivateMessages = async (req, res) => {
-//   try {
-//     const userId = req.user._id;
-//     const { userId: recipientId } = req.params;
-    
-//     // Find chat between these two users
-//     const chat = await Chat.findOne({
-//       chatType: 'private',
-//       users: { $all: [userId, recipientId] }
-//     }).populate('messages.sender', 'name role');
-    
-//     if (!chat) {
-//       return res.status(200).json({ messages: [] });
-//     }
-    
-//     // Mark messages as read
-//     if (chat.messages.length > 0) {
-//       for (let i = 0; i < chat.messages.length; i++) {
-//         if (chat.messages[i].sender.toString() !== userId.toString() && !chat.messages[i].read) {
-//           chat.messages[i].read = true;
-//         }
-//       }
-//       await chat.save();
-//     }
-    
-//     return res.status(200).json({ 
-//       chatId: chat._id,
-//       messages: chat.messages 
-//     });
-//   } catch (error) {
-//     console.error('Get private messages error:', error);
-//     return res.status(500).json({ message: 'Server error', error: error.message });
-//   }
-// };
+exports.getUsers = handler(async (req, res) => {
+  res.json(await User.find({ _id: { $ne: req.user._id }, status: 'active' }).select('name role').sort({ name: 1 }));
+});
 
-exports.getPrivateMessages = async (req, res) => {
+// Adopt existing conversations in place. The unique key arbitrates concurrent first sends.
+async function conversation(users) {
+  const key = users.length ? users.map(String).sort().join(':') : 'global';
+  const filter = users.length ? privatePair(...users) : { chatType: 'global' };
+  const existing = await Chat.findOne(filter).sort({ lastMessage: -1 }).select('key');
+  if (existing?.key === key) return existing._id;
   try {
-    const userId = req.user._id;
-    const { userId: recipientId } = req.params;
-    
-    // Ensure both users are part of the chat to enforce privacy
-    const chat = await Chat.findOne({
-      chatType: 'private',
-      users: { $all: [userId, recipientId] }
-    }).populate('messages.sender', 'name role');
-    
-    if (!chat) {
-      return res.status(200).json({ messages: [] });
+    if (existing) {
+      await Chat.updateOne({ _id: existing._id }, { key });
+      return existing._id;
     }
-    
-    // Mark messages as read only if current user is recipient
-    if (chat.messages.length > 0) {
-      for (let i = 0; i < chat.messages.length; i++) {
-        // Convert to string for proper comparison
-        const senderId = chat.messages[i].sender._id ? 
-          chat.messages[i].sender._id.toString() : 
-          chat.messages[i].sender.toString();
-        
-        if (senderId !== userId.toString() && !chat.messages[i].read) {
-          chat.messages[i].read = true;
-        }
-      }
-      await chat.save();
-    }
-    
-    return res.status(200).json({
-      chatId: chat._id,
-      messages: chat.messages
-    });
-  } catch (error) {
-    console.error('Get private messages error:', error);
-    return res.status(500).json({ message: 'Server error', error: error.message });
+    const chat = await Chat.create({ key, users, chatType: filter.chatType });
+    return chat._id;
+  } catch (err) {
+    if (err.code !== 11000) throw err;
+    return (await Chat.findOne({ key }).select('_id'))._id;
   }
-};
+}
 
-// exports.getUserPrivateChats = async (req, res) => {
-//   try {
-//     const userId = req.user._id;
-    
-//     // Find all private chats for this user
-//     const chats = await Chat.find({
-//       chatType: 'private',
-//       users: userId
-//     })
-//     .populate('users', 'name role')
-//     .sort({ lastMessage: -1 });
-    
-//     // Format the response
-//     const formattedChats = chats.map(chat => {
-//       // Get the other user in each chat
-//       const otherUser = chat.users.find(user => user._id.toString() !== userId.toString());
-      
-//       // Get the last message
-//       const lastMessage = chat.messages.length > 0 
-//         ? chat.messages[chat.messages.length - 1] 
-//         : null;
-      
-//       // Count unread messages
-//       const unreadCount = chat.messages.filter(
-//         msg => msg.sender.toString() !== userId.toString() && !msg.read
-//       ).length;
-      
-//       return {
-//         chatId: chat._id,
-//         user: otherUser,
-//         lastMessage: lastMessage ? {
-//           content: lastMessage.content,
-//           timestamp: lastMessage.timestamp,
-//           sender: lastMessage.sender
-//         } : null,
-//         unreadCount
-//       };
-//     });
-    
-//     return res.status(200).json(formattedChats);
-//   } catch (error) {
-//     console.error('Get user chats error:', error);
-//     return res.status(500).json({ message: 'Server error', error: error.message });
-//   }
-// };
+const send = isGlobal => handler(async (req, res) => {
+  const { recipientId, content, clientId } = req.body || {};
+  if (typeof content !== 'string' || !content.trim() || content.length > 2000 ||
+      (clientId !== undefined && (typeof clientId !== 'string' || !/^[\w-]{1,80}$/.test(clientId))))
+    return res.status(400).json({ message: 'Enter a message of up to 2,000 characters.' });
+  const sender = req.user._id;
+  if (!isGlobal && (!valid(recipientId) || String(sender) === recipientId.toLowerCase()))
+    return res.status(400).json({ message: 'Choose another user.' });
+  const recipient = isGlobal ? null : await User.findOne({ _id: recipientId, status: 'active' }).select('_id');
+  if (!isGlobal && !recipient) return res.status(404).json({ message: 'Recipient unavailable.' });
+  const chatId = await conversation(isGlobal ? [] : [sender, recipient._id]);
+  const timestamp = new Date();
+  const entry = { _id: new Types.ObjectId(), sender, timestamp, content: content.trim(), read: isGlobal, clientId };
+  const filter = { _id: chatId };
+  if (clientId) filter.messages = { $not: { $elemMatch: { sender, clientId } } };
+  const result = await Chat.updateOne(filter, { $push: { messages: entry }, $max: { lastMessage: timestamp } });
+  if (!result.modifiedCount) return res.json({ success: true, duplicate: true, chatId });
+  const message = { ...entry, chatId, sender: { _id: sender, name: req.user.name, role: req.user.role },
+    recipient: recipient?._id };
+  const event = JSON.stringify({ type: isGlobal ? 'NEW_GLOBAL_MESSAGE' : 'NEW_PRIVATE_MESSAGE', message });
+  const connections = req.app.locals.connections;
+  if (isGlobal) connections.forEach(group => group.send(event));
+  else for (const id of [sender, recipient._id]) connections.get(String(id))?.send(event);
+  res.status(201).json({ success: true, chatId, message });
+});
 
-exports.getUserPrivateChats = async (req, res) => {
-  try {
-    const userId = req.user._id;
-    
-    // Only get chats that include the current user
-    const chats = await Chat.find({ 
-      chatType: 'private',
-      users: userId 
-    }).populate('users', 'name role').sort({ lastMessage: -1 });
-    
-    const formattedChats = chats.map(chat => {
-      // Get the other user in the conversation (not the current user)
-      const otherUser = chat.users.find(user => 
-        user._id.toString() !== userId.toString()
-      );
-      
-      const lastMessage = chat.messages.length > 0 
-        ? chat.messages[chat.messages.length - 1] 
-        : null;
-        
-      const unreadCount = chat.messages.filter(msg => 
-        msg.sender.toString() !== userId.toString() && !msg.read
-      ).length;
-      
-      return {
-        chatId: chat._id,
-        user: otherUser,
-        lastMessage: lastMessage ? {
-          content: lastMessage.content,
-          timestamp: lastMessage.timestamp,
-          sender: lastMessage.sender
-        } : null,
-        unreadCount
-      };
-    });
-    
-    return res.status(200).json(formattedChats);
-  } catch (error) {
-    console.error('Get user chats error:', error);
-    return res.status(500).json({ message: 'Server error', error: error.message });
+exports.sendPrivateMessage = send(false);
+exports.sendGlobalMessage = send(true);
+
+exports.getPrivateMessages = handler(async (req, res) => {
+  const peer = req.params.userId;
+  if (!valid(peer) || peer.toLowerCase() === String(req.user._id)) return res.sendStatus(400);
+  const chat = await Chat.findOne(privatePair(req.user._id, peer)).sort({ lastMessage: -1 })
+    .populate('messages.sender', 'name role');
+  res.json({ chatId: chat?._id, messages: chat?.messages || [] });
+});
+
+exports.markRead = handler(async (req, res) => {
+  const { chatId } = req.params;
+  const { ids } = req.body || {};
+  if (!valid(chatId) || !Array.isArray(ids) || !ids.length || ids.length > 200 || !ids.every(valid))
+    return res.sendStatus(400);
+  const reader = new Types.ObjectId(req.user._id);
+  const filter = { _id: chatId, chatType: 'private', users: { $all: [reader], $size: 2 } };
+  const chat = await Chat.findOne(filter).select('users');
+  if (!chat) return res.sendStatus(404);
+  const result = await Chat.updateOne(filter, { $set: { 'messages.$[m].read': true } }, {
+    arrayFilters: [{ 'm.sender': { $ne: reader }, 'm.read': false, 'm._id': { $in: ids.map(id => new Types.ObjectId(id)) } }]
+  });
+  if (result.modifiedCount) {
+    const event = JSON.stringify({ type: 'CHAT_READ', chatId, reader });
+    for (const id of chat.users) req.app.locals.connections.get(String(id))?.send(event);
   }
-};
+  res.sendStatus(204);
+});
 
-// Global chat controllers
-exports.sendGlobalMessage = async (req, res) => {
-  try {
-    const { content } = req.body;
-    const senderId = req.user._id;
-    
-    if (!content.trim()) {
-      return res.status(400).json({ message: 'Message content is required' });
-    }
-    
-    // Get or create global chat
-    const globalChat = await Chat.getGlobalChat();
-    
-    // Add the new message
-    globalChat.messages.push({
-      sender: senderId,
-      content,
-      timestamp: Date.now(),
-      read: true // Global messages are considered read immediately
-    });
-    
-    globalChat.lastMessage = Date.now();
-    await globalChat.save();
-    
-    // Broadcast to all connected users
-    const connections = global.connections;
-    const sender = await User.findById(senderId).select('name role');
-    
-    connections.forEach((socket) => {
-      socket.send(JSON.stringify({
-        type: 'NEW_GLOBAL_MESSAGE',
-        message: {
-          id: globalChat.messages[globalChat.messages.length - 1]._id,
-          sender: {
-            _id: sender._id,
-            name: sender.name,
-            role: sender.role
-          },
-          content,
-          timestamp: Date.now()
-        }
-      }));
-    });
-    
-    return res.status(201).json({ 
-      success: true, 
-      message: 'Global message sent successfully' 
-    });
-  } catch (error) {
-    console.error('Send global message error:', error);
-    return res.status(500).json({ message: 'Server error', error: error.message });
-  }
-};
+exports.getUserPrivateChats = handler(async (req, res) => {
+  const id = String(req.user._id);
+  const chats = await Chat.find({ chatType: 'private', users: { $all: [id], $size: 2 } })
+    .populate('users', 'name role').sort({ lastMessage: -1 });
+  res.json(chats.flatMap(chat => {
+    const user = chat.users.find(u => String(u._id) !== id);
+    if (!user) return [];
+    return [{ chatId: chat._id, user, lastMessage: chat.messages.at(-1),
+      unreadCount: chat.messages.filter(m => !m.read && String(m.sender) !== id).length }];
+  }));
+});
 
-exports.getGlobalMessages = async (req, res) => {
-  try {
-    const page = parseInt(req.query.page) || 0;
-    const limit = parseInt(req.query.limit) || 50;
-    
-    // Get global chat
-    const globalChat = await Chat.getGlobalChat();
-    
-    // Get paginated messages
-    const startIndex = Math.max(0, globalChat.messages.length - (page + 1) * limit);
-    const endIndex = Math.max(0, globalChat.messages.length - page * limit);
-    
-    const paginatedMessages = globalChat.messages
-      .slice(startIndex, endIndex)
-      .reverse();
-    
-    // Populate sender info
-    const messages = await Chat.populate(paginatedMessages, {
-      path: 'sender',
-      select: 'name role'
-    });
-    
-    return res.status(200).json({
-      chatId: globalChat._id,
-      messages,
-      hasMore: startIndex > 0
-    });
-  } catch (error) {
-    console.error('Get global messages error:', error);
-    return res.status(500).json({ message: 'Server error', error: error.message });
-  }
-};
+exports.getGlobalMessages = handler(async (req, res) => {
+  const page = Number(req.query.page ?? 0);
+  const limit = Number(req.query.limit ?? 50);
+  if (!Number.isSafeInteger(page) || page < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100)
+    return res.sendStatus(400);
+  const chat = await Chat.findOne({ chatType: 'global' }).sort({ lastMessage: -1 });
+  const end = Math.max(0, (chat?.messages.length || 0) - page * limit);
+  const start = Math.max(0, end - limit);
+  const messages = await Chat.populate(chat?.messages.slice(start, end).reverse() || [],
+    { path: 'sender', select: 'name role' });
+  res.json({ chatId: chat?._id, messages, hasMore: start > 0 });
+});

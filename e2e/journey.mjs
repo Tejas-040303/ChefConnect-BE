@@ -389,5 +389,45 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap })
     await chef.goto("/chef/profile");
     await text(chef, "5.0 / 5 · 1 review").waitFor();
   });
+  const chatStatus = (page, n) => text(page, "Connected · " + n + " unread").waitFor();
+  const sendChat = async (page, content) => {
+    await page.getByPlaceholder("Type a message...").fill(content);
+    await save(page, "/api/chat/private/message", () => button(page, "Send"));
+  };
+  step("Customer • start a chat and deliver one unread message", async () => {
+    await customer.addInitScript(() => {
+      const Native = window.WebSocket;
+      window.WebSocket = class extends Native {
+        constructor(...args) { super(...args); window.testSocket = this; }
+      };
+    });
+    await customer.goto("/customer/chat");
+    await chef.goto("/chef/chat");
+    await Promise.all([chatStatus(customer, 0), chatStatus(chef, 0)]);
+    await button(customer, "New Conversation");
+    await customer.locator(".user-selector").getByText("Chef Demo", { exact: true }).click();
+    await sendChat(customer, "Can we have mild curry?");
+    await chatStatus(chef, 1);
+  });
+  step("Chef • open conversation, acknowledge and reply", async () => {
+    await chef.locator(".chat-container").getByText("Customer Demo", { exact: true }).click();
+    await text(chef, "Can we have mild curry?").waitFor();
+    await chatStatus(chef, 0);
+    await text(customer, "✓✓").waitFor();
+    await sendChat(chef, "Yes, mild is fine.");
+    await text(customer, "Yes, mild is fine.").waitFor();
+  });
+  step("Customer • reconnect, reload and verify chat history without duplicates", async () => {
+    const connected = customer.waitForEvent("websocket");
+    await customer.evaluate(() => window.testSocket.close(4001, "test reconnect"));
+    await connected;
+    await chatStatus(customer, 0);
+    await customer.reload();
+    await chatStatus(customer, 0);
+    await customer.locator(".chat-container").getByText("Chef Demo", { exact: true }).click();
+    await text(customer, "Yes, mild is fine.").waitFor();
+    assert.equal(await customer.getByText("Can we have mild curry?", { exact: true }).count(), 1);
+    assert.equal(await db.collection("chats").countDocuments({ chatType: "private" }), 1);
+  });
   return plan;
 }

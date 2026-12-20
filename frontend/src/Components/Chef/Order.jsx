@@ -1,3 +1,4 @@
+import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import OrderItem from "./OrderItem"; // Import the separate OrderItem component
@@ -21,6 +22,7 @@ const Order = () => {
           },
         }
       );
+      setError(null);
       setOrders(response.data.orders);
       setLoading(false);
     } catch (error) {
@@ -36,7 +38,10 @@ const Order = () => {
     fetchOrders();
     // Set up polling to refresh orders every 30 seconds
     const intervalId = setInterval(fetchOrders, 30000);
-    return () => clearInterval(intervalId);
+    const unsubscribe = live.addListener(data => {
+      if (['CONNECT', 'PAYMENT_NOTIFICATION', 'NEW_ORDER', 'ORDER_UPDATE'].includes(data.type)) fetchOrders();
+    });
+    return () => { unsubscribe(); clearInterval(intervalId); };
   }, []);
 
   const handleComplete = async (orderId) => {

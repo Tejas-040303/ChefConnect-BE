@@ -32,7 +32,7 @@ const recommendationRoutes = require('./routes/Customer/recommendationRoutes');
 const adminRoute = require("./routes/Admin/adminRoute");
 
 
-const chatRoute = require("./routes/chatRoute"); // to be worked on
+const chatRoute = require("./routes/chatRoute");
 const Complaint = require("./models/Admin/Complaint");
 
 const connectDB = require("./config/db");
@@ -42,7 +42,6 @@ const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 const connections = new Map();
-const orderSubscribers = new Map();
 app.use(express.json());
 app.use("/admin", adminRoute);
 app.use(cors());
@@ -93,20 +92,11 @@ connectDB().then(() => {
   server.once("close", () => clearInterval(timer));
 });
 
-// WebSocket connection
-// Updated WebSocket code for app.js
-// Add this at the top with your other imports
-
-// Initialize WebSocket server and maps for connections and order subscribers
-// Make these available globally and via app.locals
-
 app.locals.connections = connections;
-app.locals.orderSubscribers = orderSubscribers;
-global.connections = connections;
-global.orderSubscribers = orderSubscribers;
 
 // WebSocket connection handler
 wss.on('connection', (ws) => {
+  ws.on('error', () => ws.terminate());
   let userId = null;
   
   const timeout = setTimeout(() => ws.close(1008), 10000);
@@ -126,36 +116,28 @@ wss.on('connection', (ws) => {
         ws.userId = userId;
         ws.sessionHash = session.sessionHash;
         sockets.add(ws);
-        connections.set(userId, ws);
-        if (session.user.role === 'Chef') sendPendingOrders(userId, ws);
+        let group = connections.get(userId);
+        if (!group) {
+          const tabs = new Set();
+          group = { tabs, readyState: WebSocket.OPEN, send(payload) {
+            for (const tab of tabs) if (tab.readyState === WebSocket.OPEN) tab.send(payload);
+          }};
+          connections.set(userId, group);
+        }
+        group.tabs.add(ws);
+        ws.send(JSON.stringify({ type: 'READY' }));
         return;
       }
       if (!userId) return;
 
-      // Chat typing notification - only send to the intended recipient
       if (data.type === 'CHAT_TYPING') {
-        const recipientId = data.recipientId;
-        const recipientWs = connections.get(recipientId);
-        
-        if (recipientWs && recipientWs.readyState === WebSocket.OPEN) {
-          recipientWs.send(JSON.stringify({
-            type: 'TYPING',
-            chatId: data.chatId,
-            userId: userId
-          }));
-        }
+        const { chatId, recipientId } = data;
+        if (![chatId, recipientId].every(value => typeof value === 'string' && /^[a-f0-9]{24}$/.test(value))
+            || recipientId === userId) return;
+        const Chat = require('./models/Comman/chatSchema');
+        if (await Chat.exists({ _id: chatId, chatType: 'private', users: { $all: [userId, recipientId], $size: 2 } }))
+          connections.get(recipientId)?.send(JSON.stringify({ type: 'CHAT_TYPING', userId, chatId }));
       }
-      
-      // Message read status handling
-      if (data.type === 'MARK_READ') {
-        handleMarkMessagesRead(userId, data.chatId);
-      }
-      
-      // Global chat join handling
-      if (data.type === 'JOIN_GLOBAL_CHAT') {
-        console.log(`User ${userId} joined global chat`);
-      }
-      
     } catch (error) {
       console.error('Error processing WebSocket message:', error);
     }
@@ -166,93 +148,12 @@ wss.on('connection', (ws) => {
     clearTimeout(expiry);
     sockets.delete(ws);
     if (userId) {
-      if (connections.get(userId) === ws) connections.delete(userId);
-      // Clean up any subscriptions
-      for (const [orderId, subscribers] of orderSubscribers.entries()) {
-        if (subscribers.has(ws)) {
-          subscribers.delete(ws);
-          if (subscribers.size === 0) {
-            orderSubscribers.delete(orderId);
-          }
-        }
-      }
+      const group = connections.get(userId);
+      group?.tabs.delete(ws);
+      if (!group?.tabs.size) connections.delete(userId);
       console.log(`User ${userId} disconnected`);
     }
   });
 });
-
-function broadcastPrivateMessage(senderId, recipientId, messageData) {
-  const connections = global.connections;
-  
-  // Only send to the specific sender and recipient
-  const senderWs = connections.get(senderId);
-  const recipientWs = connections.get(recipientId);
-  
-  const message = {
-    type: 'NEW_PRIVATE_MESSAGE',
-    message: {
-      ...messageData,
-      sender: senderId,
-      recipient: recipientId
-    }
-  };
-  
-  if (senderWs && senderWs.readyState === WebSocket.OPEN) {
-    senderWs.send(JSON.stringify(message));
-  }
-  
-  if (recipientWs && recipientWs.readyState === WebSocket.OPEN) {
-    recipientWs.send(JSON.stringify(message));
-  }
-}
-
-// Helper function to mark messages as read
-async function handleMarkMessagesRead(userId, chatId) {
-  try {
-    const Chat = require('./models/Comman/chatSchema');
-    await Chat.updateMany(
-      { 
-        _id: chatId, users: userId,
-        'messages.sender': { $ne: userId },
-        'messages.read': false
-      },
-      { $set: { 'messages.$[elem].read': true } },
-      { 
-        arrayFilters: [{ 'elem.sender': { $ne: userId }, 'elem.read': false }],
-        multi: true
-      }
-    );
-  } catch (error) {
-    console.error('Error marking messages as read:', error);
-  }
-}
-
-app.locals.connections = connections;
-global.connections = app.locals.connections;
-
-async function sendPendingOrders(userId, ws) {
-  try {
-    const Order = require('./models/Chef/OrderSchema');
-    
-    // Find pending orders for this chef
-    const pendingOrders = await Order.find({
-      chef: userId,
-      status: 'Pending',
-      timerExpiry: { $gt: new Date() }
-    }).populate('customer', 'name email')
-      .populate('dishes.dish', 'name price')
-      .sort({ createdAt: -1 });
-    
-    // Send each pending order
-    pendingOrders.forEach(order => {
-      ws.send(JSON.stringify({
-        type: 'NEW_ORDER',
-        order
-      }));
-    });
-  } catch (error) {
-    console.error('Error sending pending orders via WebSocket:', error);
-  }
-}
 
 module.exports = server;

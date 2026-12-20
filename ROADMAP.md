@@ -16,11 +16,11 @@ Continue in the existing repository. Keep Phase 1 on `feature/phase1-stabilizati
 
 Run `node e2e/check.mjs` from the repository root and share `e2e/reports/latest.txt`. A passing report covers the automated cases with temporary MongoDB and simulated external services. It cannot certify live delivery, uploads or bank settlement.
 
-## Proposed sequence after reviews
+## Next modules
 
 | Step | Work | Completion check |
 | --- | --- | --- |
-| 1.7 | Chat and order notifications | Only participants can access messages. Reconnecting restores current order and payment status without duplicate alerts. |
+| 1.7 | Chat and order notifications | Implemented, awaiting Windows validation of chat access, reconnect and alert delivery. |
 | 1.8 | Admin operations, complaints, enquiries, training and expenses | Each workflow has access controls, input validation and a tested resolution path. |
 | 1.9 | Dependencies, configuration and security review | Triage advisories, update dependencies in tested batches, verify session storage and document remaining risks. |
 | 2 | Full frontend redesign | Agree on a visual direction, then rebuild customer, chef and admin screens incrementally. Verify mobile layouts, keyboard use and error states. |

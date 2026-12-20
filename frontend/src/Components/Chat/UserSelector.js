@@ -3,7 +3,7 @@ import axios from "axios";
 import { useAuth } from "../../contexts/AuthContext";
 import { useChat } from "../../contexts/ChatContext";
 
-const UserSelector = ({ onClose, onSelectChat, onUserSelect  }) => {
+const UserSelector = ({ onClose }) => {
   const { user } = useAuth();
   const { setActivePrivateChat } = useChat();
   const [users, setUsers] = useState([]);
@@ -42,14 +42,8 @@ const UserSelector = ({ onClose, onSelectChat, onUserSelect  }) => {
   };
 
   const handleUserSelect = (userId) => {
-    if (onUserSelect) {
-        onUserSelect(userId);
-      }
-    setActivePrivateChat(userId);
-    onSelectChat && onSelectChat('private');
-    if (onClose) {
-        onClose();
-      }
+    setActivePrivateChat(userId, users.find(u => u._id === userId));
+    onClose?.();
   };
 
   const filteredUsers = users.filter((u) => {

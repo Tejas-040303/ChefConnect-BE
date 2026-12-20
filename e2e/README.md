@@ -55,6 +55,12 @@ Run `node --test e2e/booking.test.cjs` for API coverage of method availability, 
 - Shifts use India time. A pending request holds one opening until the earlier of five minutes or shift start. Customers can cancel pending requests. A rejection, cancellation or timeout releases the opening. Confirmed and completed orders count toward capacity.
 - Booking requires MongoDB transactions. Atlas supports them and the tests launch a temporary single-node replica set.
 
+## Chat and notifications
+
+Run `node --test e2e/chat.test.cjs` from the repository root for private access, concurrent first sends, retry deduplication, multiple tabs, typing, unread counts, reconnect and global chat isolation. The booking tests count live order and payment events and check the queue after reconnect. The browser journey opens a conversation, checks an unread badge, exchanges messages, checks a receipt, forces a socket reconnect and reloads the history.
+
+Chat is available to signed-in customers and chefs. Private conversations are limited to the two participants and global messages are shared with all signed-in users. The server stores messages in MongoDB. Live delivery uses a single API process. On reconnect the app refreshes saved conversations and the current order screen. Offline users can check outstanding payment claims in Orders. Past popups are not replayed.
+
 ## Isolation
 
 The test uses separate random ports and rewrites the built-in localhost API address in memory for this run. The runner starts a fresh local MongoDB instance, a loopback-only backend and a static server for the built React app. It uses a random JWT secret and redirects outbound mail to an in-memory transport. The browser backend runs without loading development .env files and replaces Cloudinary with an in-memory adapter. The database and browser sessions are discarded when the run finishes. No signup details are written to the report.

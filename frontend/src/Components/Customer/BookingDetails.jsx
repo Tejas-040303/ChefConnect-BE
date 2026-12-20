@@ -1,5 +1,6 @@
+import { live } from '../../contexts/WebSocketService';
 import RatingReviewModal from "./RatingReviewModal";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { FaRupeeSign } from "react-icons/fa";
@@ -23,7 +24,7 @@ const BookingDetails = () => {
   const [qrCodeLoading, setQrCodeLoading] = useState(false);
   const [qrCodeError, setQrCodeError] = useState(null);
 
-  const wsRef = useRef(null);
+
 
   const fetchQRCode = async (chefId) => {
     try {
@@ -85,6 +86,7 @@ const BookingDetails = () => {
         const response = await axios.get(`http://localhost:8080/customer/cheforder/${id}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
+        setError(null);
         setOrder(response.data);
 
         // Change from /customer/chef/ to /customer/chefdetails/
@@ -108,34 +110,16 @@ const BookingDetails = () => {
     fetchOrder();
 
 
-    wsRef.current = new WebSocket("ws://localhost:8080");
-    wsRef.current.onopen = () => {
-      setTimeout(() => {
-        try {
-          if (wsRef.current?.readyState === WebSocket.OPEN) {
-            wsRef.current.send(JSON.stringify({ type: "AUTH", token }));
-          }
-        } catch (err) {
-          console.error("Error sending WebSocket message:", err);
-        }
-      }, 100);
-    };
-
-    wsRef.current.onmessage = (message) => {
-      const data = JSON.parse(message.data);
-      if (data.type === "ORDER_UPDATE" && data.order._id === id) {
-        setOrder(prev => ({ ...prev, ...data.order }));
-      }
-    };
-
-    wsRef.current.onclose = () => console.log("WebSocket closed");
+    const unsubscribe = live.addListener(data => {
+      if (data.type === 'CONNECT' || data.orderId === id || data.order?._id === id) fetchOrder();
+    });
 
     const timer = setInterval(() => {
       setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
 
     return () => {
-      wsRef.current?.close();
+      unsubscribe();
       clearInterval(timer);
     };
   }, [id]);

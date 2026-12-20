@@ -18,7 +18,11 @@ export const OrderProvider = ({ children }) => {
 
   useEffect(() => {
     // Timer for countdown
-    const timer = setInterval(() => setNow(new Date()), 1000);
+    const timer = setInterval(() => {
+      setNow(new Date());
+      setOrders(prev => prev.some(o => Date.parse(o.timerExpiry) <= Date.now())
+        ? prev.filter(o => Date.parse(o.timerExpiry) > Date.now()) : prev);
+    }, 1000);
     return () => clearInterval(timer);
   }, []);
 
@@ -29,7 +33,7 @@ export const OrderProvider = ({ children }) => {
     fetchOrders(token);
     
     // Connect to WebSocket
-    wsService.connect(token);
+
     
     // Initial connection status
     setIsConnected(wsService.getConnectionStatus());
@@ -40,6 +44,7 @@ export const OrderProvider = ({ children }) => {
     // Update connection status
     const connectionListener = (data) => {
       if (data.type === 'CONNECT') {
+        fetchOrders(token);
         setIsConnected(true);
       } else if (data.type === 'DISCONNECT' || data.type === 'ERROR') {
         setIsConnected(false);
@@ -121,10 +126,6 @@ export const OrderProvider = ({ children }) => {
     const difference = expiry - now;
     
     if (difference <= 0) {
-      // Remove expired orders automatically
-      setOrders(prev => prev.filter(order => 
-        order.timerExpiry !== timerExpiry
-      ));
       return "Expired";
     }
     

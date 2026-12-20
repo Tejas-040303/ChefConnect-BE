@@ -3,7 +3,7 @@ import { useChat } from '../../contexts/ChatContext';
 import { useAuth } from '../../contexts/AuthContext';
 
 const GlobalChat = ({ onBack }) => {
-  const { globalMessages, sendGlobalMessage, fetchGlobalMessages, loading: contextLoading, authInitialized  } = useChat();
+  const { globalMessages, sendGlobalMessage, fetchGlobalMessages, } = useChat();
   const { user } = useAuth();
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
@@ -37,7 +37,7 @@ const GlobalChat = ({ onBack }) => {
   };
 
   const loadMoreMessages = async () => {
-    if (loading || !hasMore || contextLoading) return;
+    if (loading || !hasMore) return;
     
     setLoading(true);
     const nextPage = page + 1;
@@ -147,13 +147,14 @@ const GlobalChat = ({ onBack }) => {
           <input
             type="text"
             value={message}
+            maxLength={2000}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Type a message to everyone..."
             className="flex-1 p-2 border rounded-l-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
           />
           <button
             type="submit"
-            disabled={!message.trim() || contextLoading}
+            disabled={!message.trim()}
             className="bg-amber-500 text-black px-4 py-2 rounded-r-lg hover:bg-amber-600 disabled:bg-amber-300 disabled:cursor-not-allowed transition-colors"
           >
             {contextLoading ? (

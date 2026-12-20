@@ -67,6 +67,11 @@ const updateOrderStatus = async (req, res) => {
       return res.status(404).json({ message: "Order not found" });
     }
 
+    for (const person of [order.chef, order.customer]) {
+      if (person) req.app.locals.connections?.get(String(person._id))?.send(JSON.stringify({
+        type: 'ORDER_UPDATE', order: { _id: order._id, status: order.status }
+      }));
+    }
     res.status(200).json(order);
   } catch (error) {
     res.status(500).json({ message: "Server Error", error: error.message });

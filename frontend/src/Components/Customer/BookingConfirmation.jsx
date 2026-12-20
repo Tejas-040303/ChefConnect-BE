@@ -1,3 +1,4 @@
+import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -69,28 +70,9 @@ const BookingConfirmation = () => {
 
     fetchOrder();
 
-    const ws = new WebSocket("ws://localhost:8080");
-    ws.onopen = () => {
-      ws.send(JSON.stringify({ type: "AUTH", token }));
-    };
-
-    ws.onmessage = (message) => {
-      const data = JSON.parse(message.data);
-      if (data.type === "ORDER_UPDATE" && data.order._id === id) {
-        console.log("Received order update via WebSocket:", data.order);
-        setOrder(data.order);
-        if (data.order.status === "Expired" || data.order.status === "Rejected") {
-          setIsExpired(true);
-        }
-      }
-    };
-
-    ws.onerror = (error) => console.error("WebSocket error:", error);
-    ws.onclose = () => console.log("WebSocket closed");
-
-    return () => {
-      if (ws.readyState === 1) ws.close();
-    };
+    return live.addListener(data => {
+      if (data.type === 'CONNECT' || data.order?._id === id) fetchOrder();
+    });
   }, [id, expirationAttempted]);
 
   const handleOrderExpiration = async (orderId, token) => {

@@ -1,3 +1,4 @@
+import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect } from "react";
 import { Routes, Route } from "react-router-dom";
 import { FaPizzaSlice, FaCarrot, FaAppleAlt } from 'react-icons/fa';
@@ -35,44 +36,12 @@ function ChefHome() {
     setFoodIcons(icons);
   }, []);
 
-  // Setup WebSocket connection for real-time notifications
-  useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (!token) return;
-    
-    // Setup WebSocket connection
-    const ws = new WebSocket('ws://localhost:8080');
-    
-    ws.onopen = () => {
-      // Send authentication on connection
-      ws.send(JSON.stringify({
-        type: 'AUTH',
-        token
-      }));
-    };
-    
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        
-        // Handle payment notification
-        if (data.type === 'PAYMENT_NOTIFICATION') {
-          setPaymentNotification(data.order);
-        }
-      } catch (error) {
-        console.error('WebSocket message error:', error);
-      }
-    };
-    
-    ws.onerror = (error) => {
-      console.error('WebSocket error:', error);
-    };
-    
-    // Clean up WebSocket connection
-    return () => {
-      ws.close();
-    };
-  }, []);
+  useEffect(() => live.addListener(data => {
+    if (data.type === 'PAYMENT_NOTIFICATION') setPaymentNotification(data.order);
+    if (data.type === 'CONNECT') setPaymentNotification(null);
+    if (data.type === 'ORDER_UPDATE' && data.order?.paymentStatus !== 'Awaiting Verification')
+      setPaymentNotification(prev => prev?._id === data.order?._id ? null : prev);
+  }), []);
 
   const handlePaymentVerified = (order) => {
     // You could update some local state or show a success message here

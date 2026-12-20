@@ -263,4 +263,45 @@ test('booking lifecycle on transactional MongoDB', async t => {
       assert.equal(data.reviewCount, 3);
     }
   });
+
+  await t.test('booking and payment alerts fire once and reconnect restores the queue', async () => {
+    const WebSocket = backend('ws');
+    const events = [];
+    async function connect(token) {
+      const socket = new WebSocket(base.replace('http:', 'ws:'));
+      socket.on('message', raw => events.push(JSON.parse(raw)));
+      await once(socket, 'open');
+      socket.send(JSON.stringify({ type: 'AUTH', token }));
+      await once(socket, 'message', { signal: AbortSignal.timeout(5000) });
+      return socket;
+    }
+    const chefTab = await connect(cook);
+    const customerTab = await connect(buyer);
+    let restored;
+    try {
+      const orderId = await completed(8);
+      await call('/chef/customerorder/', cook);
+      const body = { orderId, paymentMethod: 'UPI' };
+      await call(paymentPath, buyer, body, 200, 'POST');
+      await call(paymentPath, buyer, body, 409, 'POST');
+      await call('/customer/payment/notify_payment', buyer, { orderId }, 200, 'POST');
+      chefTab.close();
+      await once(chefTab, 'close');
+      restored = await connect(cook);
+      const queue = await call('/chef/chefsideorder/', cook);
+      const claim = queue.orders.find(o => o._id === orderId);
+      assert.equal(claim.paymentStatus, 'Awaiting Verification');
+      await call(decisionPath, cook, { orderId, verified: true, paymentAttempt: claim.paymentAttempt }, 200, 'POST');
+      customerTab.close();
+      await once(customerTab, 'close');
+      for (const type of ['NEW_ORDER', 'PAYMENT_NOTIFICATION', 'PAYMENT_VERIFICATION']) {
+        assert.equal(events.filter(e => e.type === type).length, 1, type);
+      }
+      assert.equal((await call(path + '/' + orderId, buyer)).isPaid, true);
+    } finally {
+      chefTab.terminate();
+      customerTab.terminate();
+      restored?.terminate();
+    }
+  });
 });

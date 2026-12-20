@@ -1,3 +1,4 @@
+import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -30,6 +31,7 @@ const Payment = () => {
           headers: { Authorization: `Bearer ${token}` }
         });
         
+        setError(null);
         setOrder(response.data);
         
         if (response.data.status !== 'Completed') setError('Payment is available after completion.');
@@ -48,16 +50,19 @@ const Payment = () => {
       }
     };
 
-    if (id) {
-      fetchOrderDetails();
-    }
-    
-    return () => {
-      // Clear polling timer when component unmounts
-      if (pollingTimerRef.current) {
-        clearInterval(pollingTimerRef.current);
+    if (id) fetchOrderDetails();
+    setWsConnected(live.getConnectionStatus());
+    return live.addListener(data => {
+      if (data.type === 'DISCONNECT') setWsConnected(false);
+      if (data.type === 'CONNECT') {
+        setWsConnected(true);
+        fetchOrderDetails();
       }
-    };
+      if (data.orderId === id || data.order?._id === id) {
+        if (data.verified || data.order?.isPaid) setShowRatingModal(true);
+        fetchOrderDetails();
+      }
+    });
   }, [id]);
 
   // Set up a polling timer to check payment status if not already paid
@@ -92,77 +97,6 @@ const Payment = () => {
     };
   }, [order, paymentSuccess, id]);
 
-  useEffect(() => {
-    if (!order || paymentSuccess) return;
-    
-    const token = localStorage.getItem('token');
-    if (!token) return;
-
-    // Create WebSocket connection
-    const ws = new WebSocket('ws://localhost:8080');
-    
-    ws.onopen = () => {
-      console.log('WebSocket connection established');
-      setWsConnected(true);
-      
-      // Send authentication message
-      ws.send(JSON.stringify({
-        type: 'AUTHENTICATION',
-        token
-      }));
-      
-      // Join order-specific updates
-      ws.send(JSON.stringify({
-        type: 'JOIN_ORDER',
-        orderId: id
-      }));
-    };
-
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        console.log('WebSocket message received:', data);
-        
-        if (data.type === 'PAYMENT_VERIFICATION' && data.orderId === id) {
-          console.log('Payment verification update received:', data);
-          
-          if (data.verified) {
-            setPaymentSuccess(true);
-            setPaymentVerificationStatus('verified');
-            setShowRatingModal(true);
-            setOrder(prevOrder => ({
-              ...prevOrder,
-              paymentStatus: 'Completed',
-              isPaid: true
-            }));
-          } else {
-            setOrder(prev => ({ ...prev, paymentStatus: 'Failed' }));
-            setPaymentVerificationStatus('rejected');
-            setPaymentSuccess(false);
-          }
-        }
-      } catch (error) {
-        console.error('WebSocket message error:', error);
-      }
-    };
-
-    ws.onerror = (error) => {
-      console.error('WebSocket error:', error);
-    };
-
-    ws.onclose = () => {
-      console.log('WebSocket connection closed');
-      setWsConnected(false);
-    };
-
-    return () => {
-      console.log('Closing WebSocket connection');
-      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
-        ws.close();
-      }
-    };
-  }, [order, paymentSuccess, id]);
-
   const handlePayment = async () => {
     setPaymentProcessing(true);
     try {
@@ -190,10 +124,6 @@ const Payment = () => {
       if (paymentResponse.data.success) {
         setPaymentVerificationStatus('pending');
         setOrder(prev => ({ ...prev, paymentStatus: 'Awaiting Verification' }));
-        axios.post('http://localhost:8080/customer/payment/notify_payment', { orderId: order._id },
-          { headers: { Authorization: 'Bearer ' + token } }).catch(() => {
-            // The chef can also review the saved claim in Orders.
-          });
       } else {
         setError('Payment processing failed. Please try again later.');
       }
