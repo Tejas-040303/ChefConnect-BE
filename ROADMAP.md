@@ -12,7 +12,7 @@ Continue in the existing repository. Keep Phase 1 on `feature/phase1-stabilizati
 | 1.3 | Profiles, image management, menus and schedules | Complete |
 | 1.4 | Prices, capacity, cancellations, expiry and order transitions | Complete |
 | 1.5 | Direct payment claims, chef decisions, retries and receipts | Complete for manual verification |
-| 1.6 | One review per completed, paid booking, ownership, ratings and dashboard consistency | Awaiting Windows regression report |
+| 1.6 | One review per completed, paid booking, ownership, ratings and dashboard consistency | Complete · 66 of 66 checks passed on Windows at `6c67335` |
 
 Run `node e2e/check.mjs` from the repository root and share `e2e/reports/latest.txt`. A passing report covers the automated cases with temporary MongoDB and simulated external services. It cannot certify live delivery, uploads or bank settlement.
 
