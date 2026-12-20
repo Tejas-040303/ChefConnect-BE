@@ -1,3 +1,4 @@
+import RatingReviewModal from "./RatingReviewModal";
 import React, { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -6,6 +7,13 @@ import { FaRupeeSign } from "react-icons/fa";
 const BookingDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const submitReview = async (rating, review) => {
+    const { data } = await axios.post("http://localhost:8080/customer/reviews",
+      { chefId: order.chef._id, orderId: order._id, rating, review },
+      { headers: { Authorization: "Bearer " + localStorage.getItem("token") } });
+    setOrder(prev => ({ ...prev, myReview: data }));
+  };
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -674,6 +682,15 @@ const BookingDetails = () => {
                   <h4 className="font-bold">Payment history</h4>
                   {order.paymentHistory.map(event => <p key={event.at}>{event.method} · {event.action} · {new Date(event.at).toLocaleString()}</p>)}
                 </section>}
+                {order.status === "Completed" && order.isPaid && order.paymentStatus === "Completed" && (
+                  order.myReview ? <section className="my-4 break-words">
+                    <h4 className="font-bold">Your rating · {order.myReview.rating} / 5</h4>
+                    <p className="whitespace-pre-wrap">{order.myReview.review}</p>
+                  </section> : <>
+                    <button className="px-4 py-2 rounded bg-amber-600 text-white print:hidden" onClick={() => setReviewOpen(true)}>Review chef</button>
+                    <RatingReviewModal isOpen={reviewOpen} onClose={() => setReviewOpen(false)} onSubmit={submitReview} chefName={order.chef.name} />
+                  </>
+                )}
                 {order.receipt && <section className="my-4 rounded border bg-white p-4">
                   <h4 className="font-bold">ChefConnect payment receipt</h4>
                   <p>{order.receipt.number}</p>

@@ -21,10 +21,12 @@ const ReviewSchema = new mongoose.Schema({
     type: Number,
     required: true,
     min: 1,
+    validate: Number.isInteger,
     max: 5
   },
   review: {
     type: String,
+    maxlength: 1000,
     trim: true
   },
   date: {
@@ -32,6 +34,8 @@ const ReviewSchema = new mongoose.Schema({
     default: Date.now
   }
 }, { timestamps: true });
+
+ReviewSchema.index({ chef: 1, createdAt: -1 });
 
 // Prevent multiple reviews for the same order
 ReviewSchema.index({ order: 1 }, { unique: true });

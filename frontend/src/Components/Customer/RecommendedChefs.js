@@ -55,8 +55,8 @@ function RecommendedChefs({ setRecommendedChefIds, appliedFilters, searchQuery }
         let matches = true;
         if (appliedFilters) {
           // Rating filter
-          if (appliedFilters.rating && chef.rating) {
-            matches = matches && chef.rating >= Number(appliedFilters.rating);
+          if (appliedFilters.rating) {
+            matches = matches && chef.averageRating >= Number(appliedFilters.rating);
           }
           
           // Price range filter
@@ -113,6 +113,8 @@ function RecommendedChefs({ setRecommendedChefIds, appliedFilters, searchQuery }
             chefId={chef._id}
             chefPhotoPath={chef.img}
             chefName={chef.name}
+            averageRating={chef.averageRating}
+            reviewCount={chef.reviewCount}
             chefLocation={chef.location}
             chefSpecialty={chef.specialty}
             minimumOrder={chef.minimumOrder}

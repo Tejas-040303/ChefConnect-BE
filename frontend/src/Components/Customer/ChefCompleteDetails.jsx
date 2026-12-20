@@ -8,6 +8,7 @@ function ChefCompleteDetails() {
   const [chefData, setChefData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [reviewError, setReviewError] = useState(false);
   const [reviews, setReviews] = useState([]);
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [showReviews, setShowReviews] = useState(false);
@@ -33,24 +34,30 @@ function ChefCompleteDetails() {
         setLoading(false);
       }
     };
+    setShowReviews(false);
+    setReviews([]);
+    setReviewError(false);
     fetchChefDetails();
   }, [id]);
 
   const fetchReviews = async () => {
-    if (reviews.length > 0 && showReviews) {
+    if (showReviews) {
       // If we already have reviews and we're just toggling visibility, don't fetch again
       setShowReviews(!showReviews);
       return;
     }
 
+    setReviewError(false);
     setReviewsLoading(true);
     try {
-      const response = await axios.get(`http://localhost:8080/customer/reviews/chef/${id}`);
+      const response = await axios.get(`http://localhost:8080/customer/reviews/chef/${id}`, {
+        headers: { Authorization: "Bearer " + localStorage.getItem("token") }
+      });
       setReviews(response.data);
       setShowReviews(true);
       setReviewsLoading(false);
     } catch (err) {
-      console.error('Error fetching reviews:', err);
+      setReviewError(true);
       setReviewsLoading(false);
     }
   };
@@ -248,7 +255,7 @@ function ChefCompleteDetails() {
                   ))}
                 </div>
                 <span className="ml-2 text-amber-800 font-bold text-lg">{rating.toFixed(1)}</span>
-                <span className="ml-2 text-sm text-gray-500">({reviewCount} reviews)</span>
+                <span className="ml-2 text-sm text-gray-500">({reviewCount} {reviewCount === 1 ? "review" : "reviews"})</span>
 
                 <button
                   onClick={fetchReviews}
@@ -270,7 +277,7 @@ function ChefCompleteDetails() {
         </div>
       </div>
 
-      {/* Reviews Section */}
+      {reviewError && <p role="alert">Could not load reviews. Select Show Reviews to retry.</p>}
       {showReviews && (
         <div className="mt-6 bg-white rounded-lg shadow-sm p-6">
           <h3 className="text-xl font-semibold text-amber-800 mb-4 border-b border-amber-100 pb-2">
@@ -314,7 +321,7 @@ function ChefCompleteDetails() {
                         ))}
                       </div>
                       {review.review ? (
-                        <p className="text-gray-600">{review.review}</p>
+                        <p className="text-gray-600 whitespace-pre-wrap break-words">{review.review}</p>
                       ) : (
                         <p className="text-gray-500 italic text-sm">No written review provided</p>
                       )}

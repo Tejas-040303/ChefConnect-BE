@@ -744,6 +744,7 @@ function ChefDashboardProfile() {
 
                 <div className="text-center sm:text-left">
                   <h2 className="text-2xl font-bold text-black">{chefData.name}</h2>
+                  <p>{chefData.reviewCount ? chefData.averageRating.toFixed(1) + " / 5 · " + chefData.reviewCount + (chefData.reviewCount === 1 ? " review" : " reviews") : "No ratings yet"}</p>
                   <p className="text-white font-medium">{chefData.email}</p>
                   <div className="flex flex-wrap gap-2 mt-3 justify-center sm:justify-start">
                     <span className={`px-3 py-1 rounded-full text-sm ${chefData.isAvailable ? 'bg-green-500/20 text-green-100' : 'bg-red-500/20 text-red-100'}`}>

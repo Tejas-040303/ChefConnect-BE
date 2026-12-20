@@ -204,31 +204,10 @@ const Payment = () => {
     }
   };
 
-  const handleRatingSubmit = async (rating, review) => {
-    try {
-      const token = localStorage.getItem('token');
-      await axios.post(
-        `http://localhost:8080/customer/reviews`,
-        {
-          chefId: order.chef._id,
-          orderId: order._id,
-          rating,
-          review
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          }
-        }
-      );
-      navigate(`/customer/booking/${id}`);
-    } catch (err) {
-      console.error('Review submission error:', err.response?.data || err.message);
-      alert('Failed to submit review. We\'ll redirect you to your booking.');
-      navigate(`/customer/booking/${id}`);
-    }
-  };
+  const handleRatingSubmit = (rating, review) =>
+    axios.post("http://localhost:8080/customer/reviews",
+      { chefId: order.chef._id, orderId: order._id, rating, review },
+      { headers: { Authorization: "Bearer " + localStorage.getItem("token") } });
 
   if (loading) {
     return (
@@ -375,12 +354,13 @@ const Payment = () => {
                 />
               </svg>
               <p className="text-green-800 font-medium">Payment Confirmed Successfully!</p>
+              {order.myReview ? <p>Review submitted</p> : <>
               <p className="text-gray-600 mt-2">Please rate your experience with {chefName}</p>
               <button
                 onClick={() => setShowRatingModal(true)}
                 className="mt-4 bg-amber-500 text-white px-4 py-2 rounded hover:bg-amber-600 transition-colors">
                 Rate Your Experience
-              </button>
+              </button></>}
             </div>
           ) : paymentVerificationStatus === 'pending' ? (
             <div className="bg-amber-50 p-4 rounded-lg mb-6 text-center">

@@ -6,6 +6,8 @@ The repository holds three parts: the Express/MongoDB **backend**, the **fronten
 
 ---
 
+See the [roadmap and phase status](ROADMAP.md).
+
 ## Run all checks
 
 With dependencies installed, run `node e2e/check.mjs` from the project root. Open `e2e/reports/latest.html` or share `e2e/reports/latest.txt`. See [setup and test coverage](e2e/README.md).

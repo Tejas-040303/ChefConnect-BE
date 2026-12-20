@@ -150,6 +150,8 @@ const getRecommendedChefs = async (req, res) => {
             name: chef.name,
             location: chef.location,
             specialty: chef.specialties.join(", "),
+            averageRating: chef.averageRating ?? 0,
+            reviewCount: chef.reviewCount ?? 0,
             minimumOrder: chef.minimumOrder,
             img: chef.profileImage || '/default-chef.jpg',
             isRecommended: true

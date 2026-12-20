@@ -206,4 +206,61 @@ test('booking lifecycle on transactional MongoDB', async t => {
     assert.equal(saved.isPaid, results[0].ok);
     assert.equal(Boolean(saved.receipt), saved.isPaid);
   });
+
+  const reviews = '/customer/reviews';
+  const review = (orderId, fields = {}, status = 201, token = buyer) =>
+    call(reviews, token, { chefId: chef._id, orderId, rating: 5, ...fields }, status, 'POST');
+  const pay = async weeks => {
+    const orderId = await completed(weeks);
+    const { paymentAttempt } = await call(paymentPath, buyer, { orderId, paymentMethod: 'UPI' }, 200, 'POST');
+    await call(decisionPath, cook, { orderId, paymentAttempt, verified: true }, 200, 'POST');
+    return orderId;
+  };
+  await t.test('reviews require the booking customer, correct chef and paid completion', async () => {
+    const id = await completed(4);
+    await review(id, {}, 409);
+    await review(id, {}, 404, second);
+    await review(id, {}, 403, cook);
+    await review(id, { chefId: new mongoose.Types.ObjectId().toString() }, 403);
+    await Order.updateOne({ _id: id }, { paymentStatus: 'Completed', isPaid: false });
+    await review(id, {}, 409);
+    await Order.updateOne({ _id: id }, { status: 'Confirmed', isPaid: true });
+    await review(id, {}, 409);
+    await call(reviews + '/chef/' + chef._id, null, undefined, 401);
+  });
+  await t.test('review input validation and duplicate requests for one paid booking', async () => {
+    const orderId = await pay(5);
+    for (const fields of [{ rating: 0 }, { rating: 6 }, { rating: 1.5 }, { rating: '4' },
+      { review: {} }, { review: 'x'.repeat(1001) }, { orderId: 'invalid' }]) {
+      await review(orderId, fields, 400);
+    }
+    const send = () => fetch(base + reviews, {
+      method: 'POST', headers: { Authorization: 'Bearer ' + buyer, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId, chefId: chef._id, rating: 5, review: '  Great  ' }),
+    });
+    const results = await Promise.all([send(), send()]);
+    assert.deepEqual(results.map(r => r.status).sort(), [201, 409]);
+    await review(orderId, {}, 409);
+    assert.equal((await call(path + '/' + orderId, buyer)).myReview.review, 'Great');
+  });
+  await t.test('parallel ratings on different bookings preserve the average and hide order IDs', async () => {
+    const first = await pay(6);
+    const secondId = await pay(7);
+    await Promise.all([review(first, { rating: 2 }), review(secondId, { rating: 4, review: 'x'.repeat(1000) })]);
+    const list = await call(reviews + '/chef/' + chef._id, second);
+    assert.equal(list.length, 3);
+    for (const item of list) {
+      assert.equal(item.order, undefined);
+      assert.equal(item.customer.email, undefined);
+      assert.equal(item.customer._id, undefined);
+    }
+    const dashboard = await call('/customer/dashboard/chefDetails', buyer);
+    const profile = await call('/chef/chefhprofile/me', cook);
+    const recommendations = await call('/customer/recommendations/recommended-chefs', buyer);
+    for (const data of [dashboard.find(c => c._id === chef._id),
+      recommendations.find(c => c._id === chef._id), profile.chef]) {
+      assert.equal(data.averageRating, 3.7);
+      assert.equal(data.reviewCount, 3);
+    }
+  });
 });

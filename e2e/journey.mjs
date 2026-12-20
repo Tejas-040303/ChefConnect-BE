@@ -368,5 +368,26 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap })
     assert.equal(await orders.countDocuments(), 2);
     assert.equal(await orders.countDocuments({ status: "Cancelled" }), 1);
   });
+  const comment = "The paneer was excellent.";
+  step("Customer • review paid booking and verify after reload", async () => {
+    await button(customer, "Review chef");
+    await customer.locator("label:has(input[name=rating][value='5'])").click();
+    await customer.getByLabel("Review comment").fill(comment);
+    await save(customer, "/customer/reviews", () => button(customer, "Submit Review"));
+    await customer.reload();
+    await text(customer, comment).waitFor();
+    assert.equal(await customer.getByRole("button", { name: "Review chef" }).count(), 0);
+  });
+  step("Customer • see rating and signed-in review list", async () => {
+    await customer.goto("/customer/dashboard");
+    await text(customer, "5.0 / 5 · 1 review").waitFor();
+    await button(customer, "View Chef Demo's profile");
+    await customer.getByRole("button", { name: /Show Reviews/ }).click();
+    await text(customer, comment).waitFor();
+  });
+  step("Chef • see persisted average and count", async () => {
+    await chef.goto("/chef/profile");
+    await text(chef, "5.0 / 5 · 1 review").waitFor();
+  });
   return plan;
 }

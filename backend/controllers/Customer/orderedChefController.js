@@ -1,3 +1,4 @@
+const Review = require('../../models/Chef/ReviewSchema');
 const payments = require('../../services/payments');
 const Order = require("../../models/Chef/OrderSchema");
 
@@ -93,7 +94,8 @@ const getOrderDetails = async (req, res) => {
       return res.status(403).json({ message: "Not authorized to view this order" });
     }
 
-    res.json({ ...order.toObject(), availableMethods: await payments.methods(order.chef._id) });
+    const myReview = await Review.findOne({ order: order._id, customer: req.user._id }).select('rating review');
+    res.json({ ...order.toObject(), myReview, availableMethods: await payments.methods(order.chef._id) });
   } catch (error) {
     console.error("Error in order detail route:", error);
     res.status(500).json({ message: error.message });
