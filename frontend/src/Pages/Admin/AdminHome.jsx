@@ -1,4 +1,4 @@
-import { logoutAdmin } from '../../adminApi';
+import adminApi, { logoutAdmin } from '../../adminApi';
 import React from "react";
 import { Routes, Route, Link } from "react-router-dom";
 import { FaChartBar, FaClipboardList, FaUsersCog, FaTruck } from "react-icons/fa";
@@ -10,6 +10,33 @@ import TrackOrder from "../../Components/Admin/TrackOrder";
 import TrackUser from "../../Components/Admin/TrackUser";
 import ChefTrainingRequest from "../../Components/Admin/ChefTrainingRequest";
 import UserConcerns from "../../Components/Admin/UserConcerns";
+
+function Operations() {
+  const [stats, setStats] = React.useState(null);
+  const [failed, setFailed] = React.useState(false);
+  const refresh = () => {
+    setFailed(false);
+    adminApi.get('/stats').then(({ data }) => setStats(data)).catch(() => setFailed(true));
+  };
+  React.useEffect(() => { refresh(); }, []);
+  return (
+    <section className="max-w-5xl mx-auto p-4" aria-label="Admin operations">
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="font-semibold text-lg">Operations overview</h2>
+        <button className="underline" onClick={refresh}>Refresh counts</button>
+      </div>
+      {failed ? <p role="alert">Counts unavailable. Try refreshing.</p> : !stats ? <p>Loading counts…</p> :
+        <dl className="grid grid-cols-2 md:grid-cols-3 gap-3">
+          {Object.entries(stats).map(([key, count]) => (
+            <div key={key} className="bg-white border rounded-lg p-3 flex justify-between">
+              <dt className="capitalize">{key.replace(/[A-Z]/g, letter => ' ' + letter.toLowerCase())}</dt>
+              <dd className="font-bold">{count}</dd>
+            </div>
+          ))}
+        </dl>}
+    </section>
+  );
+}
 
 function AdminHome() {
   // Define quick access cards for the dashboard
@@ -97,7 +124,7 @@ function AdminHome() {
                   />
                 </div>
                 
-                {/* Dashboard Cards */}
+                <Operations />
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-8 px-32">
                   {dashboardCards.map((card, index) => (
                     <Link 

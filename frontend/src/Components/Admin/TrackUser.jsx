@@ -3,108 +3,50 @@ import adminApi from '../../adminApi';
 
 function TrackUser() {
   const [users, setUsers] = useState([]);
-  const [filteredUsers, setFilteredUsers] = useState([]);
+  const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [expandedChef, setExpandedChef] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        const response = await adminApi.get(
-          `/track-user?search=${searchQuery}`
-        );
-        setUsers(response.data);
-        setFilteredUsers(response.data);
-        setLoading(false);
-      } catch (err) {
-        console.error("Error fetching users:", err);
-        setError("Failed to fetch users.");
-        setLoading(false);
-      }
-    };
-    fetchUsers();
-  }, [searchQuery]);
+    adminApi.get('/track-user').then(({ data }) => setUsers(data))
+      .catch(() => setError('Failed to fetch users.'))
+      .finally(() => setLoading(false));
+  }, []);
 
-  const handleSearch = (e) => {
-    const query = e.target.value.toLowerCase();
-    setSearchQuery(query);
-    const filtered = users.filter(
-      (user) =>
-        user.name.toLowerCase().includes(query) ||
-        user.email.toLowerCase().includes(query) ||
-        user.role.toLowerCase().includes(query) ||
-        (user.address && user.address.toLowerCase().includes(query))
-    );
-    setFilteredUsers(filtered);
-  };
+  const filteredUsers = users.filter(user =>
+    [user.name, user.email, user.role, user.address, user.status].some(value =>
+      String(value || '').toLowerCase().includes(searchQuery.trim().toLowerCase())));
 
-  const handleToggleAvailability = async (chefId) => {
+  const update = async (id, path, data) => {
+    setBusy(true);
+    setError('');
     try {
-      const response = await adminApi.patch(
-        `/track-user/toggle-availability/${chefId}`
-      );
-      const updatedAvailability = response.data.isAvailable;
-      setUsers((prevUsers) =>
-        prevUsers.map((user) =>
-          user._id === chefId
-            ? { ...user, isAvailable: updatedAvailability }
-            : user
-        )
-      );
-      setFilteredUsers((prevUsers) =>
-        prevUsers.map((user) =>
-          user._id === chefId
-            ? { ...user, isAvailable: updatedAvailability }
-            : user
-        )
-      );
-    } catch (error) {
-      console.error("Error updating availability:", error);
-    }
-  };
-
-  const handleToggleVerification = async (userId) => {
-    try {
-      const response = await adminApi.patch(
-        `/track-user/toggle-verification/${userId}`
-      );
-      const updatedVerification = response.data.isVerified;
-      setUsers((prevUsers) =>
-        prevUsers.map((user) =>
-          user._id === userId
-            ? { ...user, isVerified: updatedVerification }
-            : user
-        )
-      );
-      setFilteredUsers((prevUsers) =>
-        prevUsers.map((user) =>
-          user._id === userId
-            ? { ...user, isVerified: updatedVerification }
-            : user
-        )
-      );
-    } catch (error) {
-      console.error("Error toggling verification:", error);
+      const result = await adminApi.patch('/track-user/' + path, data);
+      setUsers(previous => previous.map(user => user._id === id ? { ...user, ...result.data } : user));
+    } catch {
+      setError('Could not update this account. Refresh to check its current status.');
+    } finally {
+      setBusy(false);
     }
   };
 
   if (loading) return <p className="text-center">Loading...</p>;
-  if (error) return <p className="text-red-500 text-center">Error: {error}</p>;
+
 
   return (
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 bg-white shadow-md rounded-lg">
       <h2 className="text-2xl font-bold mb-6 text-gray-800 border-b-2 border-gray-200 pb-2">
         User Management
       </h2>
-      {}
+      {error && <p role="alert" className="text-red-700">{error}</p>}
       <div className="relative mb-4">
         <input
           type="text"
           placeholder="Search by name, role, email, or location..."
           value={searchQuery}
-          onChange={handleSearch}
+          onChange={event => setSearchQuery(event.target.value)}
           className="w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 pl-10"
         />
         <span className="absolute left-3 top-2.5 text-gray-400">
@@ -161,6 +103,7 @@ function TrackUser() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       <div className="flex items-center space-x-2">
+                        <span className="capitalize">{user.status}</span>
                         <span
                           className={`px-2 py-1 text-xs rounded-full ${
                             user.isVerified
@@ -170,7 +113,7 @@ function TrackUser() {
                         >
                           {user.isVerified ? "Verified" : "Unverified"}
                         </span>
-                        {user.role === "Chef" && (
+                        {user.role === "Chef" && user.status === "active" && (
                           <span
                             className={`px-2 py-1 text-xs rounded-full ${
                               user.isAvailable
@@ -184,9 +127,15 @@ function TrackUser() {
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 space-x-2">
-                      {/* Added verification button for all users */}
+                      <button disabled={busy} className="px-3 py-1 border rounded-md"
+                        onClick={() => update(user._id, user._id + '/status',
+                          { status: user.status === 'active' ? 'suspended' : 'active' })}>
+                        {user.status === 'active' ? 'Suspend' : 'Reactivate'}
+                      </button>
+                      {user.role === 'Chef' && (
                       <button
-                        onClick={() => handleToggleVerification(user._id)}
+                        disabled={busy || user.status !== 'active'}
+                        onClick={() => update(user._id, 'toggle-verification/' + user._id, { isVerified: !user.isVerified })}
                         className={`px-3 py-1 text-white rounded-md ${
                           user.isVerified
                             ? "bg-purple-500 hover:bg-purple-600"
@@ -194,12 +143,13 @@ function TrackUser() {
                         }`}
                       >
                         {user.isVerified ? "Unverify" : "Verify"}
-                      </button>
+                      </button>)}
 
                       {user.role === "Chef" && (
                         <>
                           <button
-                            onClick={() => handleToggleAvailability(user._id)}
+                            disabled={busy || user.status !== 'active'}
+                            onClick={() => update(user._id, 'toggle-availability/' + user._id, { isAvailable: !user.isAvailable })}
                             className={`px-3 py-1 text-white rounded-md ${
                               user.isAvailable
                                 ? "bg-green-500 hover:bg-green-600"

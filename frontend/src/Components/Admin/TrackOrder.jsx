@@ -179,6 +179,7 @@ function TrackOrder() {
               <option value="Confirmed">Confirmed</option>
               <option value="Rejected">Rejected</option>
               <option value="Completed">Completed</option>
+              <option value="Cancelled">Cancelled</option>
               <option value="Expired">Expired</option>
             </select>
           </div>
@@ -279,16 +280,16 @@ function TrackOrder() {
                                 <li key={index} className="py-2">
                                   <div className="flex justify-between">
                                     <div>
-                                      <p className="font-medium">{item.dish?.name || "Unknown Dish"}</p>
+                                      <p className="font-medium">{item.dishName || item.dish?.name || "Unknown Dish"}</p>
                                       <p className="text-sm text-gray-600">{item.dish?.description || "No description"}</p>
                                       <p className="text-xs text-gray-500">
                                         {item.dish?.category} {">"} {item.dish?.subCategory}
                                       </p>
                                     </div>
                                     <div className="text-right">
-                                      <p>{item.quantity}x {formatCurrency(item.dish?.price || 0)}</p>
+                                      <p>{item.quantity}x {formatCurrency(item.unitPrice ?? item.dish?.price ?? 0)}</p>
                                       <p className="font-medium">
-                                        {formatCurrency((item.quantity * (item.dish?.price || 0)))}
+                                        {formatCurrency((item.quantity * (item.unitPrice ?? item.dish?.price ?? 0)))}
                                       </p>
                                     </div>
                                   </div>

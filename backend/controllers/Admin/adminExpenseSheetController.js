@@ -64,7 +64,7 @@ exports.getAllExpenses = async (req, res) => {
 // Get expense by ID
 exports.getExpenseById = async (req, res) => {
   try {
-    const expense = await Expense.findById(req.params._id);
+    const expense = await Expense.findById(req.params.id);
 
     if (!expense) {
       return res.status(404).json({
@@ -94,7 +94,6 @@ exports.createExpense = async (req, res) => {
 
     // Create new expense object
     const expenseData = {
-      expenseId: `EXP-${Date.now()}`, // Generate a unique expense ID
       expenseType,
       totalAmount,
       approvalStatus: approvalStatus || "Pending",
@@ -128,7 +127,7 @@ exports.createExpense = async (req, res) => {
 
     // If expense is related to chef payment
     if (expenseType === "Chef Payment" && chefId) {
-      const chef = await User.findById(chefId);
+      const chef = await User.findOne({ _id: chefId, role: 'Chef' });
       if (!chef) {
         return res.status(404).json({
           success: false,
@@ -184,11 +183,7 @@ exports.createExpense = async (req, res) => {
 exports.updateExpense = async (req, res) => {
   try {
     const { id } = req.params;
-    const updateData = req.body;
-
-    // Find and update the expense
-    const expense = await Expense.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
-
+    const expense = await Expense.findById(id);
     if (!expense) {
       return res.status(404).json({
         success: false,
@@ -196,12 +191,18 @@ exports.updateExpense = async (req, res) => {
       });
     }
 
+    for (const field of ['expenseType', 'totalAmount', 'notes', 'approvalStatus']) {
+      if (Object.hasOwn(req.body, field)) expense[field] = req.body[field];
+    }
+    if (req.body.tax) expense.tax.rate = req.body.tax.rate;
+    await expense.save();
     res.status(200).json({
       success: true,
       message: "Expense updated successfully",
       expense,
     });
   } catch (error) {
+    if (error.name === 'VersionError') return res.sendStatus(409);
     console.error("Error updating expense:", error);
     res.status(500).json({
       success: false,
@@ -224,7 +225,7 @@ exports.updateApprovalStatus = async (req, res) => {
       });
     }
 
-    const expense = await Expense.findByIdAndUpdate(id, { approvalStatus }, { new: true });
+    const expense = await Expense.findByIdAndUpdate(id, { approvalStatus }, { returnDocument: 'after' });
 
     if (!expense) {
       return res.status(404).json({
@@ -282,7 +283,7 @@ exports.getExpenseSummary = async (req, res) => {
     const { startDate, endDate } = req.query;
 
     // Create date filter
-    const dateFilter = {};
+    const dateFilter = { approvalStatus: "Approved" };
     if (startDate && endDate) {
       dateFilter.date = {
         $gte: new Date(startDate),
@@ -388,7 +389,7 @@ exports.getChefPaymentExpenses = async (req, res) => {
 exports.getOrdersSummary = async (req, res) => {
   try {
     const { startDate, endDate } = req.query;
-    const dateFilter = {};
+    const dateFilter = { isPaid: true, paymentStatus: "Completed" };
 
     if (startDate && endDate) {
       dateFilter.orderDate = { $gte: new Date(startDate), $lte: new Date(endDate) };

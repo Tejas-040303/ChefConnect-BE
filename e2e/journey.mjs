@@ -104,6 +104,20 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap })
     await fields(admin, accounts.Admin);
     await submit(admin);
     await admin.waitForURL("**/admin/");
+    await admin.getByText(/^awaiting verification$/i).waitFor();
+  });
+  step("Admin • create, edit and approve an expense", async () => {
+    await text(admin, "Expense Sheet").click();
+    await button(admin, "Add New Expense");
+    await fields(admin, { totalAmount: "125", notes: "Demo supplies" });
+    const { expense } = await save(admin, "/admin/expense-sheet", () => button(admin, "Add Expense"));
+    const row = admin.getByRole("row").filter({ hasText: expense.expenseId });
+    await button(row, "Edit");
+    await fields(admin, { totalAmount: "155.50" });
+    await save(admin, "/admin/expense-sheet/" + expense._id, () => button(admin, "Update Expense"));
+    await text(row, "₹155.50").waitFor();
+    await button(row, "Approve");
+    await text(row, "Approved").waitFor();
     await text(admin, "Track User").click();
     await admin.getByRole("row").filter({ hasText: "Chef Demo" }).getByText("Unverified", { exact: true }).waitFor();
   });

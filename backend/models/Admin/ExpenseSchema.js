@@ -55,19 +55,19 @@ const ExpenseSchema = new mongoose.Schema({
     type: Date,
     default: Date.now
   }
-});
+}, { optimisticConcurrency: true });
 
 // Generate expenseId before saving
 ExpenseSchema.pre('validate', function() {
   if (!this.expenseId) {
-    this.expenseId = 'EXP-' + Date.now().toString().slice(-6);
+    this.expenseId = 'EXP-' + this._id.toString();
   }
 });
 
 // Calculate tax amount before saving
 ExpenseSchema.pre('validate', function() {
-  if (this.isModified('totalAmount')) {
-    this.tax.amount = this.totalAmount * (this.tax.rate / 100);
+  if (this.isModified('totalAmount') || this.isModified('tax.rate')) {
+    this.tax.amount = Math.round(this.totalAmount * this.tax.rate) / 100;
   }
 });
 

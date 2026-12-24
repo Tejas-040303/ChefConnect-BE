@@ -1,107 +1,51 @@
-const User = require("../../models/Comman/UserSchema");
-const Chef = require("../../models/Chef/ChefSchema");
-const Customer = require("../../models/Customer/CustomerSchema");
+const User = require('../../models/Comman/UserSchema');
+const Chef = require('../../models/Chef/ChefSchema');
+const { closeSessions } = require('../../middleware/validate');
 
-const getAllUsers = async (req, res) => {
+exports.getAllUsers = async (req, res, next) => {
   try {
-    const search = req.query.search || "";
-    const searchQuery = search
-      ? {
-          $or: [
-            { name: { $regex: search, $options: "i" } },
-            { email: { $regex: search, $options: "i" } },
-            { role: { $regex: search, $options: "i" } },
-            { address: { $regex: search, $options: "i" } },
-          ],
-        }
-      : {};
-
-    const customers = await Customer.find(searchQuery, "-password -resetPasswordOTP -resetPasswordExpires -resetPasswordToken -phone").lean();
-    const chefs = await Chef.find(searchQuery, "-password -resetPasswordOTP -resetPasswordExpires -resetPasswordToken").lean();
-    const allUsers = [...customers, ...chefs];
-
-    res.status(200).json(allUsers);
-  } catch (error) {
-    res.status(500).json({ message: "Server Error", error: error.message });
-  }
+    const { search = '' } = req.query;
+    if (typeof search !== 'string' || search.length > 120) return res.sendStatus(400);
+    const filter = { status: { $in: ['active', 'suspended'] } };
+    if (search.trim()) {
+      const match = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = ['name', 'email', 'role', 'address'].map(field => ({ [field]: match }));
+    }
+    res.json(await User.find(filter).select('name email role status isAvailable isVerified experience specialties bio address').lean());
+  } catch (error) { next(error); }
 };
 
-const toggleChefAvailability = async (req, res) => {
+exports.setStatus = async (req, res, next) => {
   try {
-    const { chefId } = req.params;
-    const chef = await Chef.findById(chefId);
-
-    if (!chef) {
-      return res.status(404).json({ message: "Chef not found" });
-    }
-
-    chef.isAvailable = !chef.isAvailable;
-    await chef.save();
-
-    res.status(200).json({
-      message: "Availability updated",
-      isAvailable: chef.isAvailable,
-    });
-  } catch (error) {
-    res.status(500).json({ message: "Server Error", error: error.message });
-  }
+    const { status } = req.body;
+    if (!['active', 'suspended'].includes(status)) return res.sendStatus(400);
+    const update = { $set: { status } };
+    if (status === 'suspended') update.$unset = { sessionHash: 1 };
+    const user = await User.findOneAndUpdate(
+      { _id: req.params.id, status: { $in: ['active', 'suspended'] } },
+      update, { returnDocument: 'after', select: 'status' }
+    );
+    if (!user) return res.sendStatus(404);
+    if (status === 'suspended') closeSessions(user.id);
+    res.json({ status: user.status });
+  } catch (error) { next(error); }
 };
 
-const toggleVerification = async (req, res) => {
-  try {
-    const { chefId } = req.params;
-    
-    // Try to find user in Chef collection first
-    let user = await Chef.findById(chefId);
-    let userType = "Chef";
-    
-    // If not found in Chef collection, try Customer collection
-    if (!user) {
-      user = await Customer.findById(chefId);
-      userType = "Customer";
-    }
-    
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
-    }
-    
-    // Toggle verification status
-    user.isVerified = !user.isVerified;
-    await user.save();
-    
-    res.status(200).json({
-      message: `${userType} verification status updated`,
-      isVerified: user.isVerified,
-    });
-  } catch (error) {
-    res.status(500).json({ message: "Server Error", error: error.message });
-  }
-};
-
-const verifyChef = async (req, res) => {
-  try {
-    const { chefId } = req.params;
-    const chef = await Chef.findById(chefId);
-
-    if (!chef) {
-      return res.status(404).json({ message: "Chef not found" });
-    }
-
-    chef.isVerified = true;
-    await chef.save();
-
-    res.status(200).json({
-      message: "Chef verified successfully",
-      isVerified: chef.isVerified,
-    });
-  } catch (error) {
-    res.status(500).json({ message: "Server Error", error: error.message });
-  }
-};
-
-module.exports = {
-  getAllUsers,
-  toggleChefAvailability,
-  verifyChef,
-  toggleVerification,
-};
+function changeFlag(field, verify = false) {
+  return async (req, res, next) => {
+    try {
+      const desired = verify ? true : req.body?.[field];
+      if (desired !== undefined && typeof desired !== 'boolean') return res.sendStatus(400);
+      const update = desired === undefined
+        ? [{ $set: { [field]: { $not: ['$' + field] } } }]
+        : { $set: { [field]: desired } };
+      const chef = await Chef.findOneAndUpdate({ _id: req.params.chefId, status: 'active' },
+        update, { updatePipeline: true, returnDocument: 'after', select: field });
+      if (!chef) return res.sendStatus(404);
+      res.json({ [field]: chef[field] });
+    } catch (error) { next(error); }
+  };
+}
+exports.toggleChefAvailability = changeFlag('isAvailable');
+exports.toggleVerification = changeFlag('isVerified');
+exports.verifyChef = changeFlag('isVerified', true);

@@ -17,16 +17,6 @@ function UserConcerns() {
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
   const [emailSending, setEmailSending] = useState(false);
   const [emailSuccess, setEmailSuccess] = useState(false);
-  const [resolutionTimestamps, setResolutionTimestamps] = useState({});
-  const [currentTime, setCurrentTime] = useState(Date.now());
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentTime(Date.now())
-    }, 1000);
-    return () => clearInterval(timer)
-  }, []);
-
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -37,8 +27,6 @@ function UserConcerns() {
             ...complaint,
             status: complaint.status || 'Pending'
           }));
-          const storedTimestamps = JSON.parse(localStorage.getItem('resolutionTimestamps') || '{}');
-          setResolutionTimestamps(storedTimestamps);
           setComplaints(processedComplaints)
         } else {
           const res = await adminApi.get('/complaints/messages');
@@ -53,44 +41,10 @@ function UserConcerns() {
     fetchData()
   }, [activeTab]);
 
-  const isTimedOut = (complaintId) => {
-    if (!resolutionTimestamps[complaintId]) return false;
-    const timeElapsed = currentTime - resolutionTimestamps[complaintId];
-    return timeElapsed >= 300000
-  };
-
-  const getRemainingTime = (complaintId) => {
-    if (!resolutionTimestamps[complaintId]) return { minutes: 0, seconds: 0 };
-    const timeElapsed = currentTime - resolutionTimestamps[complaintId];
-    const timeRemaining = Math.max(0, 300000 - timeElapsed);
-    const minutes = Math.floor(timeRemaining / 60000);
-    const seconds = Math.floor((timeRemaining % 60000) / 1000);
-    return { minutes, seconds }
-  };
-
-  const renderTimer = (complaintId) => {
-    if (!resolutionTimestamps[complaintId]) return null;
-    const { minutes, seconds } = getRemainingTime(complaintId);
-    if (minutes === 0 && seconds === 0) {
-      return (<span className="text-red-600 text-xs ml-2">Time expired</span>)
-    }
-    return (<span className="text-blue-600 text-xs ml-2">{minutes}:{seconds < 10 ? `0${seconds}` : seconds} left</span>)
-  };
-
   const updateComplaintStatus = async (id, status) => {
     try {
-      await adminApi.patch(`/complaints/${id}/status`, { status });
-      let updatedTimestamps = { ...resolutionTimestamps };
-      if (status === 'Resolved') {
-        updatedTimestamps[id] = Date.now();
-        localStorage.setItem('resolutionTimestamps', JSON.stringify(updatedTimestamps))
-      } else {
-        if (updatedTimestamps[id]) {
-          delete updatedTimestamps[id];
-          localStorage.setItem('resolutionTimestamps', JSON.stringify(updatedTimestamps))
-        }
-      }
-      setResolutionTimestamps(updatedTimestamps);
+      const { data } = await adminApi.patch(`/complaints/${id}/status`, { status });
+      setError(data.notificationSent === false ? 'Status saved. Email failed. Use Email to retry.' : '');
       setComplaints(complaints.map(c => c._id === id ? { ...c, status } : c));
       if (selectedComplaint?._id === id) {
         setSelectedComplaint({ ...selectedComplaint, status })
@@ -102,9 +56,11 @@ function UserConcerns() {
   };
 
   const sendReply = async () => {
+    setError('');
+    setEmailSending(true);
     try {
       await adminApi.post(`/complaints/messages/${selectedMessage._id}/reply`, { reply: replyContent });
-      
+
       // Update the message in the state with all required flags
       setMessages(messages.map(m => m._id === selectedMessage._id ? {
         ...m,
@@ -113,7 +69,7 @@ function UserConcerns() {
         isReply: true,
         isRead: true
       } : m));
-      
+
       setSelectedMessage({
         ...selectedMessage,
         replied: true,
@@ -121,17 +77,16 @@ function UserConcerns() {
         isReply: true,
         isRead: true
       });
-      
+
       setReplyContent('');
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to send reply')
+      setError(err.response?.data?.message || 'Failed to send reply');
+    } finally {
+      setEmailSending(false);
     }
   };
 
   const openEmailModal = (complaint) => {
-    if (complaint.status === 'Resolved' && isTimedOut(complaint._id)) {
-      return
-    }
     setSelectedComplaint(complaint);
     setIsEmailModalOpen(true);
     setEmailContent('');
@@ -144,6 +99,7 @@ function UserConcerns() {
       setEmailSending(true);
       await adminApi.post(`/complaints/${selectedComplaint._id}/email`, { emailContent });
       setEmailSending(false);
+      setError('');
       setEmailSuccess(true);
       setTimeout(() => {
         setEmailSuccess(false)
@@ -172,15 +128,17 @@ function UserConcerns() {
   };
 
   const filteredComplaints = complaints.filter(c => statusFilter === 'All' || c.status === statusFilter);
-  const filteredMessages = messages.filter(m => repliedFilter === 'All' || 
-    (repliedFilter === 'Replied' && (m.replied || m.isReply)) || 
+  const filteredMessages = messages.filter(m => repliedFilter === 'All' ||
+    (repliedFilter === 'Replied' && (m.replied || m.isReply)) ||
     (repliedFilter === 'Pending' && !(m.replied || m.isReply)));
 
   if (loading) return <div className="text-center py-8">Loading...</div>;
-  if (error) return <div className="text-red-500 text-center py-8">{error}</div>;
+
 
   return (
     <div className="container mx-auto px-4 py-8">
+      {error && <button type="button" role="alert" onClick={() => setError('')}
+        className="fixed top-3 right-3 z-[100] bg-white border p-3 text-red-700">{error} ×</button>}
       <h1 className="text-2xl font-bold mb-6">User Concerns</h1>
       <div className="flex border-b mb-6">
         <button
@@ -243,20 +201,15 @@ function UserConcerns() {
                           value={complaint.status || 'Pending'}
                           onChange={(e) => updateComplaintStatus(complaint._id, e.target.value)}
                           className="p-1 border rounded text-sm mr-2"
-                          disabled={complaint.status === 'Resolved' && isTimedOut(complaint._id)}>
+                          >
                           <option value="Pending">Pending</option>
                           <option value="In Progress">In Progress</option>
                           <option value="Resolved">Resolved</option>
                         </select>
-                        {complaint.status === 'Resolved' && renderTimer(complaint._id)}
+
                         <button
                           onClick={() => openEmailModal(complaint)}
-                          disabled={complaint.status === 'Resolved' && isTimedOut(complaint._id)}
-                          className={`px-2 py-1 ${
-                            complaint.status === 'Resolved' && isTimedOut(complaint._id) 
-                              ? 'bg-gray-400 cursor-not-allowed' 
-                              : 'bg-indigo-500 hover:bg-indigo-600'
-                          } text-white rounded text-sm ml-1`}>Email</button>
+                          className="px-3 py-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded text-sm ml-1">Email</button>
                       </td>
                     </tr>
                   ))
@@ -296,21 +249,16 @@ function UserConcerns() {
                         value={selectedComplaint.status || 'Pending'}
                         onChange={(e) => updateComplaintStatus(selectedComplaint._id, e.target.value)}
                         className="p-2 border rounded"
-                        disabled={selectedComplaint.status === 'Resolved' && isTimedOut(selectedComplaint._id)}>
+                        >
                         <option value="Pending">Pending</option>
                         <option value="In Progress">In Progress</option>
                         <option value="Resolved">Resolved</option>
                       </select>
-                      {selectedComplaint.status === 'Resolved' && renderTimer(selectedComplaint._id)}
+
                     </div>
                     <button
                       onClick={() => { setSelectedComplaint(null); openEmailModal(selectedComplaint) }}
-                      disabled={selectedComplaint.status === 'Resolved' && isTimedOut(selectedComplaint._id)}
-                      className={`mt-2 px-3 py-2 ${
-                        selectedComplaint.status === 'Resolved' && isTimedOut(selectedComplaint._id)
-                          ? 'bg-gray-400 cursor-not-allowed'
-                          : 'bg-indigo-500 hover:bg-indigo-600'
-                      } text-white rounded`}>Contact User</button>
+                      className="px-3 py-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded">Contact User</button>
                   </div>
                   <div className="text-sm text-gray-500">
                     Submitted on: {format(new Date(selectedComplaint.createdAt), 'MMM dd, yyyy HH:mm')}
@@ -319,7 +267,7 @@ function UserConcerns() {
               </div>
             </div>
           )}
-        
+
           {isEmailModalOpen && selectedComplaint && (
             <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4">
               <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full">
@@ -363,8 +311,8 @@ function UserConcerns() {
                         onClick={sendComplaintEmail}
                         disabled={!emailContent.trim() || emailSending}
                         className={`px-4 py-2 rounded text-white ${
-                          !emailContent.trim() || emailSending 
-                            ? 'bg-gray-400' 
+                          !emailContent.trim() || emailSending
+                            ? 'bg-gray-400'
                             : 'bg-blue-600 hover:bg-blue-700'
                         }`}>
                         {emailSending ? 'Sending...' : 'Send Email'}
@@ -419,7 +367,7 @@ function UserConcerns() {
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className={`px-2 py-1 text-xs rounded-full ${
                           message.replied || message.isReply
-                            ? 'bg-green-100 text-green-800' 
+                            ? 'bg-green-100 text-green-800'
                             : 'bg-yellow-100 text-yellow-800'
                         }`}>
                           {message.replied || message.isReply ? 'Replied' : 'Pending'}
@@ -485,7 +433,7 @@ function UserConcerns() {
                         placeholder="Type your response here..." />
                       <button
                         onClick={sendReply}
-                        disabled={!replyContent.trim()}
+                        disabled={emailSending || !replyContent.trim()}
                         className={`px-4 py-2 rounded text-white ${
                           !replyContent.trim() ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700'
                         }`}>Send Reply</button>

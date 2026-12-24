@@ -37,47 +37,40 @@ const updateTrainingRequest = asyncHandler(async (req, res) => {
     
     const { status, adminFeedback, scheduledDate, trainingInstructions } = req.body;
     
-    const validStatuses = ['pending', 'approved', 'completed', 'rejected', 'cancelled'];
-    if (status && !validStatuses.includes(status)) {
-      res.status(400);
-      throw new Error('Invalid status value');
+    const allowed = { pending: ['approved', 'rejected', 'cancelled'], approved: ['completed', 'cancelled'] };
+    if (!allowed[trainingRequest.status]?.includes(status)) {
+      return res.status(409).json({ message: 'Invalid training transition' });
     }
-    
-    if (status === 'approved' && !scheduledDate) {
-      res.status(400);
-      throw new Error('Scheduled date is required when approving a training request');
+    const changes = { status };
+    if (adminFeedback !== undefined) {
+      if (typeof adminFeedback !== 'string' || adminFeedback.length > 2000) return res.sendStatus(400);
+      if (adminFeedback.trim()) changes.adminFeedback = adminFeedback.trim();
     }
-    
-    trainingRequest.status = status || trainingRequest.status;
-    
-    if (adminFeedback) {
-      trainingRequest.adminFeedback = adminFeedback;
-    }
-    
-    if (scheduledDate) {
-      trainingRequest.scheduledDate = scheduledDate;
-    }
-    
-    // Handle training instructions updates
-    if (trainingInstructions && typeof trainingInstructions === 'object') {
-      // Convert the instructions object to a Map if it's not already
-      if (!trainingRequest.trainingInstructions) {
-        trainingRequest.trainingInstructions = new Map();
+    if (status === 'approved') {
+      if (typeof scheduledDate !== 'string' || !Number.isFinite(Date.parse(scheduledDate)) ||
+          Date.parse(scheduledDate) <= Date.now()) {
+        return res.status(400).json({ message: 'Choose a future training time' });
       }
-      
-      // Update instructions for each provided training option
-      Object.entries(trainingInstructions).forEach(([option, instruction]) => {
-        if (trainingRequest.trainingOptions.includes(option)) {
-          trainingRequest.trainingInstructions.set(option, instruction);
+      changes.scheduledDate = new Date(scheduledDate);
+      if (trainingInstructions !== undefined) {
+        if (!trainingInstructions || typeof trainingInstructions !== 'object' || Array.isArray(trainingInstructions) ||
+            Object.entries(trainingInstructions).some(([option, value]) =>
+              !trainingRequest.trainingOptions.includes(option) || typeof value !== 'string' || value.length > 2000)) {
+          return res.sendStatus(400);
         }
-      });
+        changes.trainingInstructions = trainingInstructions;
+      }
     }
-    
     if (status === 'completed') {
-      trainingRequest.completionDate = new Date();
+      if (!trainingRequest.scheduledDate || trainingRequest.scheduledDate > new Date()) {
+        return res.status(409).json({ message: 'Training has not started yet' });
+      }
+      changes.completionDate = new Date();
     }
-    
-    const updatedTrainingRequest = await trainingRequest.save();
+    const updatedTrainingRequest = await TrainingRequest.findOneAndUpdate(
+      { _id: trainingRequest.id, status: trainingRequest.status }, { $set: changes }, { returnDocument: 'after', runValidators: true }
+    );
+    if (!updatedTrainingRequest) return res.sendStatus(409);
     res.json({ success: true, data: updatedTrainingRequest });
   });
   

@@ -41,7 +41,7 @@ function ChefTrainingRequest() {
                     }, 3000);
                     return;
                 }
-                updateData.scheduledDate = scheduledDate;
+                updateData.scheduledDate = new Date(scheduledDate).toISOString();
 
                 // Add training instructions to update data
                 if (Object.keys(trainingInstructions).length > 0) {
@@ -59,13 +59,7 @@ function ChefTrainingRequest() {
                 setTrainingRequests(prevRequests =>
                     prevRequests.map(req =>
                         req._id === requestId
-                            ? {
-                                ...req,
-                                status: newStatus,
-                                adminFeedback: feedback,
-                                scheduledDate: newStatus === 'approved' ? scheduledDate : req.scheduledDate,
-                                trainingInstructions: newStatus === 'approved' ? trainingInstructions : req.trainingInstructions
-                            }
+                            ? response.data.data
                             : req
                     )
                 );
@@ -80,7 +74,7 @@ function ChefTrainingRequest() {
             }
         } catch (err) {
             console.error('Error updating training request:', err);
-            setError('Failed to update training request. Please try again.');
+            setError(err.response?.data?.message || 'Failed to update training request. Please try again.');
             setTimeout(() => {
                 setError(null);
             }, 3000);
@@ -486,6 +480,15 @@ function ChefTrainingRequest() {
                             >
                                 Cancel
                             </button>
+                            {activeRequest.status === 'approved' && (
+                                <>
+                                    <button type="button" className="mr-3 text-red-700"
+                                        onClick={() => handleStatusUpdate(activeRequest._id, 'cancelled')}>Cancel training</button>
+                                    <button type="button" className="px-4 py-2 bg-green-700 text-white rounded disabled:opacity-50"
+                                        disabled={new Date(activeRequest.scheduledDate) > new Date()}
+                                        onClick={() => handleStatusUpdate(activeRequest._id, 'completed')}>Mark completed</button>
+                                </>
+                            )}
                             {activeRequest.status === 'pending' && (
                                 <>
                                     <button

@@ -6,6 +6,12 @@ const getAllOrders = async (req, res) => {
   try {
     const { status, chefId, customerId, date } = req.query;
     
+    if ((status && !Order.schema.path('status').enumValues.includes(status)) ||
+        [chefId, customerId].some(id => id && (typeof id !== 'string' || !/^[a-f0-9]{24}$/i.test(id))) ||
+        (date && (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+          !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date))) {
+      return res.status(400).json({ message: 'Invalid order filter' });
+    }
     await require('../../services/booking').expireDue();
     const filters = {};
     if (status) filters.status = status;

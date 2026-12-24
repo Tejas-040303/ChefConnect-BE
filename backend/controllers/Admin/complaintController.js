@@ -1,8 +1,26 @@
 const Complaint = require('../../models/Admin/Complaint');
 const Message = require('../../models/Admin/Message');
-const User = require('../../models/Comman/UserSchema');
+const { validText, escapeHtml } = require('../../utils/supportText');
 const { sendComplaintStatusEmail } = require('../../services/emailService');
-const { generateComplaintStatusEmail, sendEmail } = require('../../utils/emailTemplateComplaints');
+const { generateComplaintStatusEmail } = require('../../utils/emailTemplateComplaints');
+
+async function notify(complaint, content) {
+  if (!complaint.user?.email) return false;
+  const html = generateComplaintStatusEmail({
+    _id: complaint._id, status: complaint.status, complaint: escapeHtml(complaint.complaint),
+    user: { name: escapeHtml(complaint.user.name) }
+  }, escapeHtml(content));
+  try {
+    await sendComplaintStatusEmail(complaint.user.email, 'Complaint update #' + complaint.id.slice(-6), html);
+  } catch {
+    return false;
+  }
+  if (complaint.status === 'Resolved') {
+    await Complaint.updateOne({ _id: complaint.id, status: 'Resolved' }, { isResolvedAndEmailed: true });
+    complaint.isResolvedAndEmailed = true;
+  }
+  return true;
+}
 
 exports.getAllComplaints = async (req, res) => {
   try {
@@ -46,39 +64,16 @@ exports.updateComplaintStatus = async (req, res) => {
 
     const complaint = await Complaint.findByIdAndUpdate(
       id,
-      { status },
-      { new: true }
+      { status, isResolvedAndEmailed: false },
+      { returnDocument: 'after' }
     ).populate('user', 'name email');
     
     if (!complaint) {
       return res.status(404).json({ message: 'Complaint not found' });
     }
 
-    console.log('Updated complaint:', complaint);
-    
-    if ((status === 'Resolved' || status === 'In Progress') && complaint.user && complaint.user.email) {
-      try {
-        const statusMessage = status === 'Resolved' 
-          ? `We're pleased to inform you that your complaint has been resolved. Thank you for your patience.`
-          : `We're currently working on your complaint. Our team is actively addressing the issues you've raised.`;
-        
-        const htmlContent = generateComplaintStatusEmail(complaint, statusMessage);
-        
-        sendEmail({
-          email: complaint.user.email,
-          subject: `Your complaint has been ${status === 'Resolved' ? 'resolved' : 'updated'}`,
-          message: htmlContent
-        }).catch(emailErr => {
-          console.error('Email notification failed but status updated:', emailErr.message);
-        });
-        
-        console.log('Email notification triggered');
-      } catch (emailErr) {
-        console.error('Failed to prepare email notification:', emailErr.message);
-      }
-    }
-    
-    res.status(200).json(complaint);
+    const sent = status === 'Pending' ? null : await notify(complaint, 'Complaint status updated to ' + status);
+    res.json({ ...complaint.toObject(), notificationSent: sent });
   } catch (error) {
     console.error('Error updating complaint status:', error);
     res.status(500).json({ 
@@ -92,7 +87,7 @@ exports.sendComplaintEmail = async (req, res) => {
   try {
     const { emailContent } = req.body;
     
-    if (!emailContent || emailContent.trim() === '') {
+    if (!validText(emailContent)) {
       return res.status(400).json({ message: 'Email content is required' });
     }
     
@@ -103,17 +98,9 @@ exports.sendComplaintEmail = async (req, res) => {
       return res.status(404).json({ message: 'Complaint not found' });
     }
     
-    if (!complaint.user.email) {
-      return res.status(400).json({ message: 'User email not available' });
+    if (!await notify(complaint, emailContent)) {
+      return res.status(502).json({ message: 'Email could not be sent. Check the recipient and mail configuration.' });
     }
-    
-    const htmlContent = generateComplaintStatusEmail(complaint, emailContent);
-    await sendComplaintStatusEmail(
-      complaint.user.email,
-      `Update on your complaint #${complaint._id.toString().slice(-6)}`,
-      htmlContent
-    );
-    
     res.status(200).json({ message: 'Email sent successfully' });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
@@ -155,21 +142,25 @@ exports.replyToMessage = async (req, res) => {
       return res.status(404).json({ message: 'Message not found' });
     }
     
-    if (message.user.email) {
-      await sendEmail({
-        email: message.user.email,
-        subject: 'Response to your message',
-        message: `Admin response: ${reply}\n\nYour original message: ${message.message}`
-      });
-
+    if (!validText(reply) || !message.user?.email) return res.sendStatus(400);
+    // Claim delivery before SMTP. Allow retry after an interrupted process.
+    const started = new Date();
+    const claim = await Message.updateOne({
+      _id: message.id, isReply: { $ne: true },
+      $or: [{ replyStartedAt: null }, { replyStartedAt: { $lt: new Date(Date.now() - 300000) } }]
+    }, { $set: { replyStartedAt: started } });
+    if (!claim.modifiedCount) return res.status(409).json({ message: 'Already replied or sending' });
+    try {
+      await sendComplaintStatusEmail(message.user.email, 'Response to your message',
+        '<p>' + escapeHtml(reply) + '</p><blockquote>' + escapeHtml(message.message) + '</blockquote>');
+    } catch {
+      await Message.updateOne({ _id: message.id, replyStartedAt: started }, { $unset: { replyStartedAt: 1 } });
+      return res.status(502).json({ message: 'Reply could not be sent. Check mail configuration and retry.' });
     }
-    
-    message.replied = true;
-    message.replyMessage = reply;
-    message.isReply = true;
-    message.isRead = true;
-    await message.save();
-    
+    await Message.updateOne({ _id: message.id, replyStartedAt: started }, {
+      $set: { status: 'View', replyMessage: reply.trim(), isReply: true, isRead: true },
+      $unset: { replyStartedAt: 1 }
+    });
     res.status(200).json({ message: 'Reply sent successfully' });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });

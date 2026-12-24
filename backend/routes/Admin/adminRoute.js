@@ -28,6 +28,7 @@ router.post('/signup', limit, registerAdmin);
 router.post('/login', limit, loginAdmin);
 
 router.use(requireAdmin);
+router.get('/stats', require('../../controllers/Admin/stats'));
 router.post('/logout', logoutAdmin);
 router.get('/dashboard', (req, res) => res.json({ admin: req.admin }));
 router.use('/track-user', require('./adminTrackUserRoute'));
@@ -36,5 +37,11 @@ router.use('/expense-sheet', require('./adminExpenseSheetRoute'));
 router.use('/cheftraining', require('./chefTrainingRequestRoute'));
 router.use('/queries', require('./queriesRoutes'));
 router.use('/complaints', require('./complaintRoutes'));
+router.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const code = ['CastError', 'ValidationError'].includes(err.name) ? 400 : res.statusCode;
+  if (code >= 400 && code < 500) return res.status(code).json({ message: err.message });
+  res.status(500).json({ message: 'Admin operation failed' });
+});
 router.use((req, res) => res.sendStatus(404));
 module.exports = router;

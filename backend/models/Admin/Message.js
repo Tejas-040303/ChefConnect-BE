@@ -6,6 +6,7 @@ const messageSchema = new mongoose.Schema({
   status: {type: String, enum: ['Pending', 'View'], default: 'Pending' },
   isRead: { type: Boolean, default: false },
   isReply: { type: Boolean, default: false },
+  replyStartedAt: Date,
   replyMessage: { type: String},
   createdAt: { type: Date, default: Date.now },
 });

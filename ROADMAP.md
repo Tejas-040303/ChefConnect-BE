@@ -21,7 +21,7 @@ Run `node e2e/check.mjs` from the repository root and share `e2e/reports/latest.
 | Step | Work | Completion check |
 | --- | --- | --- |
 | 1.7 | Chat and order notifications | Complete · 76 of 76 checks passed on Windows at `3e6a4d6`. |
-| 1.8 | Admin operations, complaints, enquiries, training and expenses | Each workflow has access controls, input validation and a tested resolution path. |
+| 1.8 | Admin operations, complaints, enquiries, training and expenses | Implemented · awaiting Windows regression report. Covers account suspension, order filters, support delivery, training transitions, approved expenses and dashboard counts. |
 | 1.9 | Dependencies, configuration and security review | Triage advisories, update dependencies in tested batches, verify session storage and document remaining risks. |
 | 2 | Full frontend redesign | Agree on a visual direction, then rebuild customer, chef and admin screens incrementally. Verify mobile layouts, keyboard use and error states. |
 | 3 | Discovery and recommendations | Check search, filters, availability and the recommendation model against real use cases. Keep useful results for new users and model outages. |

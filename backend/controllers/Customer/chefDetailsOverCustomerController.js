@@ -5,7 +5,7 @@ const path = require('path');
 
 exports.getChefDetailsById = async (req, res) => {
   try {
-    const chef = await Chef.findById(req.params.id)
+    const chef = await Chef.findOne({ _id: req.params.id, status: 'active', isVerified: true })
       .select('-email -password')
       .populate('dishes');
     
