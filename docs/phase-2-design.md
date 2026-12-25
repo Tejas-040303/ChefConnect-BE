@@ -64,4 +64,4 @@ Community chat fills the space between the navigation bars. The message history 
 
 The previews use sample orders and shifts. Home shows up to three pending requests, soonest expiry first. Requests shows the entire queue. Today’s hours use India Standard Time and show the configured order limit per shift. Manage availability and Manage menu open the corresponding profile editor.
 
-The pinned header and fixed bottom tabs follow the customer layout. Settings and Logout appear in the header on desktop and in the menu at 1088px and below. Orders includes payment verification. History supports customer and order searches. Chat and Training remain directly accessible.
+Chef navigation uses the original collapsible left sidebar. At 960px and below it opens in icon mode. Use the top arrow to show labels. Dashboard lists incoming requests, Order includes payment verification, and Community opens chat. Logout stays at the bottom of the sidebar.
