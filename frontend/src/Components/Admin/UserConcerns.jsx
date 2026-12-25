@@ -1,9 +1,12 @@
+import { useSearchParams } from "react-router-dom";
 import React, { useState, useEffect } from 'react';
 import adminApi from '../../adminApi';
 import { format } from 'date-fns';
 
 function UserConcerns() {
-  const [activeTab, setActiveTab] = useState('complaints');
+  const [params, setParams] = useSearchParams();
+  const activeTab = params.get("tab") === "messages" ? "messages" : "complaints";
+  const setActiveTab = tab => setParams({ tab });
   const [complaints, setComplaints] = useState([]);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);

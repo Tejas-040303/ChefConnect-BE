@@ -177,6 +177,11 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     await submit(admin);
     await admin.waitForURL("**/admin/");
     await admin.getByText(/^awaiting verification$/i).waitFor();
+    await admin.getByRole("link", { name: /Unanswered messages/i }).click();
+    await admin.waitForURL("**/user-concerns?tab=messages");
+    await admin.getByRole("button", { name: "Messages", exact: true }).waitFor();
+    await admin.getByRole("link", { name: "Overview", exact: true }).click();
+    await admin.getByText(/^awaiting verification$/i).waitFor();
   });
   step("Admin • keyboard access, validation and mobile expense dialog", async () => {
     await text(admin, "Expense Sheet").click();

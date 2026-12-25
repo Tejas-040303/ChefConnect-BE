@@ -65,3 +65,7 @@ Community chat fills the space between the navigation bars. The message history 
 The previews use sample orders and shifts. Home shows up to three pending requests, soonest expiry first. Requests shows the entire queue. Today’s hours use India Standard Time and show the configured order limit per shift. Manage availability and Manage menu open the corresponding profile editor.
 
 Chef navigation uses the original collapsible left sidebar. At 960px and below it opens in icon mode. Use the top arrow to show labels. Dashboard lists incoming requests, Order includes payment verification, and Community opens chat. Logout stays at the bottom of the sidebar.
+
+## Phase 2.7 admin overview
+
+The [desktop](screens/admin-desktop.webp) and [mobile](screens/admin-mobile.webp) previews use sample counts. Six links open the relevant management pages. Unanswered messages opens the Messages tab directly. The other links open the default lists. Refresh counts keeps the last successful values visible with a warning if the request fails.
