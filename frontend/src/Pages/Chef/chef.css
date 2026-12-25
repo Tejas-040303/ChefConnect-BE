@@ -42,7 +42,7 @@
 /* Reserve space for the chef sidebar instead of the customer dock. */
 html:has(.cc-chef) { scroll-padding-block: 1rem; }
 .cc-customer.cc-chef {
-  --rail: 14rem;
+  --rail: 16rem;
   --customer-header: 0rem;
   padding: 0 0 0 var(--rail);
 }
@@ -91,7 +91,10 @@ html:has(.cc-chef) { scroll-padding-block: 1rem; }
   letter-spacing: -.045em;
 }
 .chef-sidebar[data-collapsed=false] {
-  --divider: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  --divider: 1px solid var(--cc-line);
+  background: var(--cc-surface);
+  border-right: var(--divider);
+  color: var(--cc-primary);
   gap: .75rem;
   padding: .75rem;
 }
@@ -106,6 +109,14 @@ html:has(.cc-chef) { scroll-padding-block: 1rem; }
   font-weight: 500;
   padding-inline: .75rem;
 }
+.chef-sidebar[data-collapsed=false] :is(a, button):hover {
+  background: color-mix(in srgb, var(--cc-primary) 8%, var(--cc-surface));
+}
+.chef-sidebar[data-collapsed=false] a.active {
+  background: var(--cc-primary);
+  color: var(--cc-on-brand);
+}
+.chef-sidebar[data-collapsed=false] :focus-visible { outline-color: var(--cc-accent); }
 .chef-sidebar[data-collapsed=false] .chef-toggle { padding: 0; }
 .chef-sidebar[data-collapsed=false] svg { font-size: 1.25rem; }
 .chef-sidebar[data-collapsed=false] .chef-account-start {
@@ -118,7 +129,7 @@ html:has(.cc-chef) { scroll-padding-block: 1rem; }
 @media (max-width: 60rem) {
   .cc-customer.cc-chef { --rail: 3.5rem; }
   .chef-sidebar { padding: .35rem; }
-  .chef-sidebar[data-collapsed=false] { width: min(14rem, 88vw); box-shadow: var(--cc-elevation); }
+  .chef-sidebar[data-collapsed=false] { width: min(16rem, 88vw); box-shadow: var(--cc-elevation); }
 }
 @media (max-width: 68rem) {
   .kitchen-columns { grid-template-columns: minmax(0, 1fr); }
