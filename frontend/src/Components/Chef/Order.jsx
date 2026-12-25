@@ -146,45 +146,12 @@ const Order = () => {
   }
 
   return (
-    <div className="p-6 bg-white shadow-lg rounded-lg">
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-bold">Current Orders</h2>
-        <div className="flex space-x-1 bg-gray-100 p-1 rounded-lg">
-          <button
-            className={`px-4 py-2 rounded-md text-sm transition-colors ${
-              activeTab === "all" ? "bg-white shadow-sm" : "hover:bg-gray-200"
-            }`}
-            onClick={() => setActiveTab("all")}
-          >
-            All
-          </button>
-          <button
-            className={`px-4 py-2 rounded-md text-sm transition-colors ${
-              activeTab === "confirmed" ? "bg-white shadow-sm" : "hover:bg-gray-200"
-            }`}
-            onClick={() => setActiveTab("confirmed")}
-          >
-            Confirmed
-          </button>
-          <button
-            className={`px-4 py-2 rounded-md text-sm transition-colors ${
-              activeTab === "payment-pending" ? "bg-white shadow-sm" : "hover:bg-gray-200"
-            }`}
-            onClick={() => setActiveTab("payment-pending")}
-          >
-            Payment Pending
-          </button>
-          <button
-            className={`px-4 py-2 rounded-md text-sm transition-colors ${
-              activeTab === "order-completed" ? "bg-white shadow-sm" : "hover:bg-gray-200"
-            }`}
-            onClick={() => setActiveTab("order-completed")}
-          >
-            Order Completed
-          </button>
-        </div>
+    <div className="kitchen-orders">
+      <h1 className="cc-heading">Current orders</h1>
+      <div className="kitchen-tabs" role="group" aria-label="Filter orders">
+        {[['all', 'All'], ['confirmed', 'Confirmed'], ['payment-pending', 'Payment Pending'], ['order-completed', 'Order Completed']].map(([key, label]) =>
+          <button key={key} aria-pressed={activeTab === key} onClick={() => setActiveTab(key)}>{label}</button>)}
       </div>
-
       {filteredOrders.length === 0 ? (
         <div className="text-center py-12 bg-gray-50 rounded-lg">
           <svg

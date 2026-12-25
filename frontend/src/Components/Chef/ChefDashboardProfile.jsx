@@ -253,15 +253,15 @@ function ChefDashboardProfile() {
   if (error && !chefData) return <div className="text-center text-red-500 py-10">Error: {error}</div>;
 
   return (
-    <div className=" min-h-screen p-6">
-      <div className="max-w-4xl mx-auto bg-white/10 backdrop-blur-md rounded-xl shadow-xl overflow-hidden">
+    <div className="chef-profile">
+      <div className="cc-stack">
         {/* Header */}
-        <div className="relative bg-amber-800 p-6">
-          <h2 className="text-3xl font-bold text-black text-center">Chef Dashboard</h2>
+        <div className="kitchen-row">
+          <h1 className="cc-heading">Chef profile</h1>
           {!isEditing && (
             <button
               onClick={() => setIsEditing(true)}
-              className="absolute right-6 top-6 bg-white hover:bg-amber-50 text-amber-800 px-4 py-2 rounded-full font-medium transition-all shadow-md flex items-center gap-2"
+              className="cc-button"
             >
               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
@@ -274,8 +274,8 @@ function ChefDashboardProfile() {
         {isEditing ? (
           <form onSubmit={handleSubmit} onChange={() => { clearIssue(); setError(null); }} className="p-6 space-y-8" encType="multipart/form-data">
             {/* Profile Section */}
-            <div className="bg-white/20 rounded-xl p-6 shadow-md">
-              <h3 className="text-xl font-semibold text-black mb-6 border-b border-white/30 pb-2">Personal Information</h3>
+            <div className="cc-card">
+              <h3 className="text-xl font-semibold text-black mb-6 border-b border-line pb-2">Personal Information</h3>
 
               {imagePreview && <button type="button" className="text-red-700" onClick={() => {
                 setImagePreview(null);
@@ -283,7 +283,7 @@ function ChefDashboardProfile() {
               }}>Remove photo</button>}
               {/* Profile Image Upload */}
               <div className="flex flex-col items-center mb-8">
-                <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-amber-500 mb-4 bg-white/20">
+                <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-amber-500 mb-4 bg-surface">
                   {imagePreview ? (
                     <img
                       src={imagePreview}
@@ -315,7 +315,7 @@ function ChefDashboardProfile() {
                     name="name"
                     value={formData.name || ""}
                     onChange={handleInputChange}
-                    className="w-full px-4 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
+                    className="w-full px-4 py-2 bg-surface border border-line rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -324,7 +324,7 @@ function ChefDashboardProfile() {
                     type="email"
                     value={formData.email || ""}
                     disabled
-                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-gray-300"
+                    className="w-full px-4 py-2 bg-surface border border-line rounded-lg text-muted"
                   />
                 </div>
                 <div>
@@ -334,7 +334,7 @@ function ChefDashboardProfile() {
                     name="phone"
                     value={formData.phone || ""}
                     onChange={handleInputChange}
-                    className="w-full px-4 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
+                    className="w-full px-4 py-2 bg-surface border border-line rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -344,7 +344,7 @@ function ChefDashboardProfile() {
                     name="location"
                     value={formData.location || ""}
                     onChange={handleInputChange}
-                    className="w-full px-4 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
+                    className="w-full px-4 py-2 bg-surface border border-line rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
                   />
                 </div>
               </div>
@@ -356,7 +356,7 @@ function ChefDashboardProfile() {
                   name="address" maxLength={300}
                   value={formData.address || ""}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
+                  className="w-full px-4 py-2 bg-surface border border-line rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
                 />
               </div>
 
@@ -367,14 +367,14 @@ function ChefDashboardProfile() {
                   value={formData.bio || ""}
                   onChange={handleInputChange}
                   rows="4"
-                  className="w-full px-4 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
+                  className="w-full px-4 py-2 bg-surface border border-line rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
                 />
               </div>
             </div>
 
             {/* Professional Details */}
-            <div className="bg-white/20 rounded-xl p-6 shadow-md">
-              <h3 className="text-xl font-semibold text-black mb-6 border-b border-white/30 pb-2">Professional Details</h3>
+            <div className="cc-card">
+              <h3 className="text-xl font-semibold text-black mb-6 border-b border-line pb-2">Professional Details</h3>
 
               <div className="grid md:grid-cols-2 gap-6">
                 <div>
@@ -384,7 +384,7 @@ function ChefDashboardProfile() {
                     name="experience"
                     value={formData.experience || 0}
                     onChange={handleInputChange}
-                    className="w-full px-4 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
+                    className="w-full px-4 py-2 bg-surface border border-line rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -394,7 +394,7 @@ function ChefDashboardProfile() {
                     name="deliveryRadius"
                     value={formData.deliveryRadius || 0}
                     onChange={handleInputChange}
-                    className="w-full px-4 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
+                    className="w-full px-4 py-2 bg-surface border border-line rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -404,7 +404,7 @@ function ChefDashboardProfile() {
                     name="minimumOrder"
                     value={formData.minimumOrder || 0}
                     onChange={handleInputChange}
-                    className="w-full px-4 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
+                    className="w-full px-4 py-2 bg-surface border border-line rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
                   />
                 </div>
                 <div className="flex items-center">
@@ -430,7 +430,7 @@ function ChefDashboardProfile() {
                   name="upiId"
                   value={formData.upiId || ""}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
+                  className="w-full px-4 py-2 bg-surface border border-line rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
                 />
               </div>
               <div>
@@ -441,7 +441,7 @@ function ChefDashboardProfile() {
                   value={formData.paymentPhoneNumber || ""}
                   onChange={handleInputChange}
                   placeholder="10 digits only"
-                  className="w-full px-4 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
+                  className="w-full px-4 py-2 bg-surface border border-line rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
                 />
               </div>
               <div>
@@ -452,7 +452,7 @@ function ChefDashboardProfile() {
                 }}>Remove QR image</button>}
                 <div className="flex items-center space-x-4">
                   { qrCodePreview? (
-                    <div className="w-32 h-32 border border-white/30 bg-white/20 rounded-lg overflow-hidden">
+                    <div className="w-32 h-32 border border-line bg-surface rounded-lg overflow-hidden">
                       <img
                         src={qrCodePreview}
                         alt="QR Code"
@@ -460,7 +460,7 @@ function ChefDashboardProfile() {
                       />
                     </div>
                   ) : (
-                    <div className="w-32 h-32 border border-white/30 bg-white/20 rounded-lg flex items-center justify-center text-gray-500">
+                    <div className="w-32 h-32 border border-line bg-surface rounded-lg flex items-center justify-center text-gray-500">
                       No QR code
                     </div>
                   )}
@@ -516,12 +516,12 @@ function ChefDashboardProfile() {
             </div>
 
             {/* Schedule */}
-            <div className="bg-white/20 rounded-xl p-6 shadow-md">
-              <h3 className="text-xl font-semibold text-black mb-6 border-b border-white/30 pb-2">Weekly Schedule</h3>
+            <div className="cc-card">
+              <h3 className="text-xl font-semibold text-black mb-6 border-b border-line pb-2">Weekly Schedule</h3>
 
               <div className="grid md:grid-cols-2 gap-4">
                 {formData.schedule?.map((daySchedule) => (
-                  <div key={daySchedule.day} className="bg-white/10 p-4 rounded-lg">
+                  <div key={daySchedule.day} className="bg-surface p-4 rounded-lg">
                     <div className="flex items-center justify-between mb-3">
                       <h4 className="text-lg font-medium text-black">{daySchedule.day}</h4>
                       <label className="inline-flex items-center cursor-pointer">
@@ -538,23 +538,23 @@ function ChefDashboardProfile() {
 
                     <ProfileAlert message={issue?.day === daySchedule.day ? issue.message : null} />
                     {daySchedule.isWorking && (
-                      <div className="space-y-2 pl-2 pt-2 border-t border-white/20">
+                      <div className="space-y-2 pl-2 pt-2 border-t border-line">
                         {daySchedule.slots.map((slot, slotIndex) => (
                           <div key={slotIndex} className="flex flex-wrap items-center gap-2">
                             <input
                               type="time"
                               aria-label={daySchedule.day + " start " + (slotIndex + 1)} value={slot.startTime ?? ""}
                               onChange={(e) => handleTimeSlotChange(daySchedule.day, slotIndex, "startTime", e.target.value)}
-                              className="px-2 py-1 bg-white/20 border border-white/30 rounded text-black text-sm w-24"
+                              className="px-2 py-1 bg-surface border border-line rounded text-black text-sm w-24"
                             />
                             <span className="text-black">-</span>
                             <input
                               type="time"
                               aria-label={daySchedule.day + " end " + (slotIndex + 1)} value={slot.endTime ?? ""}
                               onChange={(e) => handleTimeSlotChange(daySchedule.day, slotIndex, "endTime", e.target.value)}
-                              className="px-2 py-1 bg-white/20 border border-white/30 rounded text-black text-sm w-24"
+                              className="px-2 py-1 bg-surface border border-line rounded text-black text-sm w-24"
                             />
-                            <div className="flex items-center bg-white/20 border border-white/30 rounded px-2">
+                            <div className="flex items-center bg-surface border border-line rounded px-2">
                               <input
                                 type="number"
                                 aria-label={daySchedule.day + " capacity " + (slotIndex + 1)} value={slot.maxOrders ?? ""}
@@ -566,7 +566,7 @@ function ChefDashboardProfile() {
                             <button
                               type="button"
                               onClick={() => removeTimeSlot(daySchedule.day, slotIndex)}
-                              className="text-red-300 hover:text-red-100 bg-red-500/30 rounded-full w-6 h-6 flex items-center justify-center"
+                              className="text-red-300 hover:text-red-900 bg-red-500/30 rounded-full w-6 h-6 flex items-center justify-center"
                             >
                               ✕
                             </button>
@@ -590,8 +590,8 @@ function ChefDashboardProfile() {
             </div>
 
             {/* Dishes */}
-            <div className="bg-white/20 rounded-xl p-6 shadow-md">
-              <div className="flex justify-between items-center mb-6 border-b border-white/30 pb-2">
+            <div className="cc-card">
+              <div className="flex justify-between items-center mb-6 border-b border-line pb-2">
                 <h3 className="text-xl font-semibold text-black">Menu Items</h3>
                 <button
                   type="button"
@@ -607,12 +607,12 @@ function ChefDashboardProfile() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {(formData.dishes || []).map((dish, index) => (
-                  <div key={index} className="bg-white/10 p-4 rounded-lg relative group">
+                  <div key={index} className="bg-surface p-4 rounded-lg relative group">
                     <ProfileAlert message={issue?.dish === index ? issue.message : null} />
                     <button
                       type="button"
                       onClick={() => removeDish(index)}
-                      className="absolute top-2 right-2 text-red-400 hover:text-red-100 bg-red-500/20 hover:bg-red-500/40 rounded-full w-6 h-6 flex items-center justify-center transition-colors"
+                      className="absolute top-2 right-2 text-red-400 hover:text-red-900 bg-red-500/20 hover:bg-red-500/40 rounded-full w-6 h-6 flex items-center justify-center transition-colors"
                     >
                       ✕
                     </button>
@@ -623,18 +623,18 @@ function ChefDashboardProfile() {
                         value={dish.name || ""}
                         onChange={(e) => handleDishChange(index, "name", e.target.value)}
                         placeholder="Dish Name"
-                        className="w-full px-3 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
+                        className="w-full px-3 py-2 bg-surface border border-line rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
                       />
 
                       <div className="grid grid-cols-2 gap-3">
                         <select
                           value={dish.category || ""}
                           onChange={(e) => handleDishChange(index, "category", e.target.value)}
-                          className="px-3 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                          className="px-3 py-2 bg-surface border border-line rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:outline-none"
                         >
-                          <option value="" className="bg-amber-800">Select Category</option>
+                          <option value="" className="bg-surface text-ink">Select Category</option>
                           {["Veges", "Rotis", "Rice", "FastFoods", "Desserts", "Beverages"].map((cat) => (
-                            <option key={cat} value={cat} className="bg-amber-800">
+                            <option key={cat} value={cat} className="bg-surface text-ink">
                               {cat}
                             </option>
                           ))}
@@ -644,11 +644,11 @@ function ChefDashboardProfile() {
                           <select
                             value={dish.subCategory || ""}
                             onChange={(e) => handleDishChange(index, "subCategory", e.target.value)}
-                            className="px-3 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                            className="px-3 py-2 bg-surface border border-line rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:outline-none"
                           >
-                            <option value="" className="bg-amber-800">Select Sub-Category</option>
+                            <option value="" className="bg-surface text-ink">Select Sub-Category</option>
                             {(subCategories[dish.category] || []).map((sub) => (
-                              <option key={sub} value={sub} className="bg-amber-800">
+                              <option key={sub} value={sub} className="bg-surface text-ink">
                                 {sub}
                               </option>
                             ))}
@@ -664,7 +664,7 @@ function ChefDashboardProfile() {
                             step="any" value={dish.price ?? ""}
                             onChange={(e) => handleDishChange(index, "price", e.target.value)}
                             placeholder="Price"
-                            className="w-full pl-8 pr-3 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
+                            className="w-full pl-8 pr-3 py-2 bg-surface border border-line rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
                           />
                         </div>
 
@@ -673,7 +673,7 @@ function ChefDashboardProfile() {
                           value={(dish.ingredients || []).join(", ")}
                           onChange={(e) => handleDishChange(index, "ingredients", e.target.value ? e.target.value.split(", ") : [])}
                           placeholder="Ingredients (comma-separated)"
-                          className="w-full px-3 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
+                          className="w-full px-3 py-2 bg-surface border border-line rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
                         />
                       </div>
 
@@ -682,7 +682,7 @@ function ChefDashboardProfile() {
                         onChange={(e) => handleDishChange(index, "description", e.target.value)}
                         placeholder="Description"
                         rows="2"
-                        className="w-full px-3 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
+                        className="w-full px-3 py-2 bg-surface border border-line rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -706,7 +706,7 @@ function ChefDashboardProfile() {
                   setImagePreview(chefData.profileImage);
                   setQRCodeImagePreview(chefData.qrCodeImage);
                 }}
-                className="bg-gray-600 hover:bg-gray-700 text-black px-6 py-3 rounded-lg font-medium transition-colors"
+                className="bg-gray-600 hover:bg-gray-700 text-on-brand px-6 py-3 rounded-lg font-medium transition-colors"
               >
                 Cancel
               </button>
@@ -726,7 +726,7 @@ function ChefDashboardProfile() {
             {/* Chef Profile View */}
             <div className="overflow-hidden">
               {/* Profile Header with Image */}
-              <div className="bg-amber-900/50 p-6 flex flex-col sm:flex-row items-center gap-6">
+              <div className="bg-primary-soft p-6 flex flex-col sm:flex-row items-center gap-6">
                 <div className="w-36 h-36 rounded-full overflow-hidden border-4 border-amber-500 flex-shrink-0">
                   {chefData.profileImage ? (
                     <img
@@ -735,7 +735,7 @@ function ChefDashboardProfile() {
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="w-full h-full bg-amber-300/20 flex items-center justify-center text-amber-100">
+                    <div className="w-full h-full bg-amber-300/20 flex items-center justify-center text-amber-900">
                       <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                       </svg>
@@ -746,12 +746,12 @@ function ChefDashboardProfile() {
                 <div className="text-center sm:text-left">
                   <h2 className="text-2xl font-bold text-black">{chefData.name}</h2>
                   <p>{chefData.reviewCount ? chefData.averageRating.toFixed(1) + " / 5 · " + chefData.reviewCount + (chefData.reviewCount === 1 ? " review" : " reviews") : "No ratings yet"}</p>
-                  <p className="text-white font-medium">{chefData.email}</p>
+                  <p className="text-primary font-medium">{chefData.email}</p>
                   <div className="flex flex-wrap gap-2 mt-3 justify-center sm:justify-start">
-                    <span className={`px-3 py-1 rounded-full text-sm ${chefData.isAvailable ? 'bg-green-500/20 text-green-100' : 'bg-red-500/20 text-red-100'}`}>
+                    <span className={`px-3 py-1 rounded-full text-sm ${chefData.isAvailable ? 'bg-green-500/20 text-green-900' : 'bg-red-500/20 text-red-900'}`}>
                       {chefData.isAvailable ? '✓ Available' : '× Not Available'}
                     </span>
-                    <span className="px-3 py-1 rounded-full text-sm bg-amber-500/20 text-amber-100">
+                    <span className="px-3 py-1 rounded-full text-sm bg-amber-500/20 text-amber-900">
                       {chefData?.experience || 0} years exp.
                     </span>
                   </div>
@@ -762,23 +762,23 @@ function ChefDashboardProfile() {
               <div className="p-6 border-b border-white/10">
                 <div className="grid md:grid-cols-2 gap-x-10 gap-y-4 text-black">
                   <div>
-                    <h3 className="text-white text-sm uppercase font-medium mb-4">Contact Information</h3>
+                    <h3 className="text-primary text-sm uppercase font-medium mb-4">Contact Information</h3>
                     <div className="space-y-3">
                       <p className="flex items-center">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                         </svg>
                         {chefData.phone || "Not provided"}
                       </p>
                       <p className="flex items-start">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 mt-0.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 mt-0.5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                         </svg>
                         <span>{chefData.address || "Not provided"}</span>
                       </p>
                       <p className="flex items-center">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064" />
                         </svg>
                         {chefData.location || "Not provided"}
@@ -787,22 +787,22 @@ function ChefDashboardProfile() {
                   </div>
 
                   <div>
-                    <h3 className="text-white text-sm uppercase font-medium mb-4">Professional Details</h3>
+                    <h3 className="text-primary text-sm uppercase font-medium mb-4">Professional Details</h3>
                     <div className="space-y-3">
                       <p className="flex items-center">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
                         </svg>
                         {chefData.deliveryRadius || 0} km radius
                       </p>
                       <p className="flex items-center">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                         Min. Order Amount: <FaRupeeSign className="inline text-xs ml-1" /> {chefData.minimumOrder || 0}
                       </p>
                       <p className="flex items-center">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
                         </svg>
                         Payment: {(chefData.paymentMethods || []).join(", ") || "None specified"}
@@ -813,7 +813,7 @@ function ChefDashboardProfile() {
 
                 {/* Bio */}
                 <div className="mt-6">
-                  <h3 className="text-white text-sm uppercase font-medium mb-2">About Me</h3>
+                  <h3 className="text-primary text-sm uppercase font-medium mb-2">About Me</h3>
                   <p className="text-black/90 italic">
                     {chefData.bio || "No bio provided yet."}
                   </p>
@@ -822,11 +822,11 @@ function ChefDashboardProfile() {
 
               {/* Specialties */}
               <div className="p-6 border-b border-white/10">
-                <h3 className="text-white text-sm uppercase font-medium mb-4">Specialties</h3>
+                <h3 className="text-primary text-sm uppercase font-medium mb-4">Specialties</h3>
                 <div className="flex flex-wrap gap-2">
                   {(chefData.specialties || []).length > 0 ? (
                     chefData.specialties.map((specialty) => (
-                      <span key={specialty} className="bg-amber-600/20 text-amber-100 px-3 py-1 rounded-full text-sm">
+                      <span key={specialty} className="bg-primary-soft text-amber-900 px-3 py-1 rounded-full text-sm">
                         {specialty}
                       </span>
                     ))
@@ -837,19 +837,19 @@ function ChefDashboardProfile() {
               </div>
               {/* Add this section after the Specialties section in the view mode */}
               <div className="p-6 border-b border-white/10">
-                <h3 className="text-white text-sm uppercase font-medium mb-4">Payment Information</h3>
+                <h3 className="text-primary text-sm uppercase font-medium mb-4">Payment Information</h3>
                 <div className="grid md:grid-cols-2 gap-6">
                   <div>
                     <div className="space-y-3">
                       <p className="flex items-center">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
                         </svg>
                         <span className="font-medium mr-2">UPI ID:</span>
                         <span>{chefData.upiId || "Not provided"}</span>
                       </p>
                       <p className="flex items-center">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                         </svg>
                         <span className="font-medium mr-2">Payment Phone:</span>
@@ -867,7 +867,7 @@ function ChefDashboardProfile() {
                             className="w-full h-full object-contain"
                           />
                         </div>
-                        <p className="mt-2 text-amber-100 text-sm font-medium">Payment QR Code</p>
+                        <p className="mt-2 text-amber-900 text-sm font-medium">Payment QR Code</p>
                       </div>
                     ) : (
                       <div className="flex items-center justify-center h-full">
@@ -879,16 +879,16 @@ function ChefDashboardProfile() {
               </div>
               {/* Schedule */}
               <div className="p-6 border-b border-white/10">
-                <h3 className="text-white text-sm uppercase font-medium mb-4">Weekly Schedule</h3>
+                <h3 className="text-primary text-sm uppercase font-medium mb-4">Weekly Schedule</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                   {chefData.schedule?.map((daySchedule) => (
                     <div
                       key={daySchedule.day}
-                      className={`p-3 rounded-lg ${daySchedule.isWorking ? 'bg-amber-800/30' : 'bg-gray-800/20'}`}
+                      className={`p-3 rounded-lg ${daySchedule.isWorking ? 'bg-primary-soft' : 'bg-primary-soft'}`}
                     >
                       <div className="flex items-center justify-between mb-2">
                         <h4 className="font-medium text-black">{daySchedule.day}</h4>
-                        <span className={`text-xs font-medium px-2 py-1 rounded-full ${daySchedule.isWorking ? 'bg-green-500/20 text-green-100' : 'bg-red-500/20 text-red-100'}`}>
+                        <span className={`text-xs font-medium px-2 py-1 rounded-full ${daySchedule.isWorking ? 'bg-green-500/20 text-green-900' : 'bg-red-500/20 text-red-900'}`}>
                           {daySchedule.isWorking ? 'AVAILABLE' : 'UNAVAILABLE'}
                         </span>
                       </div>
@@ -896,10 +896,10 @@ function ChefDashboardProfile() {
                         <div className="mt-2 space-y-1">
                           {daySchedule.slots.map((slot, index) => (
                             <div key={index} className="flex text-sm text-black">
-                              <span className="bg-amber-700/30 rounded px-2 py-1 mr-2">
+                              <span className="bg-primary-soft rounded px-2 py-1 mr-2">
                                 {slot.startTime} - {slot.endTime}
                               </span>
-                              <span className="bg-amber-600/20 rounded px-2 py-1 text-white">
+                              <span className="bg-primary-soft rounded px-2 py-1 text-primary">
                                 {slot.maxOrders} orders max
                               </span>
                             </div>
@@ -915,15 +915,15 @@ function ChefDashboardProfile() {
 
               {/* Menu Items */}
               <div className="p-6">
-                <h3 className="text-white text-sm uppercase font-medium mb-4">Menu Items</h3>
+                <h3 className="text-primary text-sm uppercase font-medium mb-4">Menu Items</h3>
                 {(chefData.dishes || []).length > 0 ? (
                   <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
                     {chefData.dishes.map((dish) => (
-                      <div key={dish._id} className="bg-white/10 rounded-lg overflow-hidden group hover:bg-white/20 transition-colors">
-                        <div className="bg-amber-900/50 py-2 px-4">
+                      <div key={dish._id} className="bg-surface rounded-lg overflow-hidden group hover:bg-surface transition-colors">
+                        <div className="bg-primary-soft py-2 px-4">
                           <div className="flex justify-between items-center">
-                            <span className="text-white text-xs font-semibold">{dish.category}</span>
-                            <span className="text-amber-100 text-xs">{dish.subCategory}</span>
+                            <span className="text-primary text-xs font-semibold">{dish.category}</span>
+                            <span className="text-amber-900 text-xs">{dish.subCategory}</span>
                           </div>
                         </div>
                         <div className="p-4">
@@ -935,7 +935,7 @@ function ChefDashboardProfile() {
                             {dish.description || "No description available"}
                           </p>
                           <div className="mt-auto">
-                            <h5 className="text-white text-xs font-medium mb-1">INGREDIENTS:</h5>
+                            <h5 className="text-primary text-xs font-medium mb-1">INGREDIENTS:</h5>
                             <p className="text-black/70 text-xs">
                               {(dish.ingredients || []).join(", ") || "None listed"}
                             </p>

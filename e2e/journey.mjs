@@ -111,9 +111,9 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
       const home = "/" + role.toLowerCase() + "/";
       await p.goto(role === "Chef" ? "/customer/" : "/chef/");
       await p.waitForURL("**" + home);
-      if (role === "Customer") await p.locator(".buyer-bar").waitFor();
-      if (role === "Customer" && await p.getByRole("button", { name: "Customer menu" }).isVisible())
-        await button(p, "Customer menu");
+      await p.locator(".buyer-bar").waitFor();
+      if (await p.getByRole("button", { name: role + " menu" }).isVisible())
+        await button(p, role + " menu");
       const [response] = await Promise.all([
         p.waitForResponse(r => r.url().endsWith("/auth/logout") && r.request().method() === "POST"),
         text(p, "Logout").click(),
@@ -279,6 +279,39 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
       }
     });
   }
+  step("Chef • responsive kitchen, account menu and order navigation", async () => {
+    const original = await chef.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    try {
+      await chef.goto("/chef/");
+      await text(chef, "Manage availability").waitFor();
+      const dock = chef.getByRole("navigation", { name: "Chef" });
+      assert.deepEqual(await dock.getByRole("link").allTextContents(),
+        ["Home", "Requests", "Orders", "History", "Chat", "Training", "Profile"]);
+      for (const width of [1440, 820, 440, 320]) {
+        await chef.setViewportSize({ width, height: 680 });
+        const toggle = chef.getByRole("button", { name: "Chef menu" });
+        assert.equal(await toggle.isVisible(), width <= 1088);
+        if (width <= 1088) await toggle.click();
+        assert.ok(await chef.getByRole("link", { name: "Settings" }).isVisible());
+        if (width <= 1088) await toggle.press("Escape");
+        await chef.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+        assert.ok(await dock.evaluate(el => Math.abs(el.getBoundingClientRect().bottom - innerHeight) < 1 &&
+          document.documentElement.scrollWidth <= innerWidth &&
+          Math.abs(document.querySelector(".buyer-header").getBoundingClientRect().top) < 1));
+      }
+      await dock.getByRole("link", { name: "Orders" }).click();
+      await button(chef, "Confirmed");
+      await dock.getByRole("link", { name: "History" }).click();
+      await chef.getByLabel("Search order history").waitFor();
+      await button(chef, "Chef menu");
+      await chef.getByRole("link", { name: "Settings" }).click();
+      await chef.waitForURL("**/chef/setting");
+      await button(chef, "Request Deletion");
+      await button(chef, "Cancel");
+    } finally {
+      await chef.setViewportSize(original);
+    }
+  });
   step("Chef • create profile, Monday slot and dish", async () => {
     await chef.goto("/chef/chef-profile");
     await button(chef, "Edit Profile");

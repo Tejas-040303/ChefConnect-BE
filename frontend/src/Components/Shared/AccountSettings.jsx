@@ -3,7 +3,8 @@ import { apiOrigin } from '../../apiOrigin';
 import React, { useState } from 'react';
 import axios from 'axios';
 
-function CustomerSettings() {
+function AccountSettings({ chef = false }) {
+  const settings = apiOrigin + (chef ? '/chef' : '/customer') + '/settings';
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
     newPassword: '',
@@ -22,7 +23,7 @@ function CustomerSettings() {
     }
     try {
       const token = sessionStorage.getItem('token');
-      await axios.patch(apiOrigin + '/customer/settings/password', passwordData, {
+      await axios.patch(settings + '/password', passwordData, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setMessage('Password updated successfully');
@@ -35,7 +36,7 @@ function CustomerSettings() {
   const handleDeleteRequest = async () => {
     try {
       const token = sessionStorage.getItem('token');
-      await axios.post(apiOrigin + '/customer/settings/delete-request', {}, {
+      await axios.post(settings + '/delete-request', {}, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setMessage('Account deletion request submitted');
@@ -48,7 +49,7 @@ function CustomerSettings() {
     e.preventDefault();
     try {
       const token = sessionStorage.getItem('token');
-      await axios.post(apiOrigin + '/customer/settings/complaint', { complaint }, {
+      await axios.post(settings + '/complaint', { complaint }, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setMessage('Complaint submitted successfully');
@@ -62,7 +63,7 @@ function CustomerSettings() {
     e.preventDefault();
     try {
       const token = sessionStorage.getItem('token');
-      await axios.post(apiOrigin + '/customer/settings/contact-admin', { message: contactMessage }, {
+      await axios.post(settings + '/contact-admin', { message: contactMessage }, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setMessage('Message sent to admin');
@@ -116,4 +117,4 @@ function CustomerSettings() {
   </section>;
 }
 
-export default CustomerSettings;
+export default AccountSettings;

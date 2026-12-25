@@ -224,7 +224,7 @@ const ChefTraining = () => {
                     <div className="flex justify-end">
                         <button 
                             onClick={() => setShowInstructionsModal(false)}
-                            className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md"
+                            className="cc-button"
                         >
                             Close
                         </button>
@@ -235,12 +235,12 @@ const ChefTraining = () => {
     };
 
     return (
-        <div className="chef-training container mx-auto p-4">
-            <div className="flex justify-between items-center mb-6">
-                <h1 className="text-2xl font-bold">Chef Training</h1>
+        <div className="chef-training">
+            <div className="kitchen-row mb-6">
+                <h1 className="cc-heading">Chef training</h1>
                 <button 
                     onClick={() => setShowModal(true)}
-                    className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md"
+                    className="cc-button"
                 >
                     Request Training
                 </button>
@@ -428,7 +428,7 @@ const ChefTraining = () => {
                                 <button
                                     type="submit"
                                     disabled={loading}
-                                    className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md"
+                                    className="cc-button"
                                 >
                                     {loading ? 'Submitting...' : 'Submit Request'}
                                 </button>

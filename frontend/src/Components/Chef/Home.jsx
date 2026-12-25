@@ -1,93 +1,70 @@
-import React, { useEffect, useState } from 'react';
-import { GiChefToque } from 'react-icons/gi';
-import { FaPizzaSlice, FaCarrot, FaAppleAlt } from 'react-icons/fa';
-import { GiCupcake, GiFrenchFries, GiNoodles } from 'react-icons/gi';
-import Logo from "../../assets/logo.png"; // Adjust the path as necessary
-function Home() {
-  const [foodIcons, setFoodIcons] = useState([]);
-  
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, CalendarDays, Clock, Utensils } from 'lucide-react';
+import axios from 'axios';
+import { apiOrigin } from '../../apiOrigin';
+import { useOrders } from '../../contexts/OrderContext';
+import { Button, Card, Heading, Notice } from '../../ui';
+import Requests from './DashBoard';
+
+export default function Home() {
+  const [profile, setProfile] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
+  const { orders } = useOrders();
   useEffect(() => {
-    // Generate random food icons for the animated background
-    const icons = Array(15).fill().map((_, i) => {
-      const icons = [FaPizzaSlice, FaCarrot, FaAppleAlt, GiCupcake, GiFrenchFries, GiNoodles];
-      const RandomIcon = icons[Math.floor(Math.random() * icons.length)];
-      
-      return {
-        id: i,
-        Icon: RandomIcon,
-        size: Math.random() * 2.5 + 2, // Increased size between 2-4.5rem
-        left: `${Math.random() * 90 + 5}%`, // Position left 5-95%
-        top: `${Math.random() * 80 + 10}%`, // Position top 10-90%
-        duration: 15 + Math.random() * 20, // Animation duration 15-35s
-        delay: Math.random() * 5, // Delay animation start 0-5s
-        opacity: Math.random() * 0.35 + 0.05, // Opacity between 0.05-0.4
-      };
-    });
-    
-    setFoodIcons(icons);
-  }, []);
+    const controller = new AbortController();
+    setFailed(false);
+    axios.get(apiOrigin + '/chef/chefhprofile/me', { signal: controller.signal })
+      .then(({ data }) => setProfile(data.chef))
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [attempt]);
 
-  return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col items-center justify-center -m-5 relative overflow-hidden">
-      {/* Animated Background Elements */}
-      {foodIcons.map((item) => (
-        <div
-          key={item.id}
-          className="absolute text-white animate-float"
-          style={{
-            left: item.left,
-            top: item.top,
-            opacity: item.opacity,
-            animation: `float ${item.duration}s infinite linear`,
-            animationDelay: `${item.delay}s`,
-            fontSize: `${item.size}rem`,
-            transform: 'translateY(0px)',
-          }}
-        >
-          <item.Icon />
-        </div>
-      ))}
+  const today = new Date();
+  const weekday = today.toLocaleDateString('en-IN', { weekday: 'long', timeZone: 'Asia/Kolkata' });
+  const shift = profile?.schedule?.find(item => item.day === weekday);
+  const slots = shift?.isWorking ? [...shift.slots].sort((a, b) => a.startTime.localeCompare(b.startTime)) : [];
 
-      {/* Chef Illustration */}
-      <div className="mb-8 relative z-10">
-        <img src={Logo} style={{ width: '200px', height: '200px' }} className="text-8xl text-amber-100 animate-bounce" />
+  return <div className="kitchen-home">
+    <section className="kitchen-intro">
+      <div>
+        <p className="cc-kicker">Chef workspace</p>
+        <Heading as="h1">Your kitchen today</Heading>
+        <p>{weekday}, {today.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })} · IST</p>
       </div>
-
-      {/* Welcome Message */}
-      <h1 className="text-4xl font-bold mb-4 text-center text-zinc-900 drop-shadow-md relative z-10">
-        We welcome the Chef to <span className="text-primary">ChefConnect!</span>
-      </h1>
-
-      {/* Subtext and Call-to-Action */}
-      <p className="text-lg text-center text-zinc-900  max-w-md mb-6 relative z-10">
-        Explore your profile, manage your dishes, and grow your culinary business.
-      </p>
-
-      {/* Optional Call-to-Action Button */}
-      <button
-        className="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-8 py-4 rounded-lg shadow-md transition-all duration-300 relative z-10"
-        onClick={() => window.location.href = '/chef/dashboard'} // Example navigation to Dashboard
-      >
-        Get Started
-      </button>
-
-      {/* Add CSS animation */}
-      <style jsx>{`
-        @keyframes float {
-          0% {
-            transform: translateY(0px) rotate(0deg);
-          }
-          50% {
-            transform: translateY(-120px) rotate(180deg);
-          }
-          100% {
-            transform: translateY(-240px) rotate(360deg) scale(0.8);
-            opacity: 0;
-          }
-        }
-      `}</style>
+      <Link className="cc-button" to="/chef/order">Current orders <ArrowRight size={18} /></Link>
+    </section>
+    <div className="kitchen-columns">
+      <section className="cc-stack">
+        <div className="kitchen-row">
+          <Heading>Incoming requests ({orders.length})</Heading>
+          <Link className="cc-under" to="/chef/dashboard">View all</Link>
+        </div>
+        <Requests compact />
+      </section>
+      <aside className="cc-stack">
+        {failed ? <><Notice tone="danger">Couldn’t load your hours and menu.</Notice>
+          <Button onClick={() => retry(attempt + 1)}>Try again</Button></> :
+          !profile ? <Notice>Loading your kitchen…</Notice> :
+          <>
+            <Card className="cc-stack">
+              <Heading><CalendarDays size={22} /> Today’s hours</Heading>
+              {slots.length ? slots.map(slot =>
+                <div className="kitchen-row kitchen-slot" key={slot.startTime}>
+                  <span><Clock size={16} /> {slot.startTime} – {slot.endTime}</span>
+                  <small>Limit {slot.maxOrders} orders</small>
+                </div>) : <p>No shifts scheduled for today.</p>}
+              <p>{profile.isAvailable ? 'Available for orders' : 'Orders paused'} · {profile.isVerified ? 'Verified' : 'Awaiting verification'}</p>
+              <Link className="cc-under" to="/chef/profile">Manage availability</Link>
+            </Card>
+            <Card className="cc-stack">
+              <Heading><Utensils size={22} /> Your menu</Heading>
+              <p>{profile.dishes?.length || 0} dishes · ₹{profile.minimumOrder || 0} minimum order</p>
+              <Link className="cc-under" to="/chef/profile">Manage menu</Link>
+            </Card>
+          </>}
+      </aside>
     </div>
-  );
+  </div>;
 }
-
-export default Home;

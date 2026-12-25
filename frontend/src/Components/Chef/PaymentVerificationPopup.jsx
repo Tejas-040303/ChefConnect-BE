@@ -21,7 +21,7 @@ const PaymentVerificationPopup = ({ payment, onClose, onVerified }) => {
       );
       
       if (response.data.success) {
-        onVerified(response.data.order);
+        onVerified?.(response.data.order);
         onClose();
       } else {
         console.error('Verification failed:', response.data.message);

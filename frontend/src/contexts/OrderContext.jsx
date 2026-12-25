@@ -11,6 +11,7 @@ export const useOrders = () => useContext(OrderContext);
 export const OrderProvider = ({ children }) => {
   const { user, token } = useAuth();
   const [orders, setOrders] = useState([]);
+  const [loadState, setLoadState] = useState("loading");
   const [now, setNow] = useState(new Date());
   const [isConnected, setIsConnected] = useState(false);
   
@@ -82,7 +83,7 @@ export const OrderProvider = ({ children }) => {
         headers: { Authorization: `Bearer ${token}` },
       });
       
-      console.log("Fetched Orders:", response.data.orders);
+      setLoadState("ready");
       
       // Filter out expired orders client-side as well
       const currentTime = new Date();
@@ -92,7 +93,7 @@ export const OrderProvider = ({ children }) => {
       
       setOrders(validOrders);
     } catch (error) {
-      console.error("Error fetching orders:", error.response?.data || error.message);
+      setLoadState("failed");
     }
   };
 
@@ -104,8 +105,9 @@ export const OrderProvider = ({ children }) => {
         { headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` } }
       );
       setOrders((prev) => prev.filter((order) => order._id !== orderId));
+      return true;
     } catch (error) {
-      console.error("Error accepting order:", error);
+      return false;
     }
   };
 
@@ -117,8 +119,9 @@ export const OrderProvider = ({ children }) => {
         { headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` } }
       );
       setOrders((prev) => prev.filter((order) => order._id !== orderId));
+      return true;
     } catch (error) {
-      console.error("Error rejecting order:", error);
+      return false;
     }
   };
 
@@ -142,6 +145,7 @@ export const OrderProvider = ({ children }) => {
         handleAccept,
         handleReject,
         calculateTimeLeft,
+        loadState,
         isConnected
       }}
     >

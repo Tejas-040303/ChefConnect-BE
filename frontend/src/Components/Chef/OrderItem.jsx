@@ -43,7 +43,7 @@ const PaymentModal = ({ isOpen, onClose, onConfirm, order }) => {
       <div role="dialog" aria-label="Verify receipt" className="bg-white rounded-lg p-6 max-w-md">
         <h3 className="text-lg font-bold">Did you receive ₹{order.total} via {order.paymentMethod}?</h3>
         <p className="my-4">Check the cash or your own bank statement before confirming.</p>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <button onClick={onClose}>Cancel</button>
           <button className="text-red-700" onClick={() => onConfirm(order, false)}>Not Received</button>
           <button className="bg-blue-600 text-white p-2 rounded" onClick={() => onConfirm(order, true)}>Confirm Payment</button>
@@ -61,13 +61,13 @@ const OrderItem = ({ order, onComplete, onPaymentReceived }) => {
   const timeSlot = `${order.selectedTimeSlot.startTime} - ${order.selectedTimeSlot.endTime}`;
   
   return (
-    <div className="border border-gray-200 p-5 rounded-lg shadow-sm hover:shadow-md transition-shadow">
-      <div className="flex justify-between items-center mb-3">
+    <div className="cc-card">
+      <div className="kitchen-row mb-3">
         <div className="flex items-center space-x-2">
           <span className="font-mono text-sm bg-gray-100 rounded px-2 py-1">#{orderIdShort}</span>
           <h3 className="font-semibold">{order.customer.name}</h3>
         </div>
-        <div className="flex space-x-2">
+        <div className="flex flex-wrap gap-2">
           <StatusBadge status={order.status} />
           <PaymentStatusBadge status={order.paymentStatus} />
         </div>

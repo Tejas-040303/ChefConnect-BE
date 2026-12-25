@@ -38,13 +38,13 @@ const HistoryItem = ({ order }) => {
   const formattedOrderDate = new Date(order.orderDate).toLocaleDateString();
   
   return (
-    <div className="border border-gray-200 p-5 rounded-lg shadow-sm hover:shadow-md transition-shadow">
-      <div className="flex justify-between items-center mb-3">
+    <div className="cc-card">
+      <div className="kitchen-row mb-3">
         <div className="flex items-center space-x-2">
           <span className="font-mono text-sm bg-gray-100 rounded px-2 py-1">#{orderIdShort}</span>
           <h3 className="font-semibold">{order.customer.name}</h3>
         </div>
-        <div className="flex space-x-2">
+        <div className="flex flex-wrap gap-2">
           <StatusBadge status={order.status} />
           {order.status === "Completed" && (
             <PaymentBadge status={order.paymentStatus} method={order.paymentMethod} />
@@ -183,52 +183,15 @@ const History = () => {
   }
 
   return (
-    <div className="p-6 bg-white shadow-lg rounded-lg">
-      <div className="flex flex-col md:flex-row md:justify-between md:items-center mb-6 space-y-4 md:space-y-0">
-        <h2 className="text-2xl font-bold">Order History</h2>
-        
-        <div className="flex flex-col md:flex-row gap-4 md:items-center">
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="Search by customer or order ID..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="px-4 py-2 pl-10 border border-gray-300 rounded-md w-full md:w-64"
-            />
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 absolute left-3 top-2.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-          </div>
-          
-          <div className="flex space-x-1 bg-gray-100 p-1 rounded-lg">
-            <button
-              className={`px-3 py-1.5 rounded-md text-sm transition-colors ${activeFilter === 'all' ? 'bg-white shadow-sm' : 'hover:bg-gray-200'}`}
-              onClick={() => setActiveFilter('all')}
-            >
-              All
-            </button>
-            <button
-              className={`px-3 py-1.5 rounded-md text-sm transition-colors ${activeFilter === 'completed' ? 'bg-white shadow-sm' : 'hover:bg-gray-200'}`}
-              onClick={() => setActiveFilter('completed')}
-            >
-              Completed
-            </button>
-            <button
-              className={`px-3 py-1.5 rounded-md text-sm transition-colors ${activeFilter === 'rejected' ? 'bg-white shadow-sm' : 'hover:bg-gray-200'}`}
-              onClick={() => setActiveFilter('rejected')}
-            >
-              Rejected
-            </button>
-            <button
-            className={`px-3 py-1.5 rounded-md text-sm transition-colors ${activeFilter === 'expired' ? 'bg-white shadow-sm' : 'hover:bg-gray-200'}`}
-              onClick={() => setActiveFilter('expired')}>
-              Expired
-            </button>
-          </div>
-        </div>
+    <div className="kitchen-orders">
+      <h1 className="cc-heading">Order history</h1>
+      <input className="cc-control mt-4" type="search" aria-label="Search order history"
+        placeholder="Search by customer or order ID" value={searchQuery}
+        onChange={event => setSearchQuery(event.target.value)} />
+      <div className="kitchen-tabs" role="group" aria-label="Filter orders">
+        {[['all', 'All'], ['completed', 'Completed'], ['rejected', 'Rejected'], ['expired', 'Expired']].map(([key, label]) =>
+          <button key={key} aria-pressed={activeFilter === key} onClick={() => setActiveFilter(key)}>{label}</button>)}
       </div>
-
       {filteredOrders.length === 0 ? (
         <div className="text-center py-12 bg-gray-50 rounded-lg">
           <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 mx-auto text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">

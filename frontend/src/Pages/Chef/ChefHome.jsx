@@ -1,40 +1,28 @@
 import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect } from "react";
-import { Routes, Route } from "react-router-dom";
-import { FaPizzaSlice, FaCarrot, FaAppleAlt } from 'react-icons/fa';
-import { GiCupcake, GiFrenchFries, GiNoodles } from 'react-icons/gi';
+import { Routes, Route, useLocation } from "react-router-dom";
+import '../../public.css';
+import '../Customer/customer.css';
+import './chef.css';
+import AccountNav from '../../Components/Shared/AccountNav';
+import AccountSettings from '../../Components/Shared/AccountSettings';
+import ChatPage from '../../Components/Shared/ChatPage';
+import ChefProfile from './ChefProfile';
 import Home from "../../Components/Chef/Home";
-import LeftNavBar from "../../Components/Chef/LeftNavBar";
 import DashBoard from "../../Components/Chef/DashBoard";
 import Order from "../../Components/Chef/Order";
 import History from "../../Components/Chef/History";
 import ChefDashboardProfile from "../../Components/Chef/ChefDashboardProfile";
-import ChatPage from "../../Components/Chef/ChatPage";
 import ChefTraining  from "../../Components/Chef/ChefTraining";
-import ChefSettings from "../../Components/Chef/ChefSettings";
 import PaymentVerificationPopup from "../../Components/Chef/PaymentVerificationPopup";
 
-function ChefHome() {
-  const [foodIcons, setFoodIcons] = useState([]);
+export default function ChefHome() {
+  const { pathname } = useLocation();
   const [paymentNotification, setPaymentNotification] = useState(null);
-
   useEffect(() => {
-    const icons = Array(15).fill().map((_, i) => {
-      const icons = [FaPizzaSlice, FaCarrot, FaAppleAlt, GiCupcake, GiFrenchFries, GiNoodles];
-      const RandomIcon = icons[Math.floor(Math.random() * icons.length)];
-      return {
-        id: i,
-        Icon: RandomIcon,
-        size: Math.random() * 2.5 + 2,
-        left: `${Math.random() * 90 + 5}%`,
-        top: `${Math.random() * 80 + 10}%`,
-        duration: 15 + Math.random() * 20,
-        delay: Math.random() * 5,
-        opacity: Math.random() * 0.35 + 0.05,
-      };
-    });
-    setFoodIcons(icons);
-  }, []);
+    document.title = 'Chef | ChefConnect';
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   useEffect(() => live.addListener(data => {
     if (data.type === 'PAYMENT_NOTIFICATION') setPaymentNotification(data.order);
@@ -43,73 +31,22 @@ function ChefHome() {
       setPaymentNotification(prev => prev?._id === data.order?._id ? null : prev);
   }), []);
 
-  const handlePaymentVerified = (order) => {
-    // You could update some local state or show a success message here
-    console.log('Payment verified:', order);
-    // Possibly refresh some data if needed
-  };
-
-  return (
-    <div className="min-h-screen flex text-black relative overflow-hidden">
-      <div className="absolute inset-0 bg-canvas -z-10"></div>
-      
-      {foodIcons.map((item) => (
-        <div
-          key={item.id}
-          className="absolute text-white animate-float -z-5"
-          style={{
-            left: item.left,
-            top: item.top,
-            opacity: item.opacity,
-            animation: `float ${item.duration}s infinite linear`,
-            animationDelay: `${item.delay}s`,
-            fontSize: `${item.size}rem`,
-            transform: 'translateY(0px)',
-            pointerEvents: 'none',
-          }}>
-          <item.Icon />
-        </div>
-      ))}
-      
-      <LeftNavBar />
-      
-      <div className="flex-1 p-5 relative">
-        <Routes>
-          <Route path="/dashboard" element={<DashBoard />} />
-          <Route path="/order" element={<Order />} />
-          <Route path="/history" element={<History />} />
-          <Route path="/chat" element={<ChatPage />} />
-          <Route path="/training" element={<ChefTraining />} />
-          <Route path="/profile" element={<ChefDashboardProfile />} />
-          <Route path="/setting" element={<ChefSettings />} />
-          <Route path="*" element={<Home />} />
-        </Routes>
-      </div>
-      
-      {paymentNotification && (
-        <PaymentVerificationPopup 
-          payment={paymentNotification}
-          onClose={() => setPaymentNotification(null)}
-          onVerified={handlePaymentVerified}
-        />
-      )}
-      
-      <style jsx="true">{`
-        @keyframes float {
-          0% {
-            transform: translateY(0px) rotate(0deg);
-          }
-          50% {
-            transform: translateY(-120px) rotate(180deg);
-          }
-          100% {
-            transform: translateY(-240px) rotate(360deg) scale(0.8);
-            opacity: 0;
-          }
-        }
-      `}</style>
-    </div>
-  );
+  return <div className="cc-customer cc-chef">
+    <AccountNav chef />
+    <main className="cc-shell">
+      <Routes>
+        <Route path="/chef-profile" element={<ChefProfile />} />
+        <Route path="/dashboard" element={<DashBoard />} />
+        <Route path="/order" element={<Order />} />
+        <Route path="/history" element={<History />} />
+        <Route path="/chat" element={<ChatPage />} />
+        <Route path="/training" element={<ChefTraining />} />
+        <Route path="/profile" element={<ChefDashboardProfile />} />
+        <Route path="/setting" element={<AccountSettings chef />} />
+        <Route path="*" element={<Home />} />
+      </Routes>
+    </main>
+    {paymentNotification && <PaymentVerificationPopup payment={paymentNotification}
+      onClose={() => setPaymentNotification(null)} />}
+  </div>;
 }
-
-export default ChefHome;

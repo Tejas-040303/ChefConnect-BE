@@ -12,10 +12,10 @@ import Payment from '../../Components/Customer/Payment';
 import BookingDetails from '../../Components/Customer/BookingDetails';
 import Bookings from '../../Components/Customer/Bookings';
 import OrderHistoryDetails from '../../Components/Customer/OrderHistoryDetails';
-import ChatPage from '../../Components/Customer/ChatPage';
-import CustomerSettings from "../../Components/Customer/CustomerSettings";
+import ChatPage from '../../Components/Shared/ChatPage';
+import AccountSettings from "../../Components/Shared/AccountSettings";
 import CustomerProfile from "../../Components/Customer/CustomerProfile";
-import CustomerNav from '../../Components/Customer/CustomerNav';
+import AccountNav from '../../Components/Shared/AccountNav';
 
 export default function CustomerHome() {
   const { pathname } = useLocation();
@@ -25,7 +25,7 @@ export default function CustomerHome() {
   }, [pathname]);
 
   return <div className="cc-customer">
-    <CustomerNav />
+    <AccountNav />
     <main className="cc-shell">
       <Routes>
         <Route path="/" element={<Home />} />
@@ -40,7 +40,7 @@ export default function CustomerHome() {
         <Route path="/order-history" element={<OrderHistoryDetails />} />
         <Route path="/chat" element={<ChatPage />} />
         <Route path="/profile" element={<CustomerProfile />} />
-        <Route path="/settings" element={<CustomerSettings />} />
+        <Route path="/settings" element={<AccountSettings />} />
         <Route path="*" element={<Home />} />
       </Routes>
     </main>

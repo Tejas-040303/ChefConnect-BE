@@ -1,0 +1,40 @@
+.cc-chef main:not(:has(.buyer-chat)) { padding-block: clamp(1.5rem, 4vw, 3.5rem); }
+.cc-chef main:not(:has(.buyer-chat)) h1.cc-heading { font-size: clamp(2.1rem, 4vw, 3.75rem); color: var(--cc-primary); }
+.cc-chef .kitchen-columns .cc-heading, .cc-chef article .cc-heading { font-size: clamp(1.35rem, 2vw, 1.8rem); color: var(--cc-primary); }
+.kitchen-intro, .kitchen-row, .kitchen-actions, .kitchen-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem;
+  flex-wrap: wrap;
+}
+.kitchen-intro { border-bottom: 1px solid var(--cc-line); padding-bottom: 2rem; margin-bottom: 2rem; }
+.kitchen-intro p:last-child { margin-top: .7rem; color: var(--cc-muted); }
+.kitchen-intro .cc-kicker { margin-bottom: .75rem; }
+.kitchen-columns { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(19rem, 1fr); align-items: start; gap: 2rem; }
+.kitchen-columns aside h2, .kitchen-slot span, .kitchen-timer { display: flex; align-items: center; gap: .6rem; }
+.kitchen-columns aside .cc-under { justify-self: start; }
+.kitchen-slot { padding-block: .8rem; border-block-start: 1px solid var(--cc-line); }
+.kitchen-slot small, .kitchen-empty p { color: var(--cc-muted); }
+.kitchen-empty { text-align: center; padding-block: 3rem; }
+.kitchen-empty svg { margin: 0 auto 1rem; color: var(--cc-accent); }
+.kitchen-empty p { margin-top: .75rem; }
+.kitchen-actions { justify-content: end; }
+.kitchen-timer { color: var(--cc-accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+.kitchen-tabs { justify-content: start; gap: .35rem; margin-block: 1.25rem; }
+.kitchen-tabs button { min-height: 44px; border-radius: var(--cc-radius); padding: .5rem .9rem; font-weight: 600; }
+.kitchen-tabs [aria-pressed=true] { background: var(--cc-primary); color: var(--cc-on-brand); }
+.kitchen-tabs button:hover { box-shadow: inset 0 0 0 1px var(--cc-primary); }
+.cc-chef .chef-profile { max-width: 64rem; margin-inline: auto; }
+.chef-profile :is(input, select, textarea, .grid > *, .flex > *) { min-width: 0; max-width: 100%; }
+.chef-profile input[type=checkbox] { flex-shrink: 0; }
+.chef-profile h3 { color: var(--cc-primary); }
+.cc-chef .fixed.z-50 > div { max-height: 90dvh; overflow-y: auto; max-width: min(94vw, 42rem); }
+@media (max-width: 53rem) {
+  .kitchen-columns { grid-template-columns: minmax(0, 1fr); }
+  .chef-profile .p-6 { padding: 1rem; }
+  .chef-profile .flex:not(.flex-col) { flex-wrap: wrap; }
+  .chef-profile .grid-cols-2 { grid-template-columns: minmax(0, 1fr); }
+  .cc-chef .kitchen-actions button { flex-grow: 1; }
+  .kitchen-tabs button { padding-inline: .65rem; font-size: var(--cc-small); }
+}
