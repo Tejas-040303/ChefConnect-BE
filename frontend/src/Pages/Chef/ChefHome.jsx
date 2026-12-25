@@ -4,7 +4,7 @@ import { Routes, Route, useLocation } from "react-router-dom";
 import '../../public.css';
 import '../Customer/customer.css';
 import './chef.css';
-import AccountNav from '../../Components/Shared/AccountNav';
+import LeftNavBar from '../../Components/Chef/LeftNavBar';
 import AccountSettings from '../../Components/Shared/AccountSettings';
 import ChatPage from '../../Components/Shared/ChatPage';
 import ChefProfile from './ChefProfile';
@@ -32,7 +32,7 @@ export default function ChefHome() {
   }), []);
 
   return <div className="cc-customer cc-chef">
-    <AccountNav chef />
+    <LeftNavBar />
     <main className="cc-shell">
       <Routes>
         <Route path="/chef-profile" element={<ChefProfile />} />

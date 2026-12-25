@@ -111,12 +111,12 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
       const home = "/" + role.toLowerCase() + "/";
       await p.goto(role === "Chef" ? "/customer/" : "/chef/");
       await p.waitForURL("**" + home);
-      await p.locator(".buyer-bar").waitFor();
+      await p.locator(role === "Chef" ? ".chef-sidebar" : ".buyer-bar").waitFor();
       if (await p.getByRole("button", { name: role + " menu" }).isVisible())
         await button(p, role + " menu");
       const [response] = await Promise.all([
         p.waitForResponse(r => r.url().endsWith("/auth/logout") && r.request().method() === "POST"),
-        text(p, "Logout").click(),
+        p.getByRole("button", { name: "Logout" }).click(),
       ]);
       assert.equal(response.status(), 204);
       await p.waitForURL("**/login");
@@ -284,26 +284,25 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     try {
       await chef.goto("/chef/");
       await text(chef, "Manage availability").waitFor();
-      const dock = chef.getByRole("navigation", { name: "Chef" });
-      assert.deepEqual(await dock.getByRole("link").allTextContents(),
-        ["Home", "Requests", "Orders", "History", "Chat", "Training", "Profile"]);
+      const sidebar = chef.getByRole("navigation", { name: "Chef" });
+      const toggle = sidebar.getByRole("button", { name: "Toggle sidebar" });
       for (const width of [1440, 820, 440, 320]) {
         await chef.setViewportSize({ width, height: 680 });
-        const toggle = chef.getByRole("button", { name: "Chef menu" });
-        assert.equal(await toggle.isVisible(), width <= 1088);
-        if (width <= 1088) await toggle.click();
-        assert.ok(await chef.getByRole("link", { name: "Settings" }).isVisible());
-        if (width <= 1088) await toggle.press("Escape");
+        const before = await toggle.getAttribute("aria-expanded");
+        await toggle.click();
+        assert.notEqual(await toggle.getAttribute("aria-expanded"), before);
+        await toggle.press("Escape");
+        assert.equal(await toggle.getAttribute("aria-expanded"), "false");
         await chef.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
-        assert.ok(await dock.evaluate(el => Math.abs(el.getBoundingClientRect().bottom - innerHeight) < 1 &&
-          document.documentElement.scrollWidth <= innerWidth &&
-          Math.abs(document.querySelector(".buyer-header").getBoundingClientRect().top) < 1));
+        assert.ok(await sidebar.evaluate(el => el.getBoundingClientRect().left === 0 &&
+          el.getBoundingClientRect().top === 0 && document.documentElement.scrollWidth <= innerWidth &&
+          el.getBoundingClientRect().right <= document.querySelector("main").getBoundingClientRect().left));
       }
-      await dock.getByRole("link", { name: "Orders" }).click();
+      await sidebar.getByRole("link", { name: "Order", exact: true }).click();
       await button(chef, "Confirmed");
-      await dock.getByRole("link", { name: "History" }).click();
+      await sidebar.getByRole("link", { name: "History" }).click();
       await chef.getByLabel("Search order history").waitFor();
-      await button(chef, "Chef menu");
+      await toggle.click();
       await chef.getByRole("link", { name: "Settings" }).click();
       await chef.waitForURL("**/chef/setting");
       await button(chef, "Request Deletion");
@@ -361,8 +360,7 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
       await heading.waitFor();
       assert.ok(await heading.evaluate(el => {
         const box = el.getBoundingClientRect();
-        return box.top >= document.querySelector(".buyer-header").getBoundingClientRect().bottom &&
-          box.bottom <= document.querySelector(".buyer-dock").getBoundingClientRect().top;
+        return box.top >= 0 && box.bottom <= innerHeight;
       }));
       await button(chef, "Cancel");
     }

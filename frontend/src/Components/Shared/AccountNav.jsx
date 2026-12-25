@@ -1,28 +1,19 @@
 import { useRef, useState } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
-import { Bell, ClipboardList, GraduationCap, CalendarDays, ChefHat, CircleUserRound, History, House, LogOut, Menu, MessagesSquare, Search, Settings, Users, X } from 'lucide-react';
+import { CalendarDays, ChefHat, CircleUserRound, History, House, LogOut, Menu, MessagesSquare, Search, Settings, Users, X } from 'lucide-react';
 import { logout } from '../../contexts/AuthContext';
 
-const customerTabs = [
+const destinations = [
   ['', 'Home', House], ['dashboard', 'Chefs', Search], ['collaborations', 'Teams', Users], ['bookings', 'Bookings', CalendarDays],
   ['order-history', 'History', History], ['chat', 'Chat', MessagesSquare], ['profile', 'Profile', CircleUserRound],
 ];
 
-const chefTabs = [
-  ['', 'Home', House], ['dashboard', 'Requests', Bell], ['order', 'Orders', ClipboardList],
-  ['history', 'History', History], ['chat', 'Chat', MessagesSquare],
-  ['training', 'Training', GraduationCap], ['profile', 'Profile', CircleUserRound],
-];
-
-export default function AccountNav({ chef = false }) {
-  const role = chef ? 'Chef' : 'Customer';
-  const base = chef ? '/chef/' : '/customer/';
-  const destinations = chef ? chefTabs : customerTabs;
+export default function AccountNav() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const toggle = useRef(null);
   const section = pathname.toLowerCase().split('/')[2] || '';
-  const active = section === 'chef-profile' ? 'profile' : ['chefcompletedetails', 'bookthischef'].includes(section) ? 'dashboard'
+  const active = ['chefcompletedetails', 'bookthischef'].includes(section) ? 'dashboard'
     : ['booking', 'booking-confirmation', 'payment'].includes(section) ? 'bookings' : section;
 
   return <>
@@ -33,24 +24,24 @@ export default function AccountNav({ chef = false }) {
       }
     }}>
       <div className="cc-shell buyer-bar">
-        <Link className="cc-brand" to={base}><ChefHat size={30} />ChefConnect</Link>
+        <Link className="cc-brand" to="/customer/"><ChefHat size={30} />ChefConnect</Link>
         <div onBlur={event => {
           if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
         }}>
-          <button className="buyer-toggle" ref={toggle} aria-label={role + " menu"} aria-expanded={open}
-            aria-controls="account-links" onClick={() => setOpen(!open)}>
+          <button className="buyer-toggle" ref={toggle} aria-label="Customer menu" aria-expanded={open}
+            aria-controls="customer-links" onClick={() => setOpen(!open)}>
             {open ? <X /> : <Menu />}
           </button>
-          <nav id="account-links" aria-label="Account" data-open={open} onClick={() => setOpen(false)}>
-            <NavLink to={chef ? '/chef/setting' : '/customer/settings'}><Settings size={17} aria-hidden="true" />Settings</NavLink>
+          <nav id="customer-links" aria-label="Account" data-open={open} onClick={() => setOpen(false)}>
+            <NavLink to="/customer/settings"><Settings size={17} aria-hidden="true" />Settings</NavLink>
             <button onClick={logout}><LogOut size={17} />Logout</button>
           </nav>
         </div>
       </div>
     </header>
-    <nav className="buyer-dock" aria-label={role}>
+    <nav className="buyer-dock" aria-label="Customer">
       {destinations.map(([route, label, Icon]) =>
-        <Link key={label} to={base + route} aria-current={active === route ? 'page' : undefined}
+        <Link key={label} to={'/customer/' + route} aria-current={active === route ? 'page' : undefined}
           onClick={() => setOpen(false)}>
           <Icon size={22} aria-hidden="true" />{label}
         </Link>)}
