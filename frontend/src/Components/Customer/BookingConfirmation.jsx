@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -12,8 +13,8 @@ const BookingConfirmation = () => {
   const cancelBooking = async () => {
     if (!window.confirm("Cancel this pending booking?")) return;
     try {
-      const response = await axios.put("http://localhost:8080/customer/cheforder/" + id + "/cancel", {}, {
-        headers: { Authorization: "Bearer " + localStorage.getItem("token") }
+      const response = await axios.put(apiOrigin + '/customer/cheforder/' + id + "/cancel", {}, {
+        headers: { Authorization: "Bearer " + sessionStorage.getItem("token") }
       });
       setOrder(response.data);
     } catch (error) {
@@ -28,7 +29,7 @@ const BookingConfirmation = () => {
   const [expirationAttempted, setExpirationAttempted] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = sessionStorage.getItem("token");
     if (!token) {
       setError("You are not logged in. Please log in to view your order.");
       setLoading(false);
@@ -37,9 +38,9 @@ const BookingConfirmation = () => {
 
     const fetchOrder = async () => {
       try {
-        const token = localStorage.getItem("token");
+        const token = sessionStorage.getItem("token");
         const decoded = jwtDecode(token);
-        const response = await axios.get(`http://localhost:8080/customer/cheforder/${id}`, {
+        const response = await axios.get(`${apiOrigin}/customer/cheforder/${id}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         setOrder(response.data);
@@ -86,7 +87,7 @@ const BookingConfirmation = () => {
       console.log("Sending expire request for order:", orderId);
       const decoded = jwtDecode(token);
       console.log("User ID sending request:", decoded.id || decoded._id);
-      const response = await axios.put(`http://localhost:8080/customer/cheforder/${orderId}/expire`, {}, {
+      const response = await axios.put(`${apiOrigin}/customer/cheforder/${orderId}/expire`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
       console.log("Order expiration successful:", response.data);
@@ -113,7 +114,7 @@ const BookingConfirmation = () => {
 
   const fetchLatestOrder = async (token) => {
     try {
-      const response = await axios.get(`http://localhost:8080/customer/cheforder/${id}`, {
+      const response = await axios.get(`${apiOrigin}/customer/cheforder/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       console.log("Refreshed order data:", response.data);
@@ -140,7 +141,7 @@ const BookingConfirmation = () => {
         setTimeLeft("Expired");
         setIsExpired(true);
         if (order.status === "Pending" && !expirationAttempted) {
-          const token = localStorage.getItem("token");
+          const token = sessionStorage.getItem("token");
           if (token) {
             setExpirationAttempted(true);
             handleOrderExpiration(order._id, token);

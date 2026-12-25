@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
@@ -25,7 +26,7 @@ const ChefTraining = () => {
     const fetchTrainingRequests = async () => {
         try {
             setLoading(true);
-            const response = await axios.get('http://localhost:8080/chef/training/requests');
+            const response = await axios.get(apiOrigin + '/chef/training/requests');
             setTrainingRequests(response.data.data);
             setLoading(false);
         } catch (error) {
@@ -38,7 +39,7 @@ const ChefTraining = () => {
     // Fetch available training options
     const fetchAvailableTrainings = async () => {
         try {
-            const response = await axios.get('http://localhost:8080/chef/training/available');
+            const response = await axios.get(apiOrigin + '/chef/training/available');
             setAvailableTrainings(response.data.data);
         } catch (error) {
             console.error('Error fetching available trainings:', error);
@@ -95,7 +96,7 @@ const ChefTraining = () => {
         
         try {
             setLoading(true);
-            const response = await axios.post('http://localhost:8080/chef/training/request', formData);
+            const response = await axios.post(apiOrigin + '/chef/training/request', formData);
             console.log('Response:', response.data);
             if (response.data.success) {
                 toast.success('Training request submitted successfully');
@@ -122,7 +123,7 @@ const ChefTraining = () => {
         if (window.confirm('Are you sure you want to cancel this training request?')) {
             try {
                 setLoading(true);
-                const response = await axios.delete(`http://localhost:8080/chef/training/cancel/${requestId}`);
+                const response = await axios.delete(`${apiOrigin}/chef/training/cancel/${requestId}`);
                 
                 if (response.data.success) {
                     toast.success('Training request cancelled successfully');

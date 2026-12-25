@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../../apiOrigin';
 import React, { useReducer, useState } from "react";
 import axios from "axios";
 
@@ -54,7 +55,7 @@ function Review() {
     }
     setIsSubmitting(true);
     try {
-      const response = await axios.post("http://localhost:8080/comman/userreviews", {
+      const response = await axios.post(apiOrigin + '/comman/userreviews', {
         name: formData.name,
         email: formData.email,
         review: formData.review,

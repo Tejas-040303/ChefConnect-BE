@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState } from "react";
 import axios from "axios";
 import { Link } from "react-router-dom";
@@ -18,7 +19,7 @@ const ForgotPassword = () => {
     setMessage("");
 
     try {
-      const response = await axios.post("http://localhost:8080/comman/auth/forgot-password", {
+      const response = await axios.post(apiOrigin + '/comman/auth/forgot-password', {
         email,
         role
       });
@@ -106,7 +107,7 @@ const VerifyOTP = ({ email, setStep, setToken }) => {
     setError("");
 
     try {
-      const response = await axios.post("http://localhost:8080/comman/auth/verify-otp", {
+      const response = await axios.post(apiOrigin + '/comman/auth/verify-otp', {
         email,
         otp
       });
@@ -191,7 +192,7 @@ const ResetPassword = ({ token }) => {
         throw new Error("Reset token not found");
       }
 
-      const response = await axios.post("http://localhost:8080/comman/auth/reset-password", {
+      const response = await axios.post(apiOrigin + '/comman/auth/reset-password', {
         token,
         password
       });

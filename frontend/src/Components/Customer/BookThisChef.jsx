@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -28,7 +29,7 @@ const BookThisChef = () => {
 
   useEffect(() => {
     const fetchData = async () => {
-      const token = localStorage.getItem("token");
+      const token = sessionStorage.getItem("token");
       if (!token) {
         setError("You are not logged in. Please log in to book a chef.");
         setLoading(false);
@@ -36,13 +37,13 @@ const BookThisChef = () => {
       }
       try {
         const customerResponse = await axios.get(
-          "http://localhost:8080/customer/customerprofile/me",
+          apiOrigin + '/customer/customerprofile/me',
           {
             headers: { Authorization: `Bearer ${token}` },
           }
         );
         const chefResponse = await axios.get(
-          `http://localhost:8080/customer/chefdetails/${id}`
+          `${apiOrigin}/customer/chefdetails/${id}`
         );
         setChef(chefResponse.data);
         setFormData((prev) => ({
@@ -141,7 +142,7 @@ const BookThisChef = () => {
       setIsSubmitting(false);
       return;
     }
-    const token = localStorage.getItem("token");
+    const token = sessionStorage.getItem("token");
     if (!token) {
       alert("You are not logged in. Please log in to book a chef.");
       setIsSubmitting(false);
@@ -167,7 +168,7 @@ const BookThisChef = () => {
     };
     try {
       const response = await axios.post(
-        "http://localhost:8080/customer/cheforder",
+        apiOrigin + '/customer/cheforder',
         orderData,
         {
           headers: { Authorization: `Bearer ${token}` },

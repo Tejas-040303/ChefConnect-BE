@@ -47,9 +47,8 @@ function browser() {
   const start = Date.now();
   const build = join(work, "build");
   console.log("Building the current React source…");
-  const result = run(["node_modules/react-scripts/scripts/build.js"], {
-    cwd: resolve("../frontend"), stdio: "inherit",
-    env: { ...process.env, GENERATE_SOURCEMAP: "false", BUILD_PATH: build },
+  const result = run(["node_modules/vite/bin/vite.js", "build", "--outDir", build], {
+    cwd: resolve("../frontend"), env: { ...process.env, VITE_API_ORIGIN: "http://localhost:8080" }, stdio: "inherit",
   });
   const built = result.status === 0 && existsSync(join(build, "index.html"));
   record("Build", "React production build", built ? "PASS" : "FAIL", start,

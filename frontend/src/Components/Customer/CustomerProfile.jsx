@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Camera, X, Upload, Trash2 } from 'lucide-react';
@@ -24,8 +25,8 @@ function CustomerProfile() {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const token = localStorage.getItem('token');
-        const response = await axios.get('http://localhost:8080/customer/customerprofile/me', {
+        const token = sessionStorage.getItem('token');
+        const response = await axios.get(apiOrigin + '/customer/customerprofile/me', {
           headers: {
             Authorization: `Bearer ${token}`
           },
@@ -98,7 +99,7 @@ function CustomerProfile() {
     e.preventDefault();
     try {
       setError(null);
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const updatedFormData = new FormData();
       setIsUploading(true);
       for (const field of ['name', 'phone', 'address', 'preference', 'notificationPreferences',
@@ -111,7 +112,7 @@ function CustomerProfile() {
 
       // Update the profile with the new data
       const response = await axios.patch(
-        'http://localhost:8080/customer/customerprofile/me',
+        apiOrigin + '/customer/customerprofile/me',
         updatedFormData,
         {
           onUploadProgress: ({ loaded, total }) => {

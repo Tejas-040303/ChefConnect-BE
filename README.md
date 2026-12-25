@@ -27,34 +27,35 @@ The separation is visible in the controller layout — `controllers/Customer`, `
 | Layer | Technology |
 | :--- | :--- |
 | Server | Express 4 · Node.js |
-| Database | MongoDB · Mongoose 8 |
+| Database | MongoDB · Mongoose 9 |
 | Auth | JWT · bcrypt |
-| Realtime | Socket.IO |
-| Payments | Razorpay |
-| Media | Multer → Cloudinary and AWS S3 |
+| Realtime | WebSocket |
+| Payments | Direct payment with chef confirmation |
+| Media | Multer → Cloudinary |
 | Mail | Nodemailer |
 | Validation | express-validator |
 
 ## Run it
 
-```bash
-cd backend
-npm install
-node app.js            # or: npx nodemon app.js
+Use Node 22.20 or newer. Keep an existing backend/.env. For a new setup, copy backend/.env.example to backend/.env, configure MongoDB and generate a private JWT secret. Booking transactions need a replica set.
+
+```powershell
+npm ci --prefix backend
+npm ci --prefix frontend
+npm ci --prefix e2e
+npm start --prefix backend
 ```
 
-The backend `package.json` has no `start` or `dev` script yet, so `node app.js` is the entry point. Adding `"dev": "nodemon app.js"` is a one-line fix worth making.
+In another terminal run `npm start --prefix frontend`. See [frontend settings](frontend/README.md) and the [security review](SECURITY-REVIEW.md).
 
 ## Configuration
 
-Credentials are read from the environment; nothing secret is committed.
+Keep database, SMTP and Cloudinary credentials in backend/.env or the deployment secret store.
 
 | Service | Used by | Configured in |
 | :--- | :--- | :--- |
 | MongoDB | every model | `backend/config/db.js` |
-| Razorpay | payment controller | `backend/config/razorpayConfig.js` |
 | Cloudinary | upload middleware | `backend/cloudinary.js` |
-| AWS S3 | upload middleware | `backend/middleware/upload.js` |
 | SMTP | mail helpers | `backend/controllers` |
 
 ## API surface
@@ -65,7 +66,7 @@ Credentials are read from the environment; nothing secret is committed.
 | Customer | chef discovery, dish browsing, orders, payment, reviews, profile, settings, recommendations |
 | Chef | profile, dishes, incoming orders, side orders, training |
 | Admin | users, orders, expense sheet, complaints, queries, training requests |
-| Chat | `chatController` over Socket.IO |
+| Chat | `chatController` over WebSocket |
 
 ## Layout
 
@@ -81,23 +82,13 @@ frontend/                 client application
 rmodel/                   recommendation notebook
 ```
 
-## Status
-
-The backend is the substantial part: role-scoped controllers, schemas, middleware and third-party integrations are all present. It has no automated tests and no start script, and the repository previously carried a one-line README — both worth fixing before this goes on a CV.
-
-## Next
-
-- Add `dev` and `start` scripts, plus a `.env.example`.
-- Write tests for auth and the order flow first; those are where a mistake costs money.
-- Document the recommendation model's inputs and outputs.
-
 ### Admin access
 
 Existing admins can sign in at `/admin-login` with their current email and password. Each login replaces the previous session and clears that account’s legacy signup key from MongoDB. Sessions expire after one hour. Logout invalidates the session on the server.
 
 For a fresh database only, set a randomly generated `ADMIN_PASSKEY` of at least 32 characters in `backend/.env`, restart the API and visit `/admin-signup`. Remove the key and restart after registration. Registration closes once any admin exists. Never commit the key.
 
-Use `http://localhost:3000` locally. Set `FRONTEND_URL` to the exact frontend origin if it differs. Production requires HTTPS, a same-site API, and a deployed API URL in `frontend/src/adminApi.js`. The failed sign-in and signup limit is shared per IP within one server process. Configure trusted proxies and a shared rate-limit store before scaling to multiple instances.
+Use `http://localhost:3000` locally. Set `FRONTEND_URL` to the exact frontend origin if it differs. Production requires HTTPS, a same-site API, and the public `VITE_API_ORIGIN` at build time. The failed sign-in and signup limit is shared per IP within one server process. Configure trusted proxies and a shared rate-limit store before scaling to multiple instances.
 
 All admin API calls require the `X-Admin-Request: 1` header. Management routes also require the HttpOnly session cookie. Public contact submissions use `POST /contact/queries`.
 
@@ -105,7 +96,7 @@ Run `node --test e2e/admin.test.cjs` from the repository root after installing b
 
 ### Customer and chef access
 
-Set a strong random `JWT_SECRET` in `backend/.env`. Existing customers and chefs must sign in again after this update. Each account has one active 24-hour bearer session. The browser keeps the JWT in local storage for compatibility, so same-origin JavaScript can read it. Use HTTPS and WSS in deployment. Session hashes are stored in MongoDB. Sign-in replaces the previous session. Logout, password changes, recovery and account deletion revoke access.
+Set a strong random `JWT_SECRET` in `backend/.env`. Existing customers and chefs must sign in again after this update. Each account has one active 24-hour bearer session. The browser keeps the JWT in per-tab session storage, so same-origin JavaScript can read it. Use HTTPS and WSS in deployment. Session hashes are stored in MongoDB. Sign-in replaces the previous session. Logout, password changes, recovery and account deletion revoke access.
 
 The server checks the account's active status and role on protected HTTP requests and WebSocket authentication. Unverified chefs can sign in to finish their profile. Customers submit payment for confirmation. The assigned chef acknowledges receipt. This does not verify settlement with a payment provider.
 

@@ -1,3 +1,4 @@
+import { apiOrigin } from '../apiOrigin';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { jwtDecode } from 'jwt-decode';
@@ -5,15 +6,19 @@ import axios from 'axios';
 
 const AuthContext = createContext();
 export const useAuth = () => useContext(AuthContext);
-const api = 'http://localhost:8080';
+const api = apiOrigin;
 
+// Retire credentials left by the former persistent login.
+localStorage.removeItem('token');
 function clearSession() {
+  sessionStorage.removeItem('token');
+  localStorage.setItem('chefconnect:session-change', crypto.randomUUID());
   for (const key of ['token', 'role', 'user', 'resetToken']) localStorage.removeItem(key);
 }
 
 export function startSession(token, path) {
   clearSession();
-  localStorage.setItem('token', token);
+  sessionStorage.setItem('token', token);
   window.location.replace(path);
 }
 
@@ -37,7 +42,7 @@ function protectedRequest(config) {
   return url.origin === api && /^\/(chef|customer|api\/chat|comman\/auth\/(me|logout))(\/|$)/.test(url.pathname);
 }
 axios.interceptors.request.use(config => {
-  const token = localStorage.getItem('token');
+  const token = sessionStorage.getItem('token');
   if (token && protectedRequest(config)) config.headers.Authorization = 'Bearer ' + token;
   return config;
 });
@@ -50,7 +55,7 @@ axios.interceptors.response.use(response => {
 }, error => {
   const config = error.config;
   if (error.response?.status === 401 && config && protectedRequest(config) &&
-      config.headers.Authorization === 'Bearer ' + localStorage.getItem('token')) {
+      config.headers.Authorization === 'Bearer ' + sessionStorage.getItem('token')) {
     clearSession();
     if (/^\/(chef|customer)(\/|$)/.test(window.location.pathname)) window.location.replace('/login');
   }
@@ -67,13 +72,16 @@ export function RoleRoute({ role, children }) {
 }
 
 export function AuthProvider({ children }) {
-  const [token] = useState(() => localStorage.getItem('token'));
+  const [token] = useState(() => sessionStorage.getItem('token'));
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(Boolean(token));
   const [error, setError] = useState(false);
   useEffect(() => {
     const sync = event => {
-      if (event.key === 'token' || event.key === null) window.location.reload();
+      if ((event.key === 'chefconnect:session-change' || event.key === null) && token) {
+        sessionStorage.removeItem('token');
+        window.location.reload();
+      }
     };
     window.addEventListener('storage', sync);
     const controller = new AbortController();
@@ -82,7 +90,7 @@ export function AuthProvider({ children }) {
       axios.get(api + '/comman/auth/me', { signal: controller.signal }).then(({ data }) => {
         setUser(data);
         timer = setTimeout(() => {
-          if (token === localStorage.getItem('token')) {
+          if (token === sessionStorage.getItem('token')) {
             clearSession();
             window.location.reload();
           }

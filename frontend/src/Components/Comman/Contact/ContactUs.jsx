@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../../apiOrigin';
 import React, { useState } from 'react';
 import axios from 'axios'; // Import axios
 
@@ -34,7 +35,7 @@ function ContactUs() {
 
     if (Object.keys(newErrors).length === 0) {
       try {
-        const response = await axios.post('http://localhost:8080/contact/queries', formData);
+        const response = await axios.post(apiOrigin + '/contact/queries', formData);
         if (response.status === 201) {
           setMessage({
             type: 'success',

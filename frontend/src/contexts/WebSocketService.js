@@ -1,3 +1,4 @@
+import { socketOrigin } from '../apiOrigin';
 // One authenticated connection per application tab. Only durable HTTP state is replayed.
 class WebSocketService {
   static getInstance() {
@@ -22,7 +23,7 @@ class WebSocketService {
     if (token !== this.token) this.disconnect();
     this.token = token;
     clearTimeout(this.timer);
-    const socket = this.socket = new WebSocket('ws://localhost:8080');
+    const socket = this.socket = new WebSocket(socketOrigin);
     socket.onopen = () => {
       if (this.socket === socket) socket.send(JSON.stringify({ type: 'AUTH', token }));
     };

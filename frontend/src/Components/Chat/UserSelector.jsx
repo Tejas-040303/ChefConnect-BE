@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { useAuth } from "../../contexts/AuthContext";
@@ -23,8 +24,8 @@ const UserSelector = ({ onClose }) => {
       setLoading(true);
       setError(null);
       
-      const token = localStorage.getItem("token");
-      const response = await axios.get("http://localhost:8080/api/chat/users", {
+      const token = sessionStorage.getItem("token");
+      const response = await axios.get(apiOrigin + '/api/chat/users', {
         headers: {
           Authorization: `Bearer ${token}`,
         },

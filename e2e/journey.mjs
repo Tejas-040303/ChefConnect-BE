@@ -64,6 +64,7 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap })
       await p.waitForURL("**/" + role.toLowerCase() + "/**");
     });
     step(role + " • check role redirect and sign out", async () => {
+      assert.ok(await p.evaluate(() => Boolean(sessionStorage.getItem('token')) && !localStorage.getItem('token')));
       const home = "/" + role.toLowerCase() + "/";
       await p.goto(role === "Chef" ? "/customer/" : "/chef/");
       await p.waitForURL("**" + home);
@@ -73,6 +74,7 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap })
       ]);
       assert.equal(response.status(), 204);
       await p.waitForURL("**/login");
+      assert.ok(await p.evaluate(() => !sessionStorage.getItem('token') && !localStorage.getItem('token')));
       await p.goto(home);
       await p.waitForURL("**/login");
     });

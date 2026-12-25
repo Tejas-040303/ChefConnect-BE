@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import { ProfileAlert, useProfileValidation } from './ProfileValidation';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
@@ -44,8 +45,8 @@ function ChefProfileComponent() {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const token = localStorage.getItem('token');
-        const response = await axios.get('http://localhost:8080/chef/chefprofile/profile', {
+        const token = sessionStorage.getItem('token');
+        const response = await axios.get(apiOrigin + '/chef/chefprofile/profile', {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (response.data && response.data.chef) {
@@ -215,7 +216,7 @@ function ChefProfileComponent() {
     if (!checkProfile(formData)) return;
     setIsLoading(true);
     try {
-      const token = localStorage.getItem("token");
+      const token = sessionStorage.getItem("token");
       const form = new FormData();
       Object.entries(formData).forEach(([key, value]) => {
         if (!Object.hasOwn(initialFormData, key) || key === "email" || value == null) return;
@@ -234,7 +235,7 @@ function ChefProfileComponent() {
           form.append(key, typeof value === "object" ? JSON.stringify(value) : value);
         }
       });
-      const response = await axios.post("http://localhost:8080/chef/chefprofile/profile", form, {
+      const response = await axios.post(apiOrigin + '/chef/chefprofile/profile', form, {
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "multipart/form-data",

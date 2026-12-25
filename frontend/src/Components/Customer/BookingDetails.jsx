@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import { live } from '../../contexts/WebSocketService';
 import RatingReviewModal from "./RatingReviewModal";
 import React, { useState, useEffect } from "react";
@@ -10,9 +11,9 @@ const BookingDetails = () => {
   const navigate = useNavigate();
   const [reviewOpen, setReviewOpen] = useState(false);
   const submitReview = async (rating, review) => {
-    const { data } = await axios.post("http://localhost:8080/customer/reviews",
+    const { data } = await axios.post(apiOrigin + '/customer/reviews',
       { chefId: order.chef._id, orderId: order._id, rating, review },
-      { headers: { Authorization: "Bearer " + localStorage.getItem("token") } });
+      { headers: { Authorization: "Bearer " + sessionStorage.getItem("token") } });
     setOrder(prev => ({ ...prev, myReview: data }));
   };
   const [order, setOrder] = useState(null);
@@ -36,11 +37,11 @@ const BookingDetails = () => {
       setQrCodeLoading(true);
       setQrCodeError(null);
 
-      const token = localStorage.getItem("token");
+      const token = sessionStorage.getItem("token");
       console.log(`Fetching QR code for chef: ${chefId}`);
 
       const response = await axios.get(
-        `http://localhost:8080/customer/chefdetails/${chefId}/qrcode`,
+        `${apiOrigin}/customer/chefdetails/${chefId}/qrcode`,
         {
           headers: {
             Authorization: `Bearer ${token}`
@@ -73,7 +74,7 @@ const BookingDetails = () => {
   };
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = sessionStorage.getItem("token");
 
     if (!token) {
       setError("You are not logged in. Please log in to view your order.");
@@ -83,14 +84,14 @@ const BookingDetails = () => {
 
     const fetchOrder = async () => {
       try {
-        const response = await axios.get(`http://localhost:8080/customer/cheforder/${id}`, {
+        const response = await axios.get(`${apiOrigin}/customer/cheforder/${id}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         setError(null);
         setOrder(response.data);
 
         // Change from /customer/chef/ to /customer/chefdetails/
-        const chefResponse = await axios.get(`http://localhost:8080/customer/chefdetails/${response.data.chef._id}`, {
+        const chefResponse = await axios.get(`${apiOrigin}/customer/chefdetails/${response.data.chef._id}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         setChefDetails(chefResponse.data);
@@ -131,8 +132,8 @@ const BookingDetails = () => {
     }
     const paymentMethod = e.target.value;
     try {
-      const response = await axios.put("http://localhost:8080/customer/cheforder/" + id + "/payment",
-        { paymentMethod }, { headers: { Authorization: "Bearer " + localStorage.getItem("token") } });
+      const response = await axios.put(apiOrigin + '/customer/cheforder/' + id + "/payment",
+        { paymentMethod }, { headers: { Authorization: "Bearer " + sessionStorage.getItem("token") } });
       setOrder(prev => ({ ...prev, ...response.data }));
     } catch {
       alert("Payment method unavailable. Refresh your booking.");

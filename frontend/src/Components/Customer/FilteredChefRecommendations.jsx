@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import SingleChefCard from "./SingleChefCard";
@@ -11,8 +12,8 @@ function RecommendedChefs({ setRecommendedChefIds, appliedFilters, searchQuery }
   useEffect(() => {
     const fetchRecommendedChefs = async () => {
       try {
-        const token = localStorage.getItem("token");
-        const response = await axios.get("http://localhost:8080/customer/recommendations/recommended-chefs", {
+        const token = sessionStorage.getItem("token");
+        const response = await axios.get(apiOrigin + '/customer/recommendations/recommended-chefs', {
           headers: { Authorization: `Bearer ${token}` }
         });
         

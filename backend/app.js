@@ -1,5 +1,6 @@
 const express = require("express");
 require("dotenv").config();
+const { origin } = require('./config/security')(process.env);
 const cors = require("cors");
 const http = require("http");
 const WebSocket = require("ws");
@@ -40,11 +41,21 @@ require("./models/Chef/OrderSchema");
 
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocket.Server({
+  server, maxPayload: 64 * 1024,
+  verifyClient: ({ req }, done) => done(!req.headers.origin || req.headers.origin === origin, 403),
+});
 const connections = new Map();
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  res.set('X-Content-Type-Options', 'nosniff');
+  if (req.headers.origin && req.headers.origin !== origin) return res.sendStatus(403);
+  next();
+});
 app.use(express.json());
 app.use("/admin", adminRoute);
-app.use(cors());
+app.use(cors({ origin }));
 app.post("/contact/queries", require("./controllers/Admin/queryController").createQuery);
 
 // Comman routes

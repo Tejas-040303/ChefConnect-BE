@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
@@ -11,11 +12,11 @@ const Order = () => {
 
   const fetchOrders = async () => {
     try {
-      const token = localStorage.getItem("token");
+      const token = sessionStorage.getItem("token");
       if (!token) throw new Error("No token found");
 
       const response = await axios.get(
-        "http://localhost:8080/chef/chefsideorder/",
+        apiOrigin + '/chef/chefsideorder/',
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -46,9 +47,9 @@ const Order = () => {
 
   const handleComplete = async (orderId) => {
     try {
-      const token = localStorage.getItem("token");
+      const token = sessionStorage.getItem("token");
       await axios.put(
-        `http://localhost:8080/chef/chefsideorder/complete/${orderId}`,
+        `${apiOrigin}/chef/chefsideorder/complete/${orderId}`,
         {},
         {
           headers: {
@@ -71,13 +72,13 @@ const Order = () => {
   };
 
   const handlePaymentReceived = async (order, verified) => {
-    const headers = { Authorization: "Bearer " + localStorage.getItem("token") };
+    const headers = { Authorization: "Bearer " + sessionStorage.getItem("token") };
     const data = { orderId: order._id, paymentMethod: order.paymentMethod, paymentAttempt: order.paymentAttempt, verified };
     try {
       if (verified) {
-        await axios.put("http://localhost:8080/chef/chefsideorder/payment-received/" + order._id, data, { headers });
+        await axios.put(apiOrigin + '/chef/chefsideorder/payment-received/' + order._id, data, { headers });
       } else {
-        await axios.post("http://localhost:8080/chef/payment/verify_chef_payment", data, { headers });
+        await axios.post(apiOrigin + '/chef/payment/verify_chef_payment', data, { headers });
       }
     } catch {
       alert("Could not record your decision. Check the latest payment status.");

@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -99,7 +100,7 @@ const Bookings = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     if (!token) {
       setError('Please login to view bookings');
       setLoading(false);
@@ -108,7 +109,7 @@ const Bookings = () => {
 
     const fetchOrders = async () => {
       try {
-        const response = await axios.get(`http://localhost:8080/customer/cheforder/bookings`, {
+        const response = await axios.get(`${apiOrigin}/customer/cheforder/bookings`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         setError(null);

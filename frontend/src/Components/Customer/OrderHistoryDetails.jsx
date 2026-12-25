@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -104,14 +105,14 @@ const OrderHistoryDetails = () => {
   useEffect(() => {
     const fetchOrderHistory = async () => {
       try {
-        const token = localStorage.getItem("token");
+        const token = sessionStorage.getItem("token");
         if (!token) {
           setError("You are not logged in. Please log in to view your order history.");
           setLoading(false);
           return;
         }
         
-        const response = await axios.get("http://localhost:8080/customer/cheforder/history", {
+        const response = await axios.get(apiOrigin + '/customer/cheforder/history', {
           headers: { Authorization: `Bearer ${token}` }
         });
         console.log("Order history response:", response.data);

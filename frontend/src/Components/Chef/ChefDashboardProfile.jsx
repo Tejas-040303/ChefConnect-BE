@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import { ProfileAlert, useProfileValidation } from './ProfileValidation';
 import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
@@ -53,8 +54,8 @@ function ChefDashboardProfile() {
   useEffect(() => {
     const fetchChefProfile = async () => {
       try {
-        const response = await axios.get("http://localhost:8080/chef/chefhprofile/me", {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        const response = await axios.get(apiOrigin + '/chef/chefhprofile/me', {
+          headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` },
         });
         showProfile(response.data.chef);
         setLoading(false);
@@ -227,11 +228,11 @@ function ChefDashboardProfile() {
   
 
       const response = await axios.patch(
-        "http://localhost:8080/chef/chefhprofile/me",
+        apiOrigin + '/chef/chefhprofile/me',
         formDataObj,
         {
           headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`,
+            Authorization: `Bearer ${sessionStorage.getItem("token")}`,
             "Content-Type": "multipart/form-data",
           },
         }

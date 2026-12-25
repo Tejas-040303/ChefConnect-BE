@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import { startSession } from '../../contexts/AuthContext';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
@@ -32,7 +33,7 @@ const Login = () => {
     setSuccessMessage("");
 
     try {
-      const res = await axios.post("http://localhost:8080/comman/auth/login", {
+      const res = await axios.post(apiOrigin + '/comman/auth/login', {
         ...formData,
         role,
       });

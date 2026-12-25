@@ -92,7 +92,7 @@ try {
   const uri = mongo.getUri("chefconnect_e2e");
   await mongoose.connect(uri);
   const app = express();
-  // The legacy React bundle hardcodes both HTTP and WS endpoints. Rewrite only
+  // The test build uses the local API origin for HTTP and WebSocket. Rewrite only
   // served JS in memory so a running development server never receives test data.
   app.get("/static/js/:asset", (req, res, next) => {
     if (!/^[a-zA-Z0-9._-]+\.js$/.test(req.params.asset)) return next();

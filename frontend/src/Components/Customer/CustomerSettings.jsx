@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState } from 'react';
 import axios from 'axios';
 
@@ -19,8 +20,8 @@ function CustomerSettings() {
       return;
     }
     try {
-      const token = localStorage.getItem('token');
-      await axios.patch('http://localhost:8080/customer/settings/password', passwordData, {
+      const token = sessionStorage.getItem('token');
+      await axios.patch(apiOrigin + '/customer/settings/password', passwordData, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setMessage('Password updated successfully');
@@ -32,8 +33,8 @@ function CustomerSettings() {
 
   const handleDeleteRequest = async () => {
     try {
-      const token = localStorage.getItem('token');
-      await axios.post('http://localhost:8080/customer/settings/delete-request', {}, {
+      const token = sessionStorage.getItem('token');
+      await axios.post(apiOrigin + '/customer/settings/delete-request', {}, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setMessage('Account deletion request submitted');
@@ -45,8 +46,8 @@ function CustomerSettings() {
   const handleComplaintSubmit = async (e) => {
     e.preventDefault();
     try {
-      const token = localStorage.getItem('token');
-      await axios.post('http://localhost:8080/customer/settings/complaint', { complaint }, {
+      const token = sessionStorage.getItem('token');
+      await axios.post(apiOrigin + '/customer/settings/complaint', { complaint }, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setMessage('Complaint submitted successfully');
@@ -59,8 +60,8 @@ function CustomerSettings() {
   const handleContactAdmin = async (e) => {
     e.preventDefault();
     try {
-      const token = localStorage.getItem('token');
-      await axios.post('http://localhost:8080/customer/settings/contact-admin', { message: contactMessage }, {
+      const token = sessionStorage.getItem('token');
+      await axios.post(apiOrigin + '/customer/settings/contact-admin', { message: contactMessage }, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setMessage('Message sent to admin');

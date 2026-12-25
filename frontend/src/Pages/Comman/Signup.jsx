@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import { startSession } from '../../contexts/AuthContext';
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
@@ -56,7 +57,7 @@ const Signup = () => {
     }
     
     try {
-      const response = await fetch("http://localhost:8080/comman/auth/signup", {
+      const response = await fetch(apiOrigin + '/comman/auth/signup', {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),

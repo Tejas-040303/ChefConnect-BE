@@ -1,3 +1,4 @@
+import { apiOrigin } from '../apiOrigin';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { useAuth } from './AuthContext';
@@ -5,7 +6,7 @@ import { live } from './WebSocketService';
 
 const ChatContext = createContext();
 export const useChat = () => useContext(ChatContext);
-const api = 'http://localhost:8080/api/chat';
+const api = apiOrigin + '/api/chat';
 
 export function ChatProvider({ children }) {
   const { token, user } = useAuth();

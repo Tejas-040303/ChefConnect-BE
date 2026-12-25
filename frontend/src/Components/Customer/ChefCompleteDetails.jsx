@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -17,10 +18,10 @@ function ChefCompleteDetails() {
   useEffect(() => {
     const fetchChefDetails = async () => {
       try {
-        const token = localStorage.getItem("token"); // or sessionStorage, depending on your auth flow
+        const token = sessionStorage.getItem("token"); // or sessionStorage, depending on your auth flow
 
         const response = await axios.get(
-          `http://localhost:8080/customer/chefdetails/${id}`,
+          `${apiOrigin}/customer/chefdetails/${id}`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -50,8 +51,8 @@ function ChefCompleteDetails() {
     setReviewError(false);
     setReviewsLoading(true);
     try {
-      const response = await axios.get(`http://localhost:8080/customer/reviews/chef/${id}`, {
-        headers: { Authorization: "Bearer " + localStorage.getItem("token") }
+      const response = await axios.get(`${apiOrigin}/customer/reviews/chef/${id}`, {
+        headers: { Authorization: "Bearer " + sessionStorage.getItem("token") }
       });
       setReviews(response.data);
       setShowReviews(true);

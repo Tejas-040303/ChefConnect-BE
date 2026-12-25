@@ -1,7 +1,8 @@
+import { apiOrigin } from './apiOrigin';
 import axios from 'axios';
 
 const adminApi = axios.create({
-  baseURL: 'http://localhost:8080/admin',
+  baseURL: apiOrigin + '/admin',
   withCredentials: true,
   headers: { 'X-Admin-Request': '1' },
 });

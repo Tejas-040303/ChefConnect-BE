@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -20,14 +21,14 @@ const Payment = () => {
   useEffect(() => {
     const fetchOrderDetails = async () => {
       try {
-        const token = localStorage.getItem('token');
+        const token = sessionStorage.getItem('token');
         if (!token) {
           setError('You are not logged in. Please log in to proceed with payment.');
           setLoading(false);
           return;
         }
         
-        const response = await axios.get(`http://localhost:8080/customer/cheforder/${id}`, {
+        const response = await axios.get(`${apiOrigin}/customer/cheforder/${id}`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         
@@ -74,10 +75,10 @@ const Payment = () => {
     
     const checkPaymentStatus = async () => {
       try {
-        const token = localStorage.getItem('token');
+        const token = sessionStorage.getItem('token');
         if (!token) return;
         
-        const response = await axios.get(`http://localhost:8080/customer/cheforder/${id}`, {
+        const response = await axios.get(`${apiOrigin}/customer/cheforder/${id}`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         
@@ -100,7 +101,7 @@ const Payment = () => {
   const handlePayment = async () => {
     setPaymentProcessing(true);
     try {
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       if (!token) {
         setError('You are not logged in. Please log in to proceed with payment.');
         setPaymentProcessing(false);
@@ -108,7 +109,7 @@ const Payment = () => {
       }
       
       const paymentResponse = await axios.post(
-        'http://localhost:8080/customer/payment/direct_payment',
+        apiOrigin + '/customer/payment/direct_payment',
         {
           orderId: order._id,
           paymentMethod: order.paymentMethod,
@@ -135,9 +136,9 @@ const Payment = () => {
   };
 
   const handleRatingSubmit = (rating, review) =>
-    axios.post("http://localhost:8080/customer/reviews",
+    axios.post(apiOrigin + '/customer/reviews',
       { chefId: order.chef._id, orderId: order._id, rating, review },
-      { headers: { Authorization: "Bearer " + localStorage.getItem("token") } });
+      { headers: { Authorization: "Bearer " + sessionStorage.getItem("token") } });
 
   if (loading) {
     return (

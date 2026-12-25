@@ -16,7 +16,7 @@ test('customer and chef access on the running API', async t => {
     async sendMail(mail) { inbox.push(mail.html); },
   });
   Object.assign(process.env, {
-    NODE_ENV: 'test', PORT: '0', CHEF_BIND_HOST: '127.0.0.1',
+    NODE_ENV: 'test', FRONTEND_URL: 'http://localhost:3000', PORT: '0', CHEF_BIND_HOST: '127.0.0.1',
     MONGO_CONN: mongo.getUri(), MONGO_DB_NAME: 'auth_test',
     JWT_SECRET: randomBytes(48).toString('hex'),
   });
@@ -28,6 +28,21 @@ test('customer and chef access on the running API', async t => {
   });
   await once(server, 'listening');
   const host = '127.0.0.1:' + server.address().port;
+  await t.test('HTTP and WebSocket origins, cache policy and production settings', async () => {
+    const config = backend('./config/security');
+    const prod = { NODE_ENV: 'production', JWT_SECRET: process.env.JWT_SECRET, FRONTEND_URL: 'https://app.example.org' };
+    assert.equal(config(prod).origin, prod.FRONTEND_URL);
+    assert.throws(() => config({ ...prod, JWT_SECRET: '' }));
+    assert.throws(() => config({ ...prod, FRONTEND_URL: 'http://app.example.org' }));
+    const health = origin => fetch('http://' + host + '/health', { headers: { origin } });
+    assert.equal((await health('https://example.org')).status, 403);
+    const response = await health(process.env.FRONTEND_URL);
+    assert.equal(response.headers.get('access-control-allow-origin'), process.env.FRONTEND_URL);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('x-powered-by'), null);
+    const socket = new WebSocket('ws://' + host, { origin: 'https://example.org' });
+    await assert.rejects(once(socket, 'open'), /403/);
+  });
   const users = mongoose.connection.db.collection('users');
   const auth = '/comman/auth/';
   const request = (path, token, body, method = body ? 'POST' : 'GET') =>

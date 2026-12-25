@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { useParams, useNavigate, Link } from "react-router-dom";
@@ -46,7 +47,7 @@ const PasswordReset = () => {
     }
 
     try {
-      const response = await axios.post("http://localhost:8080/comman/auth/reset-password", {
+      const response = await axios.post(apiOrigin + '/comman/auth/reset-password', {
         token,
         password
       });

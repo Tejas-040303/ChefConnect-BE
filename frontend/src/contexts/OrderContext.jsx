@@ -1,3 +1,4 @@
+import { apiOrigin } from '../apiOrigin';
 import { useAuth } from './AuthContext';
 import React, { createContext, useState, useEffect, useContext } from "react";
 import axios from "axios";
@@ -77,7 +78,7 @@ export const OrderProvider = ({ children }) => {
 
   const fetchOrders = async (token) => {
     try {
-      const response = await axios.get("http://localhost:8080/chef/customerorder/", {
+      const response = await axios.get(apiOrigin + '/chef/customerorder/', {
         headers: { Authorization: `Bearer ${token}` },
       });
       
@@ -98,9 +99,9 @@ export const OrderProvider = ({ children }) => {
   const handleAccept = async (orderId) => {
     try {
       await axios.put(
-        `http://localhost:8080/chef/customerorder/accept/${orderId}`,
+        `${apiOrigin}/chef/customerorder/accept/${orderId}`,
         {},
-        { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+        { headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` } }
       );
       setOrders((prev) => prev.filter((order) => order._id !== orderId));
     } catch (error) {
@@ -111,9 +112,9 @@ export const OrderProvider = ({ children }) => {
   const handleReject = async (orderId) => {
     try {
       await axios.put(
-        `http://localhost:8080/chef/customerorder/reject/${orderId}`,
+        `${apiOrigin}/chef/customerorder/reject/${orderId}`,
         {},
-        { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+        { headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` } }
       );
       setOrders((prev) => prev.filter((order) => order._id !== orderId));
     } catch (error) {
