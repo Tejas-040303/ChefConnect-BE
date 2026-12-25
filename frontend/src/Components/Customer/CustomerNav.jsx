@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
-import { CalendarDays, ChefHat, CircleUserRound, History, House, LogOut, Menu, MessagesSquare, Search, Settings, X } from 'lucide-react';
+import { CalendarDays, ChefHat, CircleUserRound, History, House, LogOut, Menu, MessagesSquare, Search, Settings, Users, X } from 'lucide-react';
 import { logout } from '../../contexts/AuthContext';
 
 const destinations = [
-  ['', 'Home', House], ['dashboard', 'Chefs', Search], ['bookings', 'Bookings', CalendarDays],
+  ['', 'Home', House], ['dashboard', 'Chefs', Search], ['collaborations', 'Teams', Users], ['bookings', 'Bookings', CalendarDays],
   ['order-history', 'History', History], ['chat', 'Chat', MessagesSquare], ['profile', 'Profile', CircleUserRound],
 ];
 

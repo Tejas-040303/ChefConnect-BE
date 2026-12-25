@@ -66,7 +66,7 @@ html:has(.cc-customer) {
   inset: auto 0 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 10rem));
+  grid-template-columns: repeat(7, minmax(0, 9rem));
   justify-content: center;
   padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: var(--cc-surface);
@@ -80,7 +80,7 @@ html:has(.cc-customer) {
   gap: .3rem;
   min-height: var(--dock-height);
   color: var(--cc-muted);
-  font-size: clamp(.625rem, 3.1vw, .875rem);
+  font-size: clamp(.57rem, 2.86vw, .875rem);
   font-weight: 600;
 }
 .buyer-dock a:hover { background: var(--cc-canvas); }
@@ -121,7 +121,6 @@ html:has(.cc-customer) {
 .buyer-chef h2 { font-size: 1.65rem; }
 .buyer-chef p { color: var(--cc-muted); }
 .buyer-chef svg { color: var(--cc-accent); flex-shrink: 0; }
-.buyer-directory summary { cursor: pointer; padding-block: .8rem; color: var(--cc-muted); }
 @media (max-width: 48rem) {
   .buyer-welcome, .buyer-filters { grid-template-columns: 1fr; gap: 1.25rem; }
   .buyer-welcome img { aspect-ratio: 2; }
@@ -131,3 +130,59 @@ html:has(.cc-customer) {
 .buyer-settings .cc-heading { color: var(--cc-primary); }
 .buyer-settings h2 { font-size: 1.5rem; }
 .buyer-settings .cc-notice { position: sticky; top: calc(var(--customer-header) + 1rem); z-index: 1; }
+
+/* Size chat from the actual header and dock. Only the conversation scrolls. */
+.cc-customer:has(.buyer-chat) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  min-height: 0;
+}
+.cc-customer main:has(.buyer-chat) { width: 100%; min-width: 0; }
+.buyer-chat, .buyer-chat .chat-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  max-width: none;
+  background: var(--cc-surface);
+  border-radius: 0;
+  box-shadow: none;
+}
+.buyer-chat-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .7rem 4%;
+  gap: .5rem;
+  background: var(--cc-canvas);
+}
+.buyer-chat-title h1 { color: var(--cc-primary); font-size: clamp(1.15rem, 3vw, 2rem); }
+.buyer-chat-title button { padding-inline: clamp(.5rem, 2vw, 1.25rem); font-size: clamp(.75rem, 2vw, .95rem); }
+.buyer-chat .chat-container { flex: 1; }
+.buyer-chat .chat-container > p { padding: .4rem 4%; font-size: var(--cc-small); color: var(--cc-muted); }
+.buyer-chat .chat-container > [role="alert"] { color: var(--cc-danger); }
+.buyer-chat :is(.private-chat, .global-chat, .chat-list) {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+.buyer-chat .chat-list { overflow-y: auto; }
+/* The toolbar already opens the conversation picker. */
+.buyer-chat .chat-list > div:first-child > button, .buyer-chat .user-selector > h3 { display: none; }
+.buyer-chat .chat-list > .overflow-y-auto { max-height: none; overflow: visible; }
+.buyer-chat :is(.chat-list, .global-chat, .private-chat) > div,
+.buyer-chat form { padding-inline: 4%; }
+.buyer-chat :is(.global-chat, .private-chat) > .overflow-y-auto {
+  background: var(--cc-canvas);
+  overscroll-behavior: contain;
+}
+.buyer-chat input { min-width: 0; }
+.buyer-chat :is(.chat-list, .overflow-y-auto), html:has(.cc-customer) { scrollbar-width: thin; }
+@media (max-height: 32rem) {
+  .cc-customer:has(.buyer-chat) { --dock-height: 3rem; --customer-header: 3rem; }
+  .buyer-chat-title, .buyer-chat form, .buyer-chat :is(.global-chat, .private-chat) > div:first-child { padding-block: .15rem; }
+  .buyer-chat-title button { min-height: 2rem; padding-block: .2rem; }
+}

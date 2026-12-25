@@ -47,7 +47,7 @@ export default function CustomerDashboard() {
   ).sort((a, b) => Number(recommended.has(b._id)) - Number(recommended.has(a._id)));
 
   return <section className="buyer-directory cc-stack">
-    <p className="cc-kicker">Local kitchens</p>
+    <p className="cc-kicker">Single chef</p>
     <Heading as="h1">Find your chef</Heading>
     <div className="buyer-filters">
       <Field type="search" label="Search chefs" placeholder="Name, cuisine or location"
@@ -74,6 +74,5 @@ export default function CustomerDashboard() {
         <div className="buyer-results">{matches.map(chef =>
           <SingleChefCard key={chef._id} chef={chef} recommended={recommended.has(chef._id)} />)}</div>
       </>}
-    <details><summary>Chef collaborations</summary>Group catering and cooking masterclasses are planned for a future release.</details>
   </section>;
 }

@@ -1,33 +1,19 @@
-import React, { useState } from 'react';
-import ChatContainer from '../../Components/Chat/ChatContainer';
-import UserSelector from '../../Components/Chat/UserSelector';
+import { useState } from 'react';
+import ChatContainer from '../Chat/ChatContainer';
+import UserSelector from '../Chat/UserSelector';
+import { Button, Heading, Modal } from '../../ui';
 
-const ChatPage = () => {
-  const [showUserSelector, setShowUserSelector] = useState(false);
-
-  return (
-    <div className="container mx-auto p-4">
-      <div className="mb-6 flex flex-wrap gap-3 justify-between items-center">
-        <h1 className="cc-heading">
-          Community
-        </h1>
-        <button
-          onClick={() => setShowUserSelector(!showUserSelector)}
-          className="bg-primary text-on-brand px-4 py-2 rounded-lg hover:bg-amber-900 transition-colors"
-        >
-          {showUserSelector ? 'Hide User List' : 'New Conversation'}
-        </button>
-      </div>
-
-      {showUserSelector && (
-        <div className="mb-6">
-          <UserSelector onClose={() => setShowUserSelector(false)} />
-        </div>
-      )}
-
-      <ChatContainer />
+export default function ChatPage() {
+  const [choosing, setChoosing] = useState(false);
+  const close = () => setChoosing(false);
+  return <section className="buyer-chat">
+    <div className="buyer-chat-title">
+      <Heading as="h1">Community</Heading>
+      <Button onClick={() => setChoosing(true)}>New Conversation</Button>
     </div>
-  );
-};
-
-export default ChatPage;
+    <ChatContainer />
+    <Modal title="New conversation" open={choosing} onClose={close}>
+      <UserSelector onClose={close} />
+    </Modal>
+  </section>;
+}

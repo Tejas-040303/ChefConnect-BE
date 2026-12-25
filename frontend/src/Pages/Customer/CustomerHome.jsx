@@ -4,6 +4,7 @@ import '../../public.css';
 import './customer.css';
 import Home from '../../Components/Customer/Home';
 import CustomerDashboard from '../../Components/Customer/CustomerDashboard';
+import ChefCollaborations from '../../Components/Customer/ChefCollaborations';
 import ChefCompleteDetails from '../../Components/Customer/ChefCompleteDetails';
 import BookThisChef from '../../Components/Customer/BookThisChef';
 import BookingConfirmation from '../../Components/Customer/BookingConfirmation';
@@ -29,6 +30,7 @@ export default function CustomerHome() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/dashboard" element={<CustomerDashboard />} />
+        <Route path="/collaborations" element={<ChefCollaborations />} />
         <Route path="/ChefCompleteDetails/:id" element={<ChefCompleteDetails />} />
         <Route path="/BookThisChef/:id" element={<BookThisChef />} />
         <Route path="/booking-confirmation/:id" element={<BookingConfirmation />} />

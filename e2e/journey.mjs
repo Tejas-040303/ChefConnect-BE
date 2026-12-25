@@ -385,7 +385,7 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
       await customer.goto("/customer/");
       const dock = customer.getByRole("navigation", { name: "Customer" });
       await dock.waitFor();
-      assert.deepEqual(await dock.getByRole("link").allTextContents(), ["Home", "Chefs", "Bookings", "History", "Chat", "Profile"]);
+      assert.deepEqual(await dock.getByRole("link").allTextContents(), ["Home", "Chefs", "Teams", "Bookings", "History", "Chat", "Profile"]);
       for (const width of [320, 440, 820, 1088, 1089, 1440]) {
         await customer.setViewportSize({ width, height: 740 });
         const menu = customer.getByRole("button", { name: "Customer menu" });
@@ -404,6 +404,11 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
           document.documentElement.scrollWidth <= innerWidth &&
           document.querySelector("main").getBoundingClientRect().bottom <= el.getBoundingClientRect().top + 1));
       }
+      await dock.getByRole("link", { name: "Teams" }).click();
+      await customer.waitForURL("**/customer/collaborations");
+      await customer.getByRole("heading", { name: "Chef collaborations" }).waitFor();
+      await dock.getByRole("link", { name: "Chefs" }).click();
+      await customer.waitForURL("**/customer/dashboard");
       const history = dock.getByRole("link", { name: "History" });
       await history.click();
       await customer.waitForURL("**/customer/order-history");
@@ -557,6 +562,24 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     await page.getByPlaceholder("Type a message...").fill(content);
     await save(page, "/api/chat/private/message", () => button(page, "Send"));
   };
+  step("Customer • full-height community chat without page scrolling", async () => {
+    const original = await customer.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    try {
+      await customer.goto("/customer/chat");
+      await text(customer, "Global Chat").click();
+      await customer.locator(".global-chat form").waitFor();
+      for (const width of [320, 440, 820, 1366]) {
+        await customer.setViewportSize({ width, height: 640 });
+        assert.ok(await customer.evaluate(() =>
+          document.documentElement.scrollHeight <= innerHeight &&
+          document.documentElement.scrollWidth <= innerWidth &&
+          document.querySelector(".global-chat form").getBoundingClientRect().bottom <=
+            document.querySelector(".buyer-dock").getBoundingClientRect().top + 1));
+      }
+    } finally {
+      await customer.setViewportSize(original);
+    }
+  });
   step("Customer • start a chat and deliver one unread message", async () => {
     await customer.addInitScript(() => {
       const Native = window.WebSocket;
