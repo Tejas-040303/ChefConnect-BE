@@ -1,3 +1,4 @@
+import palette from '../../../theme.json';
 import React, { useState, useEffect } from "react";
 import SidePanel from "./SidePannel";
 import SearchBar from "./SearchBar";
@@ -69,7 +70,7 @@ function DashBoard() {
             animationDelay: `${item.delay}s`,
             fontSize: `${item.size}rem`,
             pointerEvents: "none",
-            filter: "drop-shadow(0 4px 6px rgba(0, 0, 0, 0.1))",
+            filter: `drop-shadow(0 4px 6px ${palette.shadow}1a)`,
           }}
         >
           <item.Icon />

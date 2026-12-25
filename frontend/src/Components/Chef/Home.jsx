@@ -28,7 +28,7 @@ function Home() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 text-white flex flex-col items-center justify-center -m-5 relative overflow-hidden">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col items-center justify-center -m-5 relative overflow-hidden">
       {/* Animated Background Elements */}
       {foodIcons.map((item) => (
         <div
@@ -55,7 +55,7 @@ function Home() {
 
       {/* Welcome Message */}
       <h1 className="text-4xl font-bold mb-4 text-center text-zinc-900 drop-shadow-md relative z-10">
-        We welcome the Chef to <span className='text-white'>ChefConnect!</span>
+        We welcome the Chef to <span className="text-primary">ChefConnect!</span>
       </h1>
 
       {/* Subtext and Call-to-Action */}

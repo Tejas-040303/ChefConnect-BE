@@ -4,6 +4,8 @@
 
 body {
   margin: 0;
+  background: var(--cc-canvas);
+  color: var(--cc-ink);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
     'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
     sans-serif;

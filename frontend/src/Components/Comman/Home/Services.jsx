@@ -1,3 +1,4 @@
+import palette from '../../../../theme.json';
 import React from 'react';
 
 import ChefBooking from "../../../assets/ChefBooking.png";
@@ -7,11 +8,11 @@ import TrainingChef from "../../../assets/TrainingChef.png";
 import Support from "../../../assets/Support.png";
 
 const services = [
-    { svgPath: ChefBooking, serviceName: "Chef Booking", glowColor: "#ff4757" },
-    { svgPath: HygienicFood, serviceName: "Hygienic Food", glowColor: "#ffdd59" },
-    { svgPath: Collabration, serviceName: "Chef Collaboration", glowColor: "#2ed573" },
-    { svgPath: TrainingChef, serviceName: "Chef Training", glowColor: "#1e90ff" },
-    { svgPath: Support, serviceName: "24/7 Support", glowColor: "#ffa502" },
+    { svgPath: ChefBooking, serviceName: "Chef Booking", glowColor: palette.danger },
+    { svgPath: HygienicFood, serviceName: "Hygienic Food", glowColor: palette.rating },
+    { svgPath: Collabration, serviceName: "Chef Collaboration", glowColor: palette.success },
+    { svgPath: TrainingChef, serviceName: "Chef Training", glowColor: palette.info },
+    { svgPath: Support, serviceName: "24/7 Support", glowColor: palette.accent },
 ];
 const Services = () => {
 

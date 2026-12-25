@@ -9,12 +9,12 @@ const Navbar = () => {
     };
 
     return (
-        <nav className="bg-gradient-to-r from-orange-500 via-amber-500 to-yellow-500 p-2 shadow-lg sticky top-0 z-50 backdrop-blur-md">
+        <nav className="bg-primary p-2 shadow-lg sticky top-0 z-50 backdrop-blur-md">
             <div className="container mx-auto flex justify-between items-center">
                 {/* Logo */}
                 <Link
                     to="/"
-                    className="text-white text-3xl font-extrabold tracking-tight hover:text-yellow-200 transition-colors duration-300"
+                    className="text-on-brand text-3xl font-extrabold tracking-tight hover:text-yellow-200 transition-colors duration-300"
                 >
                     <img src={logo} alt="Logo" className="h-20 w-20 inline-block mr-2" />
                 </Link>
@@ -23,25 +23,25 @@ const Navbar = () => {
                 <div className="hidden md:flex space-x-8">
                     <Link
                         to="/"
-                        className="text-white text-lg font-medium hover:text-yellow-200 hover:scale-105 transform transition-all duration-300"
+                        className="text-on-brand text-lg font-medium hover:text-yellow-200 hover:scale-105 transform transition-all duration-300"
                     >
                         Home
                     </Link>
                     <Link
                         to="/about"
-                        className="text-white text-lg font-medium hover:text-yellow-200 hover:scale-105 transform transition-all duration-300"
+                        className="text-on-brand text-lg font-medium hover:text-yellow-200 hover:scale-105 transform transition-all duration-300"
                     >
                         About
                     </Link>
                     <Link
                         to="/premium"
-                        className="text-white text-lg font-medium hover:text-yellow-200 hover:scale-105 transform transition-all duration-300"
+                        className="text-on-brand text-lg font-medium hover:text-yellow-200 hover:scale-105 transform transition-all duration-300"
                     >
                         Premium
                     </Link>
                     <Link
                         to="/contact"
-                        className="text-white text-lg font-medium hover:text-yellow-200 hover:scale-105 transform transition-all duration-300"
+                        className="text-on-brand text-lg font-medium hover:text-yellow-200 hover:scale-105 transform transition-all duration-300"
                     >
                         Contact
                     </Link>
@@ -58,7 +58,7 @@ const Navbar = () => {
                     </Link>
                     <Link to="/signup">
                         <button
-                            className="bg-orange-600 text-white px-5 py-2 rounded-full font-semibold shadow-md hover:bg-orange-700 hover:shadow-lg transform hover:-translate-y-1 transition-all duration-300"
+                            className="bg-orange-600 text-on-brand px-5 py-2 rounded-full font-semibold shadow-md hover:bg-orange-700 hover:shadow-lg transform hover:-translate-y-1 transition-all duration-300"
                         >
                             Signup
                         </button>
@@ -69,7 +69,7 @@ const Navbar = () => {
                 <div className="md:hidden">
                     <button
                         onClick={toggleMenu}
-                        className="text-white focus:outline-none"
+                        className="text-on-brand focus:outline-none"
                     >
                         <svg
                             className="w-8 h-8"
@@ -91,31 +91,31 @@ const Navbar = () => {
 
             {/* Mobile Navigation Menu */}
             {isOpen && (
-                <div className="md:hidden mt-4 bg-gradient-to-r from-orange-500 via-amber-500 to-yellow-500 bg-opacity-90 rounded-lg p-4 animate-slide-down">
+                <div className="md:hidden mt-4 bg-primary bg-opacity-90 rounded-lg p-4 animate-slide-down">
                     <Link
                         to="/"
-                        className="block text-white text-lg font-medium py-2 hover:text-yellow-200 transition-colors duration-300"
+                        className="block text-on-brand text-lg font-medium py-2 hover:text-yellow-200 transition-colors duration-300"
                         onClick={toggleMenu}
                     >
                         Home
                     </Link>
                     <Link
                         to="/about"
-                        className="block text-white text-lg font-medium py-2 hover:text-yellow-200 transition-colors duration-300"
+                        className="block text-on-brand text-lg font-medium py-2 hover:text-yellow-200 transition-colors duration-300"
                         onClick={toggleMenu}
                     >
                         About
                     </Link>
                     <Link
                         to="/premium"
-                        className="block text-white text-lg font-medium py-2 hover:text-yellow-200 transition-colors duration-300"
+                        className="block text-on-brand text-lg font-medium py-2 hover:text-yellow-200 transition-colors duration-300"
                         onClick={toggleMenu}
                     >
                         Premium
                     </Link>
                     <Link
                         to="/contact"
-                        className="block text-white text-lg font-medium py-2 hover:text-yellow-200 transition-colors duration-300"
+                        className="block text-on-brand text-lg font-medium py-2 hover:text-yellow-200 transition-colors duration-300"
                         onClick={toggleMenu}
                     >
                         Contact
@@ -130,7 +130,7 @@ const Navbar = () => {
                         </Link>
                         <Link to="/signup" onClick={toggleMenu}>
                             <button
-                                className="w-full bg-orange-700 text-white px-4 py-2 rounded-full font-semibold shadow-md hover:bg-orange-800 transition-all duration-300 "
+                                className="w-full bg-orange-700 text-on-brand px-4 py-2 rounded-full font-semibold shadow-md hover:bg-orange-800 transition-all duration-300 "
                             >
                                 Signup
                             </button>

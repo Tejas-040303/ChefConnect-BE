@@ -168,7 +168,7 @@ function Review() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className={`w-full py-2 px-4 bg-gradient-to-r from-orange-600 to-yellow-500 text-white font-semibold rounded-md hover:bg-orange-600 transition-colors ${
+              className={`w-full py-2 px-4 bg-primary text-on-brand font-semibold rounded-md hover:bg-orange-600 transition-colors ${
                 isSubmitting ? "opacity-50 cursor-not-allowed" : ""
               }`}
             >

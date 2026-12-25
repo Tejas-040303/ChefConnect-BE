@@ -161,7 +161,7 @@ function CustomerProfile() {
   return (
     <div className="min-h-screen py-8 px-4 mb-12">
       <div className="max-w-4xl mx-auto bg-white/50 rounded-xl shadow-xl overflow-hidden">
-        <div className="bg-gradient-to-r from-amber-400 to-amber-600 p-6">
+        <div className="bg-primary p-6">
           <h2 className="text-3xl font-bold text-white text-center">My Profile</h2>
         </div>
 

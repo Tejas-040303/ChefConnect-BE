@@ -1,3 +1,4 @@
+import palette from '../../../theme.json';
 import React, { useState } from 'react';
 import { FaStar } from 'react-icons/fa';
 
@@ -63,7 +64,7 @@ const RatingReviewModal = ({ isOpen, onClose, onSubmit, chefName }) => {
                 <FaStar 
                   size={32}
                   className="mr-2 peer-focus-visible:ring"
-                  color={ratingValue <= (hover || rating) ? "#ffc107" : "#e4e5e9"}
+                  color={ratingValue <= (hover || rating) ? palette.rating : palette.line}
                   onMouseEnter={() => setHover(ratingValue)}
                   onMouseLeave={() => setHover(0)}
                 />

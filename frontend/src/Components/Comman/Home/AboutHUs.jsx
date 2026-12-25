@@ -13,7 +13,7 @@ function AboutHUs() {
                 </p>
                 <Link
                     to="/about"
-                    className="bg-gradient-to-r from-orange-400 to-orange-600 text-white rounded-full px-8 py-3 font-semibold hover:from-orange-500 hover:to-orange-700 transition-all"
+                    className="bg-primary text-on-brand rounded-full px-8 py-3 font-semibold hover:bg-primary-hover transition-all"
                 >
                     Know More →
                 </Link>

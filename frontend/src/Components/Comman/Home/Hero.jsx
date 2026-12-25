@@ -25,7 +25,7 @@ function Hero() {
                     <div className="flex flex-col sm:flex-row justify-center lg:justify-start space-y-4 sm:space-y-0 sm:space-x-4">
                         <Link
                             to="/signup" // Navigate to Signup page
-                            className="bg-gradient-to-r from-orange-400 to-orange-600 text-white rounded-full px-6 py-2 font-semibold hover:from-orange-500 hover:to-orange-700 transition-all"
+                            className="bg-primary text-on-brand rounded-full px-6 py-2 font-semibold hover:bg-primary-hover transition-all"
                         >
                             Discover Chefs →
                         </Link>

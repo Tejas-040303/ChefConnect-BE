@@ -60,12 +60,12 @@ function CustomerHome() {
 
       {/* Chef Illustration */}
       {/* <div className="mb-8 relative z-10">
-        <GiChefToque className="text-8xl text-white animate-bounce" />
+        <GiChefToque className="text-8xl text-primary animate-bounce" />
       </div> */}
 
       {/* Welcome Message */}
       <h1 className="text-4xl font-bold mb-4 text-center drop-shadow-md relative z-10">
-        Welcome to <span className="text-white">ChefConnect!</span>
+        Welcome to <span className="text-primary">ChefConnect!</span>
       </h1>
 
       {/* Subtext and Call-to-Action */}

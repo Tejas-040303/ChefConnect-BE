@@ -1,3 +1,4 @@
+import palette from '../../../theme.json';
 import React, { useState, useEffect } from 'react';
 import adminApi from '../../adminApi';
 import { Bar } from 'react-chartjs-2';
@@ -265,12 +266,12 @@ function ExpenseSheet() {
         label: 'Expense Amount',
         data: summary?.expensesByType?.map(item => item.total) || [],
         backgroundColor: [
-          'rgba(255, 99, 132, 0.6)',
-          'rgba(54, 162, 235, 0.6)',
-          'rgba(255, 206, 86, 0.6)',
-          'rgba(75, 192, 192, 0.6)',
-          'rgba(153, 102, 255, 0.6)',
-          'rgba(255, 159, 64, 0.6)',
+          palette.danger + '99',
+          palette.info + '99',
+          palette.rating + '99',
+          palette.primary + '99',
+          palette.highlight + '99',
+          palette.accent + '99',
         ],
         borderWidth: 1,
       },
@@ -284,8 +285,8 @@ function ExpenseSheet() {
       {
         label: 'Monthly Expenses',
         data: summary?.monthlyExpenses?.map(item => item.total) || [],
-        backgroundColor: 'rgba(75, 192, 192, 0.6)',
-        borderColor: 'rgba(75, 192, 192, 1)',
+        backgroundColor: palette.primary + '99',
+        borderColor: palette.primary,
         borderWidth: 1,
       },
     ],
@@ -413,22 +414,22 @@ function ExpenseSheet() {
                   {
                     label: 'Chef Share (80%)',
                     data: ordersSummary.monthlyOrders.map(item => item.chefShare),
-                    backgroundColor: 'rgba(34, 197, 94, 0.6)',
-                    borderColor: 'rgba(34, 197, 94, 1)',
+                    backgroundColor: palette.success + '99',
+                    borderColor: palette.success,
                     borderWidth: 1,
                   },
                   {
                     label: 'Admin Share (20%)',
                     data: ordersSummary.monthlyOrders.map(item => item.adminShare),
-                    backgroundColor: 'rgba(59, 130, 246, 0.6)',
-                    borderColor: 'rgba(59, 130, 246, 1)',
+                    backgroundColor: palette.info + '99',
+                    borderColor: palette.info,
                     borderWidth: 1,
                   },
                   {
                     label: 'Tax (12%)',
                     data: ordersSummary.monthlyOrders.map(item => item.taxAmount),
-                    backgroundColor: 'rgba(147, 51, 234, 0.6)',
-                    borderColor: 'rgba(147, 51, 234, 1)',
+                    backgroundColor: palette.highlight + '99',
+                    borderColor: palette.highlight,
                     borderWidth: 1,
                   }
                 ]

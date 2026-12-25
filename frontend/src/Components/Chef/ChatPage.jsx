@@ -13,7 +13,7 @@ const ChatPage = () => {
         </h1>
         <button
           onClick={() => setShowUserSelector(!showUserSelector)}
-          className="bg-gradient-to-br from-amber-300 to-purple-600 text-gray-800 px-4 py-2 rounded-lg hover:bg-amber-900 transition-colors"
+          className="bg-primary text-on-brand px-4 py-2 rounded-lg hover:bg-amber-900 transition-colors"
         >
           {showUserSelector ? 'Hide User List' : 'New Conversation'}
         </button>

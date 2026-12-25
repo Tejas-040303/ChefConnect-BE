@@ -200,7 +200,7 @@ function ContactUs() {
 
         <button
           type="submit"
-          className="submit-btn bg-gradient-to-r from-orange-600 to-yellow-500 text-white px-6 py-2 rounded-lg hover:from-blue-500 hover:via-purple-800 hover:to-green-500 transition-colors duration-300 w-full mt-4"
+          className="submit-btn bg-primary text-on-brand px-6 py-2 rounded-lg hover:from-blue-500 hover:via-purple-800 hover:to-green-500 transition-colors duration-300 w-full mt-4"
         >
           Submit
         </button>

@@ -39,13 +39,13 @@ function LeftNavBar() {
     <div
       className={`${
         isCollapsed ? "w-20" : "w-64"
-      } min-h-screen bg-amber-400 relative transition-all duration-300 flex flex-col border-r-4 border-white`}
+      } min-h-screen bg-primary relative transition-all duration-300 flex flex-col border-r-4 border-white`}
     >
       {/* Toggle Button */}
       <button
         onClick={toggleSidebar}
         aria-label="Toggle sidebar"
-        className="absolute top-2 right-2 text-white bg-amber-500 p-1 rounded"
+        className="absolute top-2 right-2 text-on-brand bg-amber-500 p-1 rounded"
       >
         {isCollapsed ? ">" : "<"}
       </button>
@@ -58,8 +58,8 @@ function LeftNavBar() {
                 to={item.path}
                 className={({ isActive }) =>
                   isActive
-                    ? "text-white hover:text-red-500 text-lg flex items-center hover:bg-amber-700 py-2 px-3 rounded hover:scale-105 transition-all duration-200"
-                    : "text-white text-lg flex items-center py-2 px-3 rounded hover:text-red-500 hover:bg-amber-700 hover:scale-105 transition-all duration-200"
+                    ? "text-on-brand hover:text-primary-soft text-lg flex items-center hover:bg-amber-700 py-2 px-3 rounded hover:scale-105 transition-all duration-200"
+                    : "text-on-brand text-lg flex items-center py-2 px-3 rounded hover:text-primary-soft hover:bg-amber-700 hover:scale-105 transition-all duration-200"
                 }
               >
                 {isCollapsed ? (
@@ -80,7 +80,7 @@ function LeftNavBar() {
       <div className="p-5 mt-2">
         <button
           onClick={handleLogout}
-          className="text-white text-lg flex items-center py-2 px-3 rounded hover:text-red-800 hover:bg-amber-700 hover:scale-105 transition-all duration-200 w-full"
+          className="text-on-brand text-lg flex items-center py-2 px-3 rounded hover:text-primary-soft hover:bg-amber-700 hover:scale-105 transition-all duration-200 w-full"
         >
           {isCollapsed ? (
             <MdExitToApp className={isCollapsed ? "text-3xl" : "text-2xl"} />

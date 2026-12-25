@@ -1,0 +1,17 @@
+{
+  "primary": "#174838",
+  "accent": "#A43D24",
+  "canvas": "#FAF7F0",
+  "surface": "#FFFFFF",
+  "ink": "#222823",
+  "muted": "#59635D",
+  "line": "#D9DED9",
+  "on-brand": "#FFFFFF",
+  "success": "#22764A",
+  "danger": "#B52838",
+  "warning": "#915708",
+  "info": "#245D94",
+  "highlight": "#704696",
+  "rating": "#D89410",
+  "shadow": "#000000"
+}

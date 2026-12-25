@@ -144,7 +144,7 @@ const Signup = () => {
             )}
             <button
               type="submit"
-              className="w-full bg-gradient-to-r from-orange-600 to-yellow-500 text-white py-2 rounded-full font-semibold shadow-md hover:from-orange-700 hover:to-yellow-600 transition-all"
+              className="w-full bg-primary text-on-brand py-2 rounded-full font-semibold shadow-md hover:bg-primary-hover transition-all"
               disabled={!!passwordError && formData.password.length > 0}
             >
               Sign Up

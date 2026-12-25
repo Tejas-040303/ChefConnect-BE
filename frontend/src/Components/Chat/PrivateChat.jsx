@@ -187,7 +187,7 @@ const PrivateChat = ({ onBack }) => {
           <button
             type="submit"
             disabled={!message.trim() || isSending}
-            className="bg-amber-500 text-black px-4 py-2 rounded-r-lg hover:bg-amber-600 disabled:bg-amber-300 disabled:cursor-not-allowed transition-colors"
+            className="bg-primary text-on-brand px-4 py-2 rounded-r-lg hover:bg-amber-600 disabled:bg-amber-300 disabled:cursor-not-allowed transition-colors"
           >
             {isSending ? (
               <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>

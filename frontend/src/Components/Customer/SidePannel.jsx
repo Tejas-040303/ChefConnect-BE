@@ -1,3 +1,4 @@
+import palette from '../../../theme.json';
 import React, { useState } from "react";
 import Select from "react-select";
 import { FaRupeeSign } from "react-icons/fa";
@@ -81,34 +82,34 @@ function SidePanel({ onFilterChange }) {
     control: (provided) => ({
       ...provided,
       borderRadius: '0.5rem',
-      borderColor: '#f3f4f6',
+      borderColor: palette.line,
       boxShadow: 'none',
       '&:hover': {
-        borderColor: '#f59e0b'
+        borderColor: palette.primary
       }
     }),
     multiValue: (provided) => ({
       ...provided,
-      backgroundColor: '#fcd34d',
+      backgroundColor: palette.canvas,
       borderRadius: '0.375rem',
     }),
     multiValueLabel: (provided) => ({
       ...provided,
-      color: '#78350f',
+      color: palette.primary,
       fontWeight: 500,
     }),
     multiValueRemove: (provided) => ({
       ...provided,
-      color: '#78350f',
+      color: palette.primary,
       '&:hover': {
-        backgroundColor: '#f59e0b',
-        color: 'white',
+        backgroundColor: palette.primary,
+        color: palette['on-brand'],
       },
     }),
   };
 
   return (
-    <div className="bg-gradient-to-b from-amber-400 to-amber-500 text-white p-6 rounded-2xl shadow-xl border border-white/20 backdrop-blur-sm h-[90vh]">
+    <div className="bg-primary-soft text-ink p-6 rounded-2xl shadow-xl border border-white/20 backdrop-blur-sm h-[90vh]">
       <h2 className="text-2xl font-bold mb-6 text-amber-900 flex items-center">
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -246,7 +247,7 @@ function SidePanel({ onFilterChange }) {
           </button>
           <button
             onClick={handleResetFilters}
-            className="py-3 px-4 bg-white/20 text-white font-medium rounded-lg hover:bg-white/30 transition-colors shadow-md"
+            className="py-3 px-4 bg-surface text-primary font-medium rounded-lg hover:bg-canvas transition-colors shadow-md"
           >
             Reset
           </button>

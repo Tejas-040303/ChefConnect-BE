@@ -51,7 +51,7 @@ function ChefHome() {
 
   return (
     <div className="min-h-screen flex text-black relative overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 -z-10"></div>
+      <div className="absolute inset-0 bg-canvas -z-10"></div>
       
       {foodIcons.map((item) => (
         <div

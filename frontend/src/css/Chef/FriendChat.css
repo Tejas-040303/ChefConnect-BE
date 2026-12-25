@@ -6,7 +6,7 @@
 }
 
 h2 {
-    color: #ff4500; /* Orange color from the tab in your image */
+    color: var(--cc-accent);
     margin-bottom: 15px;
 }
 
@@ -17,7 +17,7 @@ h2 {
 .search-input {
     width: 100%;
     padding: 8px;
-    border: 1px solid #ccc;
+    border: 1px solid var(--cc-line);
     border-radius: 4px;
     box-sizing: border-box;
 }
@@ -33,13 +33,13 @@ h2 {
     border: none;
     background: none;
     cursor: pointer;
-    color: #666;
+    color: var(--cc-muted);
     font-weight: bold;
 }
 
 .tab-button.active {
-    color: #ff4500;
-    border-bottom: 2px solid #ff4500;
+    color: var(--cc-accent);
+    border-bottom: 2px solid var(--cc-accent);
 }
 
 .user-list {
@@ -52,7 +52,7 @@ h2 {
     display: flex;
     align-items: center;
     padding: 10px;
-    background: #f9f9f9;
+    background: var(--cc-canvas);
     border-radius: 5px;
 }
 
@@ -61,11 +61,11 @@ h2 {
     height: 10px;
     border-radius: 50%;
     margin-right: 10px;
-    background: #ccc;
+    background: var(--cc-line);
 }
 
 .user-status.online {
-    background: #00cc00; /* Green for online status */
+    background: var(--cc-success); /* Green for online status */
 }
 
 .user-avatar {
@@ -82,10 +82,10 @@ h2 {
 
 .user-name {
     font-weight: bold;
-    color: #333;
+    color: var(--cc-ink);
 }
 
 .user-status-text {
-    color: #666;
+    color: var(--cc-muted);
     font-size: 12px;
 }

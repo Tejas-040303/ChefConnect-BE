@@ -295,7 +295,7 @@ function ChefProfileComponent() {
                     <div className="w-full h-full bg-gray-300 flex items-center justify-center text-gray-500">No image</div>
                   )}
                 </div>
-                <label className="bg-amber-600 hover:bg-amber-700 text-black py-2 px-4 rounded-full cursor-pointer transition-colors">
+                <label className="bg-primary hover:bg-primary-hover text-on-brand py-2 px-4 rounded-full cursor-pointer transition-colors">
                   <span>Choose Image</span>
                   <input
                     type="file"
@@ -452,7 +452,7 @@ function ChefProfileComponent() {
                 <button
                   type="button"
                   onClick={addScheduleDay}
-                  className="bg-amber-600 hover:bg-amber-700 text-black px-4 py-2 rounded-full flex items-center transition-colors">
+                  className="bg-primary hover:bg-primary-hover text-on-brand px-4 py-2 rounded-full flex items-center transition-colors">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                   </svg>
@@ -546,7 +546,7 @@ function ChefProfileComponent() {
                 <button
                   type="button"
                   onClick={addDish}
-                  className="bg-amber-600 hover:bg-amber-700 text-black px-4 py-2 rounded-full flex items-center transition-colors">
+                  className="bg-primary hover:bg-primary-hover text-on-brand px-4 py-2 rounded-full flex items-center transition-colors">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                   </svg>
@@ -617,7 +617,7 @@ className="w-full px-3 py-2 bg-white/20 border border-white/30 rounded-lg text-b
 <button
 type="submit"
 disabled={isLoading}
-className="bg-amber-600 hover:bg-amber-700 text-black py-3 px-8 rounded-full font-bold shadow-lg transition-all transform hover:scale-105 flex items-center">
+className="bg-primary hover:bg-primary-hover text-on-brand py-3 px-8 rounded-full font-bold shadow-lg transition-all transform hover:scale-105 flex items-center">
 {isLoading ? (
   <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>

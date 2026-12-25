@@ -1,3 +1,4 @@
+import palette from '../../../../theme.json';
 import React from 'react';
 
 import ChefBooking from '../../../assets/ChefBooking.png';
@@ -10,35 +11,35 @@ const services = [
   {
     svgPath: ChefBooking,
     serviceName: 'Chef Booking',
-    glowColor: '#ff4757',
+    glowColor: palette.danger,
     description:
       'Book professional chefs for personalized culinary experiences at your convenience. Whether it’s a private dinner, a special event, or a cooking session at home, our chefs bring expertise and creativity to your table, tailored to your preferences and dietary needs.',
   },
   {
     svgPath: HygienicFood,
     serviceName: 'Hygienic Food',
-    glowColor: '#ffdd59',
+    glowColor: palette.rating,
     description:
       'Enjoy meals prepared with the highest standards of hygiene and quality. Our chefs use fresh, premium ingredients and follow strict sanitation protocols to ensure every dish is not only delicious but also safe and wholesome for you and your loved ones.',
   },
   {
     svgPath: Collabration,
     serviceName: 'Chef Collaboration',
-    glowColor: '#2ed573',
+    glowColor: palette.success,
     description:
       'Foster connections with top chefs and culinary experts through collaborative events and projects. From pop-up dinners to recipe development, this service lets you engage with professionals, share ideas, and create unforgettable gastronomic experiences together.',
   },
   {
     svgPath: TrainingChef,
     serviceName: 'Chef Training',
-    glowColor: '#1e90ff',
+    glowColor: palette.info,
     description:
       'Learn the art of cooking from seasoned chefs through hands-on training sessions. Perfect for beginners or enthusiasts, our programs cover techniques, recipes, and kitchen skills, empowering you to master cuisines and elevate your culinary prowess.',
   },
   {
     svgPath: Support,
     serviceName: '24/7 Support',
-    glowColor: '#ffa502',
+    glowColor: palette.accent,
     description:
       'Get assistance anytime with our round-the-clock support team. Whether you have questions about bookings, need help with a service, or seek culinary advice, we’re here to ensure your ChefConnect experience is seamless and satisfying, day or night.',
   },

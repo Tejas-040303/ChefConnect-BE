@@ -296,7 +296,7 @@ function ChefDashboardProfile() {
                     </div>
                   )}
                 </div>
-                <label className="bg-amber-600 hover:bg-amber-700 text-black py-2 px-4 rounded-full cursor-pointer transition-colors">
+                <label className="bg-primary hover:bg-primary-hover text-on-brand py-2 px-4 rounded-full cursor-pointer transition-colors">
                   <span>Choose Image</span>
                   <input
                     type="file"
@@ -464,7 +464,7 @@ function ChefDashboardProfile() {
                       No QR code
                     </div>
                   )}
-                  <label className="bg-amber-600 hover:bg-amber-700 text-black py-2 px-4 rounded-full cursor-pointer transition-colors">
+                  <label className="bg-primary hover:bg-primary-hover text-on-brand py-2 px-4 rounded-full cursor-pointer transition-colors">
                     <span>Upload QR Code</span>
                     <input
                       type="file"
@@ -596,7 +596,7 @@ function ChefDashboardProfile() {
                 <button
                   type="button"
                   onClick={addDish}
-                  className="bg-amber-600 hover:bg-amber-700 text-black px-4 py-2 rounded-full flex items-center transition-colors"
+                  className="bg-primary hover:bg-primary-hover text-on-brand px-4 py-2 rounded-full flex items-center transition-colors"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -712,7 +712,7 @@ function ChefDashboardProfile() {
               </button>
               <button
                 type="submit" disabled={saving}
-                className="bg-amber-600 hover:bg-amber-700 text-black px-8 py-3 rounded-lg font-medium transition-colors flex items-center"
+                className="bg-primary hover:bg-primary-hover text-on-brand px-8 py-3 rounded-lg font-medium transition-colors flex items-center"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />

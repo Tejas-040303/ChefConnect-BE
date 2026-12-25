@@ -46,7 +46,7 @@ function CustomerHome() {
     return (
         <div className="min-h-screen flex text-black relative overflow-hidden">
             {/* Animated Background */}
-            <div className="absolute inset-0 bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 -z-10"></div>
+            <div className="absolute inset-0 bg-canvas -z-10"></div>
 
             {/* Animated Background Elements */}
             {foodIcons.map((item) => (

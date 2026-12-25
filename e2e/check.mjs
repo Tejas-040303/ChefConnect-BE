@@ -81,7 +81,7 @@ try {
   if (!units.length) record("Backend", "Test discovery", "FAIL", started, "No backend tests found");
   if (!apis.length) record("API", "Test discovery", "FAIL", started, "No API tests found");
   for (const file of units) suite("../backend/test/" + file, "Backend");
-  for (const file of apis) suite(file, "API · " + file.split(".")[0]);
+  for (const file of apis) suite(file, file === "theme.test.cjs" ? "Frontend" : "API · " + file.split(".")[0]);
   browser();
 } catch (error) {
   record("Runner", "Run interrupted", "FAIL", started, "Check terminal for details");

@@ -107,7 +107,7 @@ const Login = () => {
 
             <button
               type="submit"
-              className="w-full bg-orange-600 text-white py-2 rounded-full font-semibold"
+              className="w-full bg-primary hover:bg-primary-hover text-on-brand py-2 rounded-full font-semibold"
               disabled={isLoading}
             >
               {isLoading ? "Logging in..." : "Login"}
