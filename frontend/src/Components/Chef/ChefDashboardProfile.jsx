@@ -1,6 +1,7 @@
 import { apiOrigin } from '../../apiOrigin';
 import { ProfileAlert, useProfileValidation } from './ProfileValidation';
 import React, { useState, useEffect, useRef } from "react";
+import { useLocation } from 'react-router-dom';
 import axios from "axios";
 import { FaRupeeSign } from "react-icons/fa";
 
@@ -21,7 +22,9 @@ function ChefDashboardProfile() {
   const { issue, checkProfile, clearIssue } = useProfileValidation();
   const [chefData, setChefData] = useState(null); // Original profile data from server
   const [formData, setFormData] = useState({}); // Local copy for editing
-  const [isEditing, setIsEditing] = useState(false);
+  const { hash } = useLocation();
+  const section = ['#hours', '#menu'].includes(hash) ? hash.slice(1) : null;
+  const [isEditing, setIsEditing] = useState(Boolean(section));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const originalDataRef = useRef(null); // To track original data for comparison
@@ -31,6 +34,10 @@ function ChefDashboardProfile() {
   const [qrCodePreview, setQRCodeImagePreview] = useState(null);
 
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (section && !loading) document.getElementById(section)?.scrollIntoView({ block: 'start' });
+  }, [section, loading]);
 
   function showProfile(chef) {
     const schedule = daysOfWeek.map(day =>
@@ -517,7 +524,7 @@ function ChefDashboardProfile() {
 
             {/* Schedule */}
             <div className="cc-card">
-              <h3 className="text-xl font-semibold text-black mb-6 border-b border-line pb-2">Weekly Schedule</h3>
+              <h3 id="hours" className="text-xl font-semibold text-black mb-6 border-b border-line pb-2">Weekly Schedule</h3>
 
               <div className="grid md:grid-cols-2 gap-4">
                 {formData.schedule?.map((daySchedule) => (
@@ -566,7 +573,7 @@ function ChefDashboardProfile() {
                             <button
                               type="button"
                               onClick={() => removeTimeSlot(daySchedule.day, slotIndex)}
-                              className="text-red-300 hover:text-red-900 bg-red-500/30 rounded-full w-6 h-6 flex items-center justify-center"
+                              className="text-red-800 hover:text-red-900 bg-red-500/30 rounded-full w-6 h-6 flex items-center justify-center"
                             >
                               ✕
                             </button>
@@ -592,7 +599,7 @@ function ChefDashboardProfile() {
             {/* Dishes */}
             <div className="cc-card">
               <div className="flex justify-between items-center mb-6 border-b border-line pb-2">
-                <h3 className="text-xl font-semibold text-black">Menu Items</h3>
+                <h3 id="menu" className="text-xl font-semibold text-black">Menu Items</h3>
                 <button
                   type="button"
                   onClick={addDish}
@@ -612,7 +619,7 @@ function ChefDashboardProfile() {
                     <button
                       type="button"
                       onClick={() => removeDish(index)}
-                      className="absolute top-2 right-2 text-red-400 hover:text-red-900 bg-red-500/20 hover:bg-red-500/40 rounded-full w-6 h-6 flex items-center justify-center transition-colors"
+                      className="absolute top-2 right-2 text-red-800 hover:text-red-900 bg-red-500/20 hover:bg-red-500/40 rounded-full w-6 h-6 flex items-center justify-center transition-colors"
                     >
                       ✕
                     </button>
@@ -884,7 +891,7 @@ function ChefDashboardProfile() {
                   {chefData.schedule?.map((daySchedule) => (
                     <div
                       key={daySchedule.day}
-                      className={`p-3 rounded-lg ${daySchedule.isWorking ? 'bg-primary-soft' : 'bg-primary-soft'}`}
+                      className={`p-3 rounded-lg ${daySchedule.isWorking ? 'bg-primary-soft' : 'bg-canvas'}`}
                     >
                       <div className="flex items-center justify-between mb-2">
                         <h4 className="font-medium text-black">{daySchedule.day}</h4>

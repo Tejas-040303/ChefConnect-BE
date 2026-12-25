@@ -57,3 +57,11 @@ Phase 2.5.3 keeps Home, Chefs, Teams, Bookings, History, Chat and Profile in a f
 The customer header stays visible while browsing. Chefs opens the single-chef directory at `/customer/dashboard`. [Teams](screens/customer-teams.webp) opens the collaboration preview at `/customer/collaborations`. Group booking is still unavailable.
 
 Community chat fills the space between the navigation bars. The message history scrolls independently, and New Conversation opens the contact picker in a dialog.
+
+## Phase 2.6 chef workspace
+
+[Desktop](screens/chef-desktop.webp) · [Tablet](screens/chef-tablet.webp) · [Mobile](screens/chef-mobile.webp)
+
+The previews use sample orders and shifts. Home shows up to three pending requests, soonest expiry first. Requests shows the entire queue. Today’s hours use India Standard Time and show the configured order limit per shift. Manage availability and Manage menu open the corresponding profile editor.
+
+The pinned header and fixed bottom tabs follow the customer layout. Settings and Logout appear in the header on desktop and in the menu at 1088px and below. Orders includes payment verification. History supports customer and order searches. Chat and Training remain directly accessible.

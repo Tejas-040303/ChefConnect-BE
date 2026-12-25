@@ -353,6 +353,20 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     assert.equal(doc.schedule[0].isWorking, true);
     assert.equal(doc.dishes.length, 1);
   });
+  step("Chef • open shift and menu editors from home", async () => {
+    for (const [label, id] of [["Manage availability", "hours"], ["Manage menu", "menu"]]) {
+      await chef.goto("/chef/");
+      await chef.getByRole("link", { name: label }).click();
+      const heading = chef.locator("#" + id);
+      await heading.waitFor();
+      assert.ok(await heading.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return box.top >= document.querySelector(".buyer-header").getBoundingClientRect().bottom &&
+          box.bottom <= document.querySelector(".buyer-dock").getBoundingClientRect().top;
+      }));
+      await button(chef, "Cancel");
+    }
+  });
   step("Chef • update profile and reload", async () => {
     await chef.goto("/chef/profile");
     await button(chef, "Edit Profile");

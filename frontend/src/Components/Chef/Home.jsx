@@ -24,6 +24,7 @@ export default function Home() {
   const today = new Date();
   const weekday = today.toLocaleDateString('en-IN', { weekday: 'long', timeZone: 'Asia/Kolkata' });
   const shift = profile?.schedule?.find(item => item.day === weekday);
+  const dishCount = profile?.dishes?.length || 0;
   const slots = shift?.isWorking ? [...shift.slots].sort((a, b) => a.startTime.localeCompare(b.startTime)) : [];
 
   return <div className="kitchen-home">
@@ -56,12 +57,12 @@ export default function Home() {
                   <small>Limit {slot.maxOrders} orders</small>
                 </div>) : <p>No shifts scheduled for today.</p>}
               <p>{profile.isAvailable ? 'Available for orders' : 'Orders paused'} · {profile.isVerified ? 'Verified' : 'Awaiting verification'}</p>
-              <Link className="cc-under" to="/chef/profile">Manage availability</Link>
+              <Link className="cc-under" to="/chef/profile#hours">Manage availability</Link>
             </Card>
             <Card className="cc-stack">
               <Heading><Utensils size={22} /> Your menu</Heading>
-              <p>{profile.dishes?.length || 0} dishes · ₹{profile.minimumOrder || 0} minimum order</p>
-              <Link className="cc-under" to="/chef/profile">Manage menu</Link>
+              <p>{dishCount} {dishCount === 1 ? 'dish' : 'dishes'} · ₹{profile.minimumOrder || 0} minimum order</p>
+              <Link className="cc-under" to="/chef/profile#menu">Manage menu</Link>
             </Card>
           </>}
       </aside>
