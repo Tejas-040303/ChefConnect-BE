@@ -29,3 +29,11 @@ Edit only [frontend/theme.json](../frontend/theme.json). Use six-digit hex value
 Use Tailwind classes such as `bg-primary text-on-brand hover:bg-primary-hover` for new actions and `bg-surface text-ink border-line` for panels. Plain CSS can use `var(--cc-primary)`. Import the same JSON for charts and component libraries that need concrete colour values. The Tailwind configuration generates the legacy amber and orange scales from primary and accent. Artwork, photos and third-party widget defaults have their own colours.
 
 From the repository root, run `node --test e2e/theme.test.cjs` for a quick contrast check. These checks also run in `node e2e/check.mjs`. Check actual screens for text over photos, transparent layers and gradients.
+
+## Phase 2.3 public pages
+
+[Desktop homepage](screens/home-desktop.webp) · [Mobile homepage](screens/home-mobile.webp)
+
+The public pages use an ivory canvas, dark green headings and terracotta accents. The food photographs are AI-generated examples and do not represent a specific chef’s menu. The homepage offers Indian, Italian and Chinese shortcuts plus access to all chefs. Choosing a cuisine carries it into customer discovery through login or signup. Chef profiles remain behind authentication.
+
+The About page retains the project team, the membership page identifies Silver and Gold as previews, and the Contact page submits enquiries to support. Platform reviews are separate from reviews of completed bookings. The public reviews endpoint omits email addresses.
