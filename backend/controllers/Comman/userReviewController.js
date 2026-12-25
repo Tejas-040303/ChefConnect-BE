@@ -23,7 +23,7 @@ exports.createReview = async (req, res) => {
 // Get all reviews
 exports.getReviews = async (req, res) => {
   try {
-    const reviews = await Review.find().sort({ createdAt: -1 }); // Sort by newest first
+    const reviews = await Review.find().select("name review rating createdAt").sort({ createdAt: -1 }); // Sort by newest first
     res.status(200).json(reviews);
   } catch (error) {
     res.status(500).json({ error: "Server error", details: error.message });

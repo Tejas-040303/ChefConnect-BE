@@ -1,11 +1,13 @@
 import { apiOrigin } from '../../apiOrigin';
 import { startSession } from '../../contexts/AuthContext';
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { discovery } from "../../discovery";
+import { Link, useLocation } from "react-router-dom";
 import veganImage from "../../assets/veganImage.jpg";
 
 const Signup = () => {
-  const [formData, setFormData] = useState({ role: "", name: "", email: "", password: "", location: "" });
+  const intent = discovery(useLocation().search);
+  const [formData, setFormData] = useState({ role: intent.role, name: "", email: "", password: "", location: "" });
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [passwordError, setPasswordError] = useState("");
@@ -65,7 +67,7 @@ const Signup = () => {
       const data = await response.json();
       if (response.ok) {
         setSuccessMessage(data.message || "Signup successful!");
-        startSession(data.jwtToken, data.user.role === "Chef" ? "/chef/chef-profile" : "/customer/");
+        startSession(data.jwtToken, data.user.role === "Chef" ? "/chef/chef-profile" : intent.destination);
       } else {
         setErrorMessage(data.message || data.error || "Signup failed. Try again.");
       }
@@ -152,7 +154,7 @@ const Signup = () => {
           </form>
           <p className="text-center text-gray-600 mt-2">
             Already have an account?{" "}
-            <Link to="/login" className="text-orange-600 font-medium hover:text-orange-700">
+            <Link to={"/login" + intent.suffix} className="text-orange-600 font-medium hover:text-orange-700">
               Login
             </Link>
           </p>

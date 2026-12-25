@@ -1,3 +1,4 @@
+import { discovery } from '../../discovery';
 import { Button, Card, Field, Heading, Notice } from '../../ui';
 import { apiOrigin } from '../../apiOrigin';
 import { startSession } from '../../contexts/AuthContext';
@@ -8,12 +9,12 @@ import veganImage from "../../assets/veganImage.jpg";
 
 const Login = () => {
   const [formData, setFormData] = useState({ email: "", password: "" });
-  const [role, setRole] = useState("");
+  const location = useLocation();
+  const intent = discovery(location.search);
+  const [role, setRole] = useState(intent.role);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-
-  const location = useLocation();
 
   // Check for success message from password reset
   useEffect(() => {
@@ -40,7 +41,7 @@ const Login = () => {
       });
 
       if (res.data?.success === true) {
-        startSession(res.data.jwtToken, res.data.user.role === "Chef" ? "/chef/" : "/customer/");
+        startSession(res.data.jwtToken, res.data.user.role === "Chef" ? "/chef/" : intent.destination);
       } else {
         throw new Error(res.data.message || "Invalid credentials");
       }
@@ -59,7 +60,7 @@ const Login = () => {
           <img src={veganImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
         </div>
         <div className="cc-stack p-[var(--cc-inset)]">
-          <Heading as="h1">Welcome back</Heading>
+          <Heading as="h1">{intent.cuisine ? "Find " + intent.cuisine + " chefs" : "Welcome back"}</Heading>
           {error && <Notice tone="danger">{error}</Notice>}
           {successMessage && <Notice tone="success">{successMessage}</Notice>}
           <form onSubmit={handleSubmit} className="cc-stack">
@@ -76,7 +77,7 @@ const Login = () => {
             <Link className="justify-self-end text-sm text-accent underline" to="/forgot-password">Forgot password?</Link>
             <Button type="submit" busy={isLoading}>{isLoading ? "Logging in…" : "Login"}</Button>
           </form>
-          <p className="text-sm text-muted">New to ChefConnect? <Link to="/signup" className="text-accent underline">Sign up</Link></p>
+          <p className="text-sm text-muted">New to ChefConnect? <Link to={"/signup" + intent.suffix} className="text-accent underline">Sign up</Link></p>
           <Link to="/admin-login" className="justify-self-start text-sm text-primary underline">Admin login</Link>
         </div>
       </Card>

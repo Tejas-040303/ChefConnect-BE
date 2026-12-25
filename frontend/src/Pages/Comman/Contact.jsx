@@ -1,17 +1,11 @@
-import React from 'react';
-import ContactUs from "../../Components/Comman/Contact/ContactUs";
-
-function Contact() {
-  return (
-    <section className="py-6 pb-14 bg-orange-100">
-      <div className="container mx-auto px-4">
-        <h2 className="text-center mb-4 text-orange-500 font-bold text-3xl sm:text-4xl">
-          Contact Us
-        </h2>
-        <ContactUs />
-      </div>
-    </section>
-  );
+import PublicForm from '../../Components/Comman/PublicForm';
+import { Card } from '../../ui';
+export default function Contact() {
+  return <main className="cc-shell cc-public cc-contact">
+    <div><p className="cc-kicker">Contact</p><h1>Get in <em>touch.</em></h1>
+      <p className="cc-lead">Ask about a booking, joining as a chef or using your account.</p>
+      <p className="cc-caption">For booking questions, include your order number. Keep passwords and payment details private.</p>
+    </div>
+    <Card><PublicForm /></Card>
+  </main>;
 }
-
-export default Contact;

@@ -3,12 +3,12 @@ import React, { useState } from "react";
 import Select from "react-select";
 import { FaRupeeSign } from "react-icons/fa";
 
-function SidePanel({ onFilterChange }) {
+function SidePanel({ onFilterChange, initialCuisine }) {
   const [filters, setFilters] = useState({
     rating: "",
     priceRange: [0, 1000],
     location: "",
-    specialties: [],
+    specialties: initialCuisine ? [initialCuisine] : [],
     dietaryPreferences: [],
     allergies: [],
   });

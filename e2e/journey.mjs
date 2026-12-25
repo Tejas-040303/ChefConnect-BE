@@ -50,6 +50,46 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap })
   }
   const users = db.collection("users");
   const orders = db.collection("orders");
+  step("Public • mobile navigation and chef discovery handoff", async () => {
+    const original = await customer.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    try {
+      await customer.setViewportSize({ width: 360, height: 740 });
+      await customer.goto("/");
+      await button(customer, "Menu");
+      await customer.getByRole("navigation", { name: "Main" }).getByText("About").click();
+      await customer.getByText("Meet Our Team").waitFor();
+      await button(customer, "Menu");
+      await customer.getByRole("navigation", { name: "Main" }).getByText("Premium").click();
+      await text(customer, "Silver").waitFor();
+      await customer.goto("/");
+      await text(customer, "Explore chefs").click();
+      await text(customer, "Indian").click();
+      await customer.waitForURL("**/login?cuisine=Indian");
+      assert.equal(await customer.getByLabel("Account type").inputValue(), "Customer");
+      await customer.locator("main").getByText("Sign up", { exact: true }).click();
+      await customer.waitForURL("**/signup?cuisine=Indian");
+      assert.equal(await customer.locator("[name=role]").inputValue(), "Customer");
+      await customer.goto("/signup?role=Chef");
+      await customer.locator("[name=location]").waitFor();
+    } finally {
+      await customer.setViewportSize(original);
+    }
+  });
+  step("Public • send a support enquiry and submit platform feedback", async () => {
+    const identity = { name: "Demo guest", email: accounts.Customer.email };
+    await customer.goto("/contact");
+    await fields(customer, { ...identity, phone: "9876543210", subject: "Menus", query: "Where can I see menus?" });
+    await save(customer, "/contact/queries");
+    await customer.getByText(/Your message has been sent/).waitFor();
+    await customer.goto("/");
+    await button(customer, "Leave a review");
+    await fields(customer, { ...identity, review: "The booking process was clear." });
+    await customer.getByLabel("Rating", { exact: true }).selectOption("5");
+    await save(customer, "/comman/userreviews");
+    await customer.getByText(/Thank you for reviewing/).waitFor();
+    const publicReviews = await customer.request.get(api + "/comman/userreviews");
+    assert.ok((await publicReviews.json()).every(entry => !("email" in entry)));
+  });
   for (const [role, p] of [
     ["Customer", customer],
     ["Chef", chef],

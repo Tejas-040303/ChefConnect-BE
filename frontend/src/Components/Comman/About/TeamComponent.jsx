@@ -9,10 +9,10 @@ function TeamComponent({ pngPath, Name, Designation }) {
       <img
         src={pngPath || defaultImage}
         alt={`${Name} - ${Designation}`}
-        className="w-48 h-48 mx-auto mb-4 rounded-full object-cover border-2 border-orange-500"
+        className="w-36 h-36 mx-auto mb-4 rounded-full object-cover border-2 border-orange-500"
       />
       <h3 className="text-xl font-semibold text-gray-800">{Name}</h3>
-      <h5 className="text-sm text-gray-600">{Designation}</h5>
+      <p className="text-sm text-gray-600">{Designation}</p>
     </div>
   );
 }

@@ -1,0 +1,83 @@
+.cc-shell { width: min(1200px, 89%); margin-inline: auto; }
+.cc-public-header { background: var(--cc-canvas); border-bottom: 1px solid var(--cc-line); }
+.cc-bar, .cc-bar nav, .cc-account, .cc-actions, .cc-section-title, .cc-invite, .cc-public-footer .cc-shell, .cc-public-footer nav, .cc-feedback {
+  display: flex; align-items: center; gap: clamp(1rem, 2.4vw, 2.25rem);
+}
+.cc-bar { min-height: 84px; justify-content: space-between; position: relative; }
+.cc-brand { display: inline-flex; align-items: center; gap: 8px; font: bold 1.7rem var(--cc-display); letter-spacing: -.055em; color: var(--cc-primary); }
+.cc-bar nav { flex: 1; justify-content: center; font-size: var(--cc-small); font-weight: 600; }
+.cc-bar nav > a { padding-block: 10px; }
+.cc-bar nav > a.active { text-decoration: underline; text-underline-offset: 7px; color: var(--cc-accent); }
+.cc-bar nav > a:hover, .cc-public-footer nav a:hover { color: var(--cc-accent); }
+.cc-account { margin-left: auto; }
+.cc-brand { margin-right: auto; }
+.cc-bar nav:before { content: ''; margin-left: auto; }
+.cc-menu { display: none; }
+:is(.cc-public,.cc-public-header,.cc-public-footer) :is(a,button):focus-visible {
+  outline: 3px solid var(--cc-accent); outline-offset: 4px;
+}
+.cc-public .cc-button, .cc-bar .cc-button { border-radius: 100px; padding-inline: 1.45rem; }
+.cc-public .cc-button { min-height: 52px; }
+.cc-bar .cc-button { font-size: var(--cc-small); }
+.cc-hero, .cc-contact { display: grid; grid-template-columns: 45fr 55fr; align-items: center; gap: 5%; padding-block: clamp(3rem, 5vw, 5rem); }
+.cc-hero figure { position: relative; }
+.cc-hero img, .cc-photo { width: 100%; aspect-ratio: 1.23; object-fit: cover; border-radius: var(--cc-panel-radius); }
+.cc-seal { position: absolute; left: -42px; bottom: 7%; display: grid; place-items: center; width: 110px; aspect-ratio: 1; border-radius: 50%; background: var(--cc-accent); color: var(--cc-on-brand); border: 4px solid var(--cc-canvas); }
+.cc-seal svg { grid-area: 1/1; }
+.cc-seal svg:first-child { width: 100%; fill: currentColor; font: bold 9px var(--cc-body); letter-spacing: 1.7px; transform: rotate(-36deg); }
+.cc-kicker { display: flex; align-items: center; gap: .8rem; color: var(--cc-accent); font-size: .74rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; margin-bottom: 1.4rem; }
+.cc-kicker:before { content: ''; width: 2rem; height: 2px; background: currentColor; }
+.cc-public :is(h1,h2,h3), .cc-cuisine span { font-family: var(--cc-display); font-weight: 500; color: var(--cc-primary); line-height: 1.04; letter-spacing: -.045em; }
+.cc-public h1 { font-size: clamp(3rem, 5.85vw, 5.1rem); }
+.cc-public em { color: var(--cc-accent); }
+.cc-public h2 { font-size: clamp(2rem, 3.2vw, 3rem); }
+.cc-public h3, .cc-cuisine span { font-size: 1.75rem; }
+.cc-lead { max-width: 42ch; font-size: clamp(1rem, 1.35vw, 1.15rem); color: var(--cc-muted); line-height: 1.65; margin-block: 1.4rem 2rem; }
+.cc-under { display: inline-flex; align-items: center; gap: .5rem; color: var(--cc-primary); font-weight: 600; border-bottom: 1px solid; padding-block: .3rem; }
+.cc-under:hover, .cc-cuisine:hover span { color: var(--cc-accent); }
+.cc-section { padding-block: clamp(2.4rem, 4vw, 4rem); border-top: 1px solid var(--cc-line); }
+.cc-section-title, .cc-invite, .cc-public-footer .cc-shell { justify-content: space-between; }
+.cc-three { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(1rem, 2vw, 2rem); margin-top: 2rem; }
+.cc-cuisine div { background: url('./assets/cuisines.webp') no-repeat; background-size: 300% auto; aspect-ratio: 1.65; border-radius: var(--cc-panel-radius); }
+.cc-cuisine span { display: flex; align-items: center; justify-content: space-between; margin-top: 1rem; }
+.cc-caption, .cc-three p, .cc-feedback { color: var(--cc-muted); line-height: 1.65; }
+.cc-caption { margin-top: 1.5rem; font-size: var(--cc-small); }
+.cc-three li svg, .cc-plans strong { color: var(--cc-accent); }
+.cc-three li h3, .cc-plans h2 { margin-block: 1.2rem .7rem; }
+.cc-invite { padding: clamp(2rem,4vw,4rem); border-radius: var(--cc-panel-radius); background: var(--cc-primary); }
+.cc-invite h2 { color: var(--cc-on-brand); }
+.cc-feedback { justify-content: center; padding-block: 3rem; }
+.cc-public-footer { background: var(--cc-surface); border-top: 1px solid var(--cc-line); padding-block: 2.5rem; }
+.cc-public-footer .cc-shell, .cc-public-footer nav, .cc-actions { flex-wrap: wrap; font-size: var(--cc-small); }
+.cc-contact { align-items: start; }
+.cc-contact > div:first-child { padding-top: 2rem; }
+.cc-contact .cc-lead { max-width: 36ch; }
+.cc-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--cc-gap); align-items: start; }
+.cc-plans { padding-block: 5rem; }
+.cc-plans .cc-lead { max-width: 60ch; }
+.cc-plans .cc-card { display: flex; flex-direction: column; align-items: start; }
+.cc-plans .cc-under { margin-top: auto; }
+.cc-plans .cc-three p { margin-bottom: 2rem; }
+@media (max-width: 900px) {
+  .cc-menu { display: grid; place-items: center; width: 44px; height: 44px; }
+  .cc-bar { min-height: 70px; flex-wrap: wrap; gap: 0; }
+  .cc-bar nav { display: none; }
+  .cc-bar nav[data-open="true"] { display: flex; flex: 0 0 100%; flex-direction: column; gap: .35rem; padding-bottom: 1.25rem; }
+  .cc-account { margin: .75rem 0 0; }
+  .cc-seal { width: 86px; left: -24px; }
+  .cc-hero img { aspect-ratio: .92; }
+  .cc-pair { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .cc-hero, .cc-contact, .cc-three { grid-template-columns: 1fr; gap: 2rem; }
+  .cc-hero, .cc-contact, .cc-plans { padding-block: 2.5rem; }
+  .cc-contact > div:first-child { padding-top: 0; }
+  .cc-public h1 { font-size: clamp(2.55rem, 11.8vw, 4.6rem); }
+  .cc-hero img { aspect-ratio: 1.32; }
+  .cc-seal { left: auto; right: 12px; bottom: -18px; }
+  .cc-invite, .cc-feedback, .cc-public-footer .cc-shell { flex-direction: column; align-items: flex-start; }
+  .cc-section-title { flex-wrap: wrap; }
+  .cc-section-title .cc-under { font-size: var(--cc-small); }
+  .cc-three { margin-top: 1.5rem; }
+  .cc-brand { font-size: 1.5rem; }
+}

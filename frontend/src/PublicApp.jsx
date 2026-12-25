@@ -1,3 +1,4 @@
+import './public.css';
 import React from "react";
 import { Routes, Route } from "react-router-dom";
 

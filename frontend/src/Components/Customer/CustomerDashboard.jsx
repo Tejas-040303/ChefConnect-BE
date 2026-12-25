@@ -1,3 +1,5 @@
+import { discovery } from "../../discovery";
+import { useLocation } from "react-router-dom";
 import palette from '../../../theme.json';
 import React, { useState, useEffect } from "react";
 import SidePanel from "./SidePannel";
@@ -10,7 +12,8 @@ import { GiCupcake, GiFrenchFries, GiNoodles } from "react-icons/gi";
 function DashBoard() {
   const [currentView, setCurrentView] = useState("default");
   const [foodIcons, setFoodIcons] = useState([]);
-  const [appliedFilters, setAppliedFilters] = useState({});
+  const { cuisine } = discovery(useLocation().search);
+  const [appliedFilters, setAppliedFilters] = useState(() => cuisine ? { specialties: [cuisine] } : {});
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
@@ -81,7 +84,7 @@ function DashBoard() {
         <div className="grid grid-cols-4 gap-6 h-full">
           {/* Side Panel */}
           <div className="col-span-1 overflow-y-auto">
-            <SidePanel
+            <SidePanel initialCuisine={cuisine}
               onFilterChange={(filters) => setAppliedFilters(filters)}
             />
           </div>
