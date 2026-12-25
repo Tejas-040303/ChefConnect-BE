@@ -1,5 +1,6 @@
 import { logout as handleLogout } from '../../contexts/AuthContext';
 import React, { useState, useEffect } from "react";
+import { ChefHat, ChevronLeft } from 'lucide-react';
 import { NavLink } from "react-router-dom";
 import {
   MdHome,
@@ -42,12 +43,15 @@ export default function LeftNavBar() {
   return <nav className="chef-sidebar" aria-label="Chef" data-collapsed={collapsed}
     onKeyDown={event => { if (event.key === 'Escape') setCollapsed(true); }}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) closeOnMobile(); }}>
-    <button className="chef-toggle" aria-label="Toggle sidebar" aria-expanded={!collapsed}
-      aria-controls="chef-links" onClick={() => setCollapsed(value => !value)}>
-      {collapsed ? '›' : '‹'}
-    </button>
+    <div className="chef-sidebar-head">
+      {!collapsed && <span><ChefHat aria-hidden="true" />ChefConnect</span>}
+      <button className="chef-toggle" aria-label="Toggle sidebar" aria-expanded={!collapsed}
+        aria-controls="chef-links" onClick={() => setCollapsed(value => !value)}>
+        {collapsed ? '›' : <ChevronLeft aria-hidden="true" />}
+      </button>
+    </div>
     <ul id="chef-links">
-      {navItems.map(({ path, label, icon: Icon }) => <li key={path}>
+      {navItems.map(({ path, label, icon: Icon }) => <li key={path} className={path === "/chef/profile" ? "chef-account-start" : undefined}>
         <NavLink to={path} end aria-label={label} title={label} onClick={closeOnMobile}>
           <Icon aria-hidden="true" /><span>{label}</span>
         </NavLink>

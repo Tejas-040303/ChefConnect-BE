@@ -42,7 +42,7 @@
 /* Reserve space for the chef sidebar instead of the customer dock. */
 html:has(.cc-chef) { scroll-padding-block: 1rem; }
 .cc-customer.cc-chef {
-  --rail: 16rem;
+  --rail: 14rem;
   --customer-header: 0rem;
   padding: 0 0 0 var(--rail);
 }
@@ -81,12 +81,44 @@ html:has(.cc-chef) { scroll-padding-block: 1rem; }
 .chef-sidebar :is(a, button):hover { background: color-mix(in srgb, currentColor 14%, transparent); }
 .chef-sidebar a.active { background: var(--cc-canvas); color: var(--cc-primary); }
 .cc-chef .chef-sidebar :focus-visible { outline-color: var(--cc-on-brand); }
+.chef-sidebar-head { display: flex; align-items: center; justify-content: space-between; }
+.chef-sidebar-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  margin-left: .45rem;
+  font: bold 1.3rem var(--cc-display);
+  letter-spacing: -.045em;
+}
+.chef-sidebar[data-collapsed=false] {
+  --divider: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  gap: .75rem;
+  padding: .75rem;
+}
+.chef-sidebar[data-collapsed=false] .chef-sidebar-head {
+  border-bottom: var(--divider);
+  padding-bottom: .55rem;
+}
+.chef-sidebar[data-collapsed=false] ul { gap: .25rem; }
+.chef-sidebar[data-collapsed=false] :is(a, button) {
+  gap: .8rem;
+  font-size: .95rem;
+  font-weight: 500;
+  padding-inline: .75rem;
+}
+.chef-sidebar[data-collapsed=false] .chef-toggle { padding: 0; }
+.chef-sidebar[data-collapsed=false] svg { font-size: 1.25rem; }
+.chef-sidebar[data-collapsed=false] .chef-account-start {
+  margin-top: .5rem;
+  padding-top: .75rem;
+  border-top: var(--divider);
+}
 .chef-sidebar[data-collapsed=true] span { display: none; }
 .chef-sidebar[data-collapsed=true] :is(a, button) { justify-content: center; padding: 0; width: 100%; }
 @media (max-width: 60rem) {
   .cc-customer.cc-chef { --rail: 3.5rem; }
   .chef-sidebar { padding: .35rem; }
-  .chef-sidebar[data-collapsed=false] { width: min(16rem, 88vw); box-shadow: var(--cc-elevation); }
+  .chef-sidebar[data-collapsed=false] { width: min(14rem, 88vw); box-shadow: var(--cc-elevation); }
 }
 @media (max-width: 68rem) {
   .kitchen-columns { grid-template-columns: minmax(0, 1fr); }
