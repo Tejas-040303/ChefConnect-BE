@@ -1,35 +1,51 @@
 import { useRef, useState } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
-import { ChefHat, LogOut, Menu, X } from 'lucide-react';
+import { CalendarDays, ChefHat, CircleUserRound, House, LogOut, Menu, MessagesSquare, Search, X } from 'lucide-react';
 import { logout } from '../../contexts/AuthContext';
 
 const destinations = [
-  ['', 'Home'], ['dashboard', 'Find chefs'], ['bookings', 'Bookings'],
-  ['order-history', 'History'], ['chat', 'Community'], ['profile', 'Profile'], ['settings', 'Settings'],
+  ['', 'Home', House], ['dashboard', 'Chefs', Search], ['bookings', 'Bookings', CalendarDays],
+  ['chat', 'Chat', MessagesSquare], ['profile', 'Profile', CircleUserRound],
 ];
 
 export default function CustomerNav() {
-  const location = useLocation();
-  const [openedAt, setOpenedAt] = useState(null);
-  const open = openedAt === location.key;
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
   const toggle = useRef(null);
-  return <header className="buyer-header" onKeyDown={event => {
-    if (open && event.key === 'Escape') {
-      setOpenedAt(null);
-      toggle.current.focus();
-    }
-  }}>
-    <div className="cc-shell buyer-bar">
-      <Link className="cc-brand" to="/customer/"><ChefHat size={30} />ChefConnect</Link>
-      <button className="buyer-toggle" ref={toggle} aria-label="Customer menu" aria-expanded={open}
-        aria-controls="customer-links" onClick={() => setOpenedAt(open ? null : location.key)}>
-        {open ? <X /> : <Menu />}
-      </button>
-      <nav id="customer-links" aria-label="Customer" data-open={open} onClick={() => setOpenedAt(null)}>
-        {destinations.map(([route, label]) =>
-          <NavLink key={label} end to={'/customer/' + route}>{label}</NavLink>)}
-        <button onClick={logout}><LogOut size={17} />Logout</button>
-      </nav>
-    </div>
-  </header>;
+  const section = pathname.toLowerCase().split('/')[2] || '';
+  const active = ['chefcompletedetails', 'bookthischef'].includes(section) ? 'dashboard'
+    : ['booking', 'booking-confirmation', 'payment'].includes(section) ? 'bookings' : section;
+
+  return <>
+    <header className="buyer-header" onKeyDown={event => {
+      if (open && event.key === 'Escape') {
+        setOpen(false);
+        toggle.current.focus();
+      }
+    }}>
+      <div className="cc-shell buyer-bar">
+        <Link className="cc-brand" to="/customer/"><ChefHat size={30} />ChefConnect</Link>
+        <div onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        }}>
+          <button className="buyer-toggle" ref={toggle} aria-label="Customer menu" aria-expanded={open}
+            aria-controls="customer-links" onClick={() => setOpen(!open)}>
+            {open ? <X /> : <Menu />}
+          </button>
+          <nav id="customer-links" aria-label="Account" hidden={!open} onClick={() => setOpen(false)}>
+            <NavLink to="/customer/order-history">History</NavLink>
+            <NavLink to="/customer/settings">Settings</NavLink>
+            <button onClick={logout}><LogOut size={17} />Logout</button>
+          </nav>
+        </div>
+      </div>
+    </header>
+    <nav className="buyer-dock" aria-label="Customer">
+      {destinations.map(([route, label, Icon]) =>
+        <Link key={label} to={'/customer/' + route} aria-current={active === route ? 'page' : undefined}
+          onClick={() => setOpen(false)}>
+          <Icon size={22} aria-hidden="true" />{label}
+        </Link>)}
+    </nav>
+  </>;
 }

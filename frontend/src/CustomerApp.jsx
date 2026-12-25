@@ -1,6 +1,5 @@
 import React from "react";
-import { Routes, Route } from "react-router-dom";
-import CustomerProfile from "./Components/Customer/CustomerProfile";
+import { Routes, Route, Navigate } from "react-router-dom";
 import CustomerHome from "./Pages/Customer/CustomerHome";
 
 function CustomerApp() {
@@ -8,7 +7,7 @@ function CustomerApp() {
     <>
       <Routes>
         <Route path="/*" element={<CustomerHome />} />
-        <Route path="/customer-profile" element={<CustomerProfile />} />
+        <Route path="/customer-profile" element={<Navigate to="/customer/profile" replace />} />
       </Routes>
     </>
   );

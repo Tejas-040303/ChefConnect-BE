@@ -379,6 +379,25 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     await admin.goto("/admin/track-user");
     await admin.waitForURL("**/admin-login");
   });
+  step("Customer • fixed navigation on phone, tablet and desktop", async () => {
+    const original = await customer.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    try {
+      await customer.goto("/customer/");
+      const dock = customer.getByRole("navigation", { name: "Customer" });
+      await dock.waitFor();
+      assert.deepEqual(await dock.getByRole("link").allTextContents(), ["Home", "Chefs", "Bookings", "Chat", "Profile"]);
+      for (const width of [320, 440, 820, 1440]) {
+        await customer.setViewportSize({ width, height: 740 });
+        await customer.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+        assert.ok(await dock.evaluate(el => getComputedStyle(el).position === "fixed" &&
+          Math.abs(el.getBoundingClientRect().bottom - innerHeight) < 1 &&
+          document.documentElement.scrollWidth <= innerWidth &&
+          document.querySelector("main").getBoundingClientRect().bottom <= el.getBoundingClientRect().top + 1));
+      }
+    } finally {
+      await customer.setViewportSize(original);
+    }
+  });
   step("Customer • mobile navigation, cuisine, search and reset", async () => {
     const original = await customer.evaluate(() => ({ width: innerWidth, height: innerHeight }));
     try {
@@ -388,7 +407,6 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
       await customer.getByRole("link", { name: "Settings" }).click();
       await button(customer, "Request Deletion");
       await button(customer, "Cancel");
-      await button(customer, "Customer menu");
       await customer.getByRole("link", { name: "Home" }).click();
       await text(customer, "Indian").click();
       assert.equal(await customer.getByRole("button", { name: "Indian" }).getAttribute("aria-pressed"), "true");
