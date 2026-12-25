@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
-import { CalendarDays, ChefHat, CircleUserRound, House, LogOut, Menu, MessagesSquare, Search, X } from 'lucide-react';
+import { CalendarDays, ChefHat, CircleUserRound, History, House, LogOut, Menu, MessagesSquare, Search, Settings, X } from 'lucide-react';
 import { logout } from '../../contexts/AuthContext';
 
 const destinations = [
   ['', 'Home', House], ['dashboard', 'Chefs', Search], ['bookings', 'Bookings', CalendarDays],
-  ['chat', 'Chat', MessagesSquare], ['profile', 'Profile', CircleUserRound],
+  ['order-history', 'History', History], ['chat', 'Chat', MessagesSquare], ['profile', 'Profile', CircleUserRound],
 ];
 
 export default function CustomerNav() {
@@ -32,9 +32,8 @@ export default function CustomerNav() {
             aria-controls="customer-links" onClick={() => setOpen(!open)}>
             {open ? <X /> : <Menu />}
           </button>
-          <nav id="customer-links" aria-label="Account" hidden={!open} onClick={() => setOpen(false)}>
-            <NavLink to="/customer/order-history">History</NavLink>
-            <NavLink to="/customer/settings">Settings</NavLink>
+          <nav id="customer-links" aria-label="Account" data-open={open} onClick={() => setOpen(false)}>
+            <NavLink to="/customer/settings"><Settings size={17} aria-hidden="true" />Settings</NavLink>
             <button onClick={logout}><LogOut size={17} />Logout</button>
           </nav>
         </div>

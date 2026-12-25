@@ -385,15 +385,27 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
       await customer.goto("/customer/");
       const dock = customer.getByRole("navigation", { name: "Customer" });
       await dock.waitFor();
-      assert.deepEqual(await dock.getByRole("link").allTextContents(), ["Home", "Chefs", "Bookings", "Chat", "Profile"]);
-      for (const width of [320, 440, 820, 1440]) {
+      assert.deepEqual(await dock.getByRole("link").allTextContents(), ["Home", "Chefs", "Bookings", "History", "Chat", "Profile"]);
+      for (const width of [320, 440, 820, 1088, 1089, 1440]) {
         await customer.setViewportSize({ width, height: 740 });
+        const menu = customer.getByRole("button", { name: "Customer menu" });
+        const account = customer.getByRole("navigation", { name: "Account" });
+        assert.equal(await menu.isVisible(), width <= 1088);
+        assert.equal(await account.isVisible(), width > 1088);
+        if (width <= 1088) await menu.click();
+        assert.ok(await account.getByRole("link", { name: "Settings" }).isVisible());
+        assert.ok(await account.getByRole("button", { name: "Logout" }).isVisible());
+        if (width <= 1088) await menu.press("Escape");
         await customer.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
         assert.ok(await dock.evaluate(el => getComputedStyle(el).position === "fixed" &&
           Math.abs(el.getBoundingClientRect().bottom - innerHeight) < 1 &&
           document.documentElement.scrollWidth <= innerWidth &&
           document.querySelector("main").getBoundingClientRect().bottom <= el.getBoundingClientRect().top + 1));
       }
+      const history = dock.getByRole("link", { name: "History" });
+      await history.click();
+      await customer.waitForURL("**/customer/order-history");
+      assert.equal(await history.getAttribute("aria-current"), "page");
     } finally {
       await customer.setViewportSize(original);
     }

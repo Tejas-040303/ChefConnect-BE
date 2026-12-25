@@ -32,14 +32,31 @@ html:has(.cc-customer) { scroll-padding-bottom: calc(5.5rem + env(safe-area-inse
   box-shadow: var(--cc-elevation);
   padding: .5rem;
 }
-.buyer-bar nav > * { display: flex; padding: .8rem; width: 100%; border-radius: var(--cc-radius); }
+.buyer-bar nav > * { display: flex; align-items: center; gap: .6rem; padding: .8rem; width: 100%; border-radius: var(--cc-radius); }
 .buyer-bar nav > :is(.active,:hover) { color: var(--cc-accent); background: var(--cc-canvas); }
+@media (max-width: 68rem) {
+  .buyer-bar nav[data-open=false] { display: none; }
+}
+@media (width > 68rem) {
+  .buyer-bar .buyer-toggle { display: none; }
+  .buyer-bar nav {
+    position: static;
+    display: flex;
+    width: auto;
+    border: 0;
+    box-shadow: none;
+    gap: .5rem;
+    font-size: var(--cc-small);
+    font-weight: 600;
+  }
+  .buyer-bar nav > * { width: auto; }
+}
 .buyer-dock {
   position: fixed;
   inset: auto 0 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 11rem));
+  grid-template-columns: repeat(6, minmax(0, 10rem));
   justify-content: center;
   padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: var(--cc-surface);
@@ -53,7 +70,7 @@ html:has(.cc-customer) { scroll-padding-bottom: calc(5.5rem + env(safe-area-inse
   gap: .3rem;
   min-height: var(--dock-height);
   color: var(--cc-muted);
-  font-size: clamp(.7rem, 2.8vw, .875rem);
+  font-size: clamp(.625rem, 3.1vw, .875rem);
   font-weight: 600;
 }
 .buyer-dock a:hover { background: var(--cc-canvas); }
