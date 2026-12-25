@@ -397,6 +397,8 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
         assert.ok(await account.getByRole("button", { name: "Logout" }).isVisible());
         if (width <= 1088) await menu.press("Escape");
         await customer.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+        assert.ok(await customer.locator(".buyer-header").evaluate(header =>
+          Math.abs(header.getBoundingClientRect().top) < 1));
         assert.ok(await dock.evaluate(el => getComputedStyle(el).position === "fixed" &&
           Math.abs(el.getBoundingClientRect().bottom - innerHeight) < 1 &&
           document.documentElement.scrollWidth <= innerWidth &&

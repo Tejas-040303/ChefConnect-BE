@@ -6,19 +6,29 @@
   overflow-wrap: anywhere;
 }
 .cc-customer :focus-visible { outline: 2px solid var(--cc-accent); outline-offset: 3px; }
-.buyer-header { border-bottom: 1px solid var(--cc-line); background: var(--cc-surface); }
+.buyer-header {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  border-bottom: 1px solid var(--cc-line);
+  background: var(--cc-surface);
+}
 .cc-customer {
   --dock-height: 4.5rem;
   --dock-space: calc(var(--dock-height) + env(safe-area-inset-bottom, 0px));
   padding-bottom: var(--dock-space);
 }
-html:has(.cc-customer) { scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
+html:has(.cc-customer) {
+  --customer-header: 4.5rem;
+  scroll-padding-top: calc(var(--customer-header) + 1rem);
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
 .buyer-bar, .buyer-bar button, .buyer-chips, .buyer-chef p {
   display: flex;
   align-items: center;
   gap: .6rem;
 }
-.buyer-bar { position: relative; justify-content: space-between; min-height: 4.5rem; }
+.buyer-bar { position: relative; justify-content: space-between; min-height: var(--customer-header); }
 .buyer-bar .buyer-toggle { justify-content: center; width: 44px; height: 44px; color: var(--cc-primary); }
 .buyer-bar nav {
   position: absolute;
@@ -120,4 +130,4 @@ html:has(.cc-customer) { scroll-padding-bottom: calc(5.5rem + env(safe-area-inse
 .buyer-settings { max-width: 42rem; margin: auto; padding-block: 2rem; }
 .buyer-settings .cc-heading { color: var(--cc-primary); }
 .buyer-settings h2 { font-size: 1.5rem; }
-.buyer-settings .cc-notice { position: sticky; top: 1rem; z-index: 1; }
+.buyer-settings .cc-notice { position: sticky; top: calc(var(--customer-header) + 1rem); z-index: 1; }
