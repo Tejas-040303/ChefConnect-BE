@@ -45,3 +45,11 @@ The About page retains the project team, the membership page identifies Silver a
 The six account routes share a responsive form and use the colours in `frontend/theme.json`. Desktop screens feature an AI-generated kitchen photograph. Small screens keep the form in view by omitting the photograph. Admin setup remains a direct route for first-time registration.
 
 Run `node e2e/check.mjs` from the repository root. The browser journey uses temporary accounts and simulated mail to reset the customer password by code and the chef password by link. Each signs in with a newly generated password. Admin registration also runs through the browser. Live email delivery needs a separate check.
+
+## Phase 2.5 customer experience
+
+[Desktop home](screens/customer-desktop.webp) · [Mobile home](screens/customer-mobile.webp)
+
+Customers can open bookings or browse by cuisine from Home. Find chefs searches names, cuisines and locations. The budget filters by the chef’s minimum order. Recommendations appear first among matching verified chefs. Filters stay in the URL when returning from a chef profile.
+
+The mobile menu includes account settings and logout. Admin login is available from the public login form. First-time admin setup remains at `/admin-signup` and closes once an admin exists.
