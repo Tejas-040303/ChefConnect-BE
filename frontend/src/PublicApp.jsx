@@ -6,12 +6,8 @@ import Home from "./Pages/Comman/Home";
 import About from "./Pages/Comman/About";
 import Premium from "./Pages/Comman/Premium";
 import Contact from "./Pages/Comman/Contact";
-import Signup from "./Pages/Comman/Signup";
-import Login from "./Pages/Comman/Login";
-import ForgotPassword from "./Pages/Comman/ForgotPassword";
-import PasswordReset from "./Pages/Comman/PasswordReset";
-import AdminSignup from "./Pages/Comman/AdminSignup";
-import AdminLogin from "./Pages/Comman/AdminLogin";
+import Account from "./Pages/Comman/Account";
+import Recovery from "./Pages/Comman/Recovery";
 import Navbar from "../src/Components/Comman/NavBar/Navbar";
 import Footer from "./Components/Comman/Footer/Footer";
 const PublicApp = () => {
@@ -23,12 +19,12 @@ const PublicApp = () => {
         <Route path="/about" element={<About/>}/>
         <Route path="/premium" element={<Premium />} />
         <Route path="/contact" element={<Contact />} />
-        <Route path="/signup" element={<Signup />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/reset-password/:token" element={<PasswordReset />} />
-        <Route path="/admin-signup" element={<AdminSignup />} />
-        <Route path="/admin-login" element={<AdminLogin />} />
+        <Route path="/signup" element={<Account signup />} />
+        <Route path="/login" element={<Account />} />
+        <Route path="/forgot-password" element={<Recovery />} />
+        <Route path="/reset-password/:token" element={<Recovery />} />
+        <Route path="/admin-signup" element={<Account admin signup />} />
+        <Route path="/admin-login" element={<Account admin />} />
       </Routes>
       <Footer/>
     </>

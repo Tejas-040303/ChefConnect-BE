@@ -21,7 +21,7 @@ async function save(p, path, action = () => submit(p)) {
   if (!path.startsWith("/auth/")) return r.json();
 }
 
-export function journey(customer, chef, admin, accounts, db, { api, bootstrap }) {
+export function journey(customer, chef, admin, accounts, db, { api, bootstrap, nextRecovery }) {
   const plan = [];
   const step = (title, action) => plan.push({ title, action });
   const updatedDishPrice = 240;
@@ -118,6 +118,29 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap })
       await p.goto(home);
       await p.waitForURL("**/login");
     });
+    step(role + " • recover by " + (role === "Chef" ? "email link" : "code"), async () => {
+      await p.goto("/forgot-password");
+      await p.selectOption("[name=role]", role);
+      await fields(p, { email: credentials.email });
+      const [mail] = await Promise.all([nextRecovery(), save(p, "/auth/forgot-password")]);
+      await p.locator("[name=otp]").waitFor();
+      if (role === "Chef") {
+        assert.ok(mail.token);
+        await p.goto("/reset-password/" + mail.token);
+      } else {
+        assert.ok(mail.otp);
+        await fields(p, { otp: mail.otp });
+        await save(p, "/auth/verify-otp");
+      }
+      const { password } = mail;
+      await fields(p, { password, confirmation: password + "x" });
+      await submit(p);
+      await text(p, "Passwords do not match.").waitFor();
+      await fields(p, { confirmation: password });
+      await save(p, "/auth/reset-password");
+      credentials.password = password;
+      await p.waitForURL("**/login");
+    });
     step(role + " • sign in from a clean session", async () => {
       await p.goto("/login");
       await p.getByLabel("Account type").selectOption(role);
@@ -138,11 +161,10 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap })
   step("Admin • create a disposable admin and sign in", async () => {
     buyer = await users.findOne({ role: "Customer" });
     cook = await users.findOne({ role: "Chef" });
-    const signup = await admin.request.post(api + "/admin/signup", {
-      headers: { "X-Admin-Request": "1" },
-      data: { ...accounts.Admin, passkey: bootstrap, name: "Admin Demo" },
-    });
-    assert.equal(signup.status(), 201);
+    await admin.goto("/admin-signup");
+    await fields(admin, { ...accounts.Admin, passkey: bootstrap, name: "Admin Demo" });
+    await save(admin, "/admin/signup");
+    await admin.waitForURL("**/admin-login");
     await admin.goto("/admin/track-user");
     await admin.waitForURL("**/admin-login");
     await fields(admin, accounts.Admin);

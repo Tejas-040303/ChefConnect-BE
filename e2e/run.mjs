@@ -20,6 +20,7 @@ if (!existsSync(resolve(build, "index.html")))
   throw Error("Run npm run build in frontend first.");
 const headless = process.argv.includes("--headless");
 const accounts = {};
+const recoverySecrets = new Set();
 console.log("Disposable local accounts only. Never enter a real password.");
 for (const role of ["Customer", "Chef"]) {
   const email = process.argv.includes("--generated")
@@ -161,6 +162,13 @@ try {
   }
   const plan = journey(...pages, accounts, mongoose.connection.db, {
     api: "http://127.0.0.1:" + apiPort, bootstrap,
+    nextRecovery: async () => {
+      const [mail] = await once(api, "message", { signal: AbortSignal.timeout(20000) });
+      const password = randomBytes(16).toString("hex") + "Aa!";
+      for (const value of [mail.token, mail.otp, password])
+        if (value) recoverySecrets.add(value);
+      return { ...mail, password };
+    },
   });
   for (const { title, action } of plan) {
     try {
@@ -185,6 +193,7 @@ try {
     if (location) failed.source = "journey.mjs:" + location[1];
   }
   let message = err.message.replaceAll(bootstrap, "[hidden]");
+  for (const value of recoverySecrets) message = message.replaceAll(value, "[hidden]");
   for (const account of Object.values(accounts))
     for (const value of Object.values(account))
       message = message.replaceAll(value, "[hidden]");

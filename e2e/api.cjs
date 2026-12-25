@@ -5,7 +5,20 @@ const backend = require("node:module").createRequire(
 backend("dotenv").config = () => ({ parsed: {} });
 const mail = backend("nodemailer");
 const createTransport = mail.createTransport.bind(mail);
-mail.createTransport = () => createTransport({ jsonTransport: true });
+mail.createTransport = () => {
+  const transport = createTransport({ jsonTransport: true });
+  const send = transport.sendMail.bind(transport);
+  transport.sendMail = async (message, ...args) => {
+    if (message.subject === "Password Reset Request") {
+      process.send({
+        otp: message.html.match(/\b\d{6}\b/)?.[0],
+        token: message.html.match(/reset-password\/([a-f0-9]{64})/)?.[1],
+      });
+    }
+    return send(message, ...args);
+  };
+  return transport;
+};
 // Exercise the real multipart handlers with an in-memory image provider.
 const { Writable } = require("node:stream");
 const cloud = backend("cloudinary").v2.uploader;

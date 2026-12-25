@@ -37,3 +37,11 @@ From the repository root, run `node --test e2e/theme.test.cjs` for a quick contr
 The public pages use an ivory canvas, dark green headings and terracotta accents. The food photographs are AI-generated examples and do not represent a specific chef’s menu. The homepage offers Indian, Italian and Chinese shortcuts plus access to all chefs. Choosing a cuisine carries it into customer discovery through login or signup. Chef profiles remain behind authentication.
 
 The About page retains the project team, the membership page identifies Silver and Gold as previews, and the Contact page submits enquiries to support. Platform reviews are separate from reviews of completed bookings. The public reviews endpoint omits email addresses.
+
+## Phase 2.4 account screens
+
+[Desktop sign in](screens/login-desktop.webp) · [Mobile chef signup](screens/signup-mobile.webp)
+
+The six account routes share a responsive form and use the colours in `frontend/theme.json`. Desktop screens feature an AI-generated kitchen photograph. Small screens keep the form in view by omitting the photograph. Admin setup remains a direct route for first-time registration.
+
+Run `node e2e/check.mjs` from the repository root. The browser journey uses temporary accounts and simulated mail to reset the customer password by code and the chef password by link. Each signs in with a newly generated password. Admin registration also runs through the browser. Live email delivery needs a separate check.
