@@ -52,4 +52,4 @@ Run `node e2e/check.mjs` from the repository root. The browser journey uses temp
 
 Customers can open bookings or browse by cuisine from Home. Find chefs searches names, cuisines and locations. The budget filters by the chef’s minimum order. Recommendations appear first among matching verified chefs. Filters stay in the URL when returning from a chef profile.
 
-Phase 2.5.1 keeps Home, Chefs, Bookings, Chat and Profile in a fixed bottom bar at every screen width. The header menu contains History, Settings and Logout. Admin login is available from the public login form. First-time admin setup remains at `/admin-signup` and closes once an admin exists.
+Phase 2.5.2 keeps Home, Chefs, Bookings, History, Chat and Profile in a fixed bottom bar at every screen width. Desktop headers show Settings and Logout directly. At 1088px and below, the header menu contains those two actions. Admin login is available from the public login form. First-time admin setup remains at `/admin-signup` and closes once an admin exists.
