@@ -48,8 +48,8 @@ Run `node e2e/check.mjs` from the repository root. The browser journey uses temp
 
 ## Phase 2.5 customer experience
 
-[Desktop home](screens/customer-desktop.webp) · [Mobile home](screens/customer-mobile.webp)
+[Desktop home](screens/customer-desktop.webp) · [Tablet home](screens/customer-tablet.webp) · [Mobile home](screens/customer-mobile.webp)
 
 Customers can open bookings or browse by cuisine from Home. Find chefs searches names, cuisines and locations. The budget filters by the chef’s minimum order. Recommendations appear first among matching verified chefs. Filters stay in the URL when returning from a chef profile.
 
-The mobile menu includes account settings and logout. Admin login is available from the public login form. First-time admin setup remains at `/admin-signup` and closes once an admin exists.
+Phase 2.5.1 keeps Home, Chefs, Bookings, Chat and Profile in a fixed bottom bar at every screen width. The header menu contains History, Settings and Logout. Admin login is available from the public login form. First-time admin setup remains at `/admin-signup` and closes once an admin exists.
