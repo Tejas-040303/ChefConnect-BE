@@ -264,7 +264,7 @@ const BookThisChef = () => {
         <div className="bg-white/50 rounded-2xl shadow-xl overflow-hidden">
           {}
           <div className="bg-amber-600 px-6 py-8 text-white">
-            <h2 className="cc-heading text-center">
+            <h2 className="cc-heading text-on-brand text-center">
               Book Chef {chef.name}
             </h2>
             <p className="text-center mt-2 text-amber-100">
