@@ -68,4 +68,10 @@ Chef navigation uses the original collapsible left sidebar. At 960px and below i
 
 ## Phase 2.7 admin overview
 
-The [desktop](screens/admin-desktop.webp) and [mobile](screens/admin-mobile.webp) previews use sample counts. Six links open the relevant management pages. Unanswered messages opens the Messages tab directly. The other links open the default lists. Refresh counts keeps the last successful values visible with a warning if the request fails.
+The [desktop](screens/admin-desktop.webp) and [mobile](screens/admin-mobile.webp) previews use sample counts. Six links open the relevant management pages. Unanswered messages opens the Messages tab directly. Awaiting verification shows only active chefs waiting for verification. The other links open the default lists. Refresh counts keeps the last successful values visible with a warning if the request fails.
+
+## Phase 2.7.2 management pages
+
+User management, orders, expenses, training, enquiries and complaints share table styles. At 760px and below each record becomes a labelled card with its actions below the details. Compare the [desktop table](screens/admin-users.webp) and [mobile cards](screens/admin-users-mobile.webp) using sample accounts.
+
+On Track User, clear **Awaiting verification** to return to all users. Search applies within the selected list.

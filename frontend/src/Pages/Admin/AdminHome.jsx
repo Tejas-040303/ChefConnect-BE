@@ -20,7 +20,7 @@ const sections = [
 ];
 
 const queues = [
-  ['awaitingVerification', 'Awaiting verification', 'track-user', BadgeCheck],
+  ['awaitingVerification', 'Awaiting verification', 'track-user?verification=pending', BadgeCheck],
   ['openComplaints', 'Open complaints', 'user-concerns', Inbox],
   ['unansweredMessages', 'Unanswered messages', 'user-concerns?tab=messages', MessagesSquare],
   ['openEnquiries', 'Open enquiries', 'queries', Mail],

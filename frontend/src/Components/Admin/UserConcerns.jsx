@@ -139,10 +139,10 @@ function UserConcerns() {
 
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="admin-work">
       {error && <button type="button" role="alert" onClick={() => setError('')}
         className="fixed top-3 right-3 z-[100] bg-white border p-3 text-red-700">{error} ×</button>}
-      <h1 className="text-2xl font-bold mb-6">User Concerns</h1>
+      <h1 className="cc-heading">Complaints and messages</h1>
       <div className="flex border-b mb-6">
         <button
           className={`px-4 py-2 font-medium ${activeTab === 'complaints' ? 'border-b-2 border-blue-500 text-blue-600' : 'text-gray-500'}`}
@@ -167,7 +167,7 @@ function UserConcerns() {
             </select>
           </div>
 
-          <div className="bg-white rounded-lg shadow overflow-hidden">
+          <div className="admin-table" role="region" aria-label="Complaints and messages records" tabIndex={0}>
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
@@ -182,21 +182,21 @@ function UserConcerns() {
                 {filteredComplaints.length > 0 ? (
                   filteredComplaints.map(complaint => (
                     <tr key={complaint._id}>
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td data-label="User" className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-medium text-gray-900">{complaint.user?.name}</div>
                         <div className="text-sm text-gray-500">{complaint.user?.email}</div>
                         <div className="text-sm text-gray-500">{complaint.user?.role}</div>
                       </td>
-                      <td className="px-6 py-4">
+                      <td data-label="Complaint" className="px-6 py-4">
                         <div className="text-sm text-gray-900 max-w-xs truncate">{complaint.complaint}</div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      <td data-label="Date" className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         {format(new Date(complaint.createdAt), 'MMM dd, yyyy')}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td data-label="Status" className="px-6 py-4 whitespace-nowrap">
                         {renderStatusBadge(complaint.status)}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                      <td data-label="Actions" className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                         <button
                           onClick={() => setSelectedComplaint(complaint)}
                           className="text-blue-600 hover:text-blue-900 mr-3">View</button>
@@ -341,7 +341,7 @@ function UserConcerns() {
             </select>
           </div>
 
-          <div className="bg-white rounded-lg shadow overflow-hidden">
+          <div className="admin-table" role="region" aria-label="Complaints and messages records" tabIndex={0}>
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
@@ -356,18 +356,18 @@ function UserConcerns() {
                 {filteredMessages.length > 0 ? (
                   filteredMessages.map(message => (
                     <tr key={message._id}>
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td data-label="User" className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-medium text-gray-900">{message.user?.name}</div>
                         <div className="text-sm text-gray-500">{message.user?.email}</div>
                         <div className="text-sm text-gray-500">{message.user?.role}</div>
                       </td>
-                      <td className="px-6 py-4">
+                      <td data-label="Message" className="px-6 py-4">
                         <div className="text-sm text-gray-900 max-w-xs truncate">{message.message}</div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      <td data-label="Date" className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         {format(new Date(message.createdAt), 'MMM dd, yyyy')}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td data-label="Status" className="px-6 py-4 whitespace-nowrap">
                         <span className={`px-2 py-1 text-xs rounded-full ${
                           message.replied || message.isReply
                             ? 'bg-green-100 text-green-800'
@@ -376,7 +376,7 @@ function UserConcerns() {
                           {message.replied || message.isReply ? 'Replied' : 'Pending'}
                         </span>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                      <td data-label="Actions" className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                         <button
                           onClick={() => setSelectedMessage(message)}
                           className="text-blue-600 hover:text-blue-900">

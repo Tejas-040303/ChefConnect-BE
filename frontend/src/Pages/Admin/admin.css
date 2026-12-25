@@ -44,3 +44,108 @@
   .ops-grid strong, .ops-grid svg:last-child { grid-area:auto; font-size:1.3rem; }
   .ops dl div { display:flex; align-items:center; justify-content:space-between; }
 }
+
+/* Management pages share the overview palette and keep wide records local. */
+.admin-work h1.cc-heading {
+  color: var(--cc-primary);
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  line-height: 1.12;
+  margin-bottom: 1.6rem;
+}
+.admin-work h2 { color: var(--cc-primary); }
+.admin-work .grid > *, .admin-work .flex > * { min-width: 0; }
+.admin-work .bg-white { background: var(--cc-surface); }
+.admin-work :is(.shadow, .shadow-md), .admin-table, .admin-search {
+  background: var(--cc-surface);
+  border: 1px solid var(--cc-line);
+  border-radius: 1rem;
+  box-shadow: none;
+}
+.admin-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  margin-bottom: 1.25rem;
+}
+.admin-search label { display: flex; align-items: center; gap: .6rem; color: var(--cc-primary); font-weight: 600; }
+.admin-search .relative { flex: 1 1 20rem; min-width: 0; }
+.admin-work :is(input, select, textarea) {
+  max-width: 100%;
+  accent-color: var(--cc-primary);
+  border-color: var(--cc-line);
+  border-radius: .6rem;
+}
+.admin-work :focus-visible { outline: 2px solid var(--cc-accent); outline-offset: 2px; }
+.admin-work button { font-weight: 600; min-height: 2.5rem; }
+.admin-work button:disabled { opacity: .6; }
+.admin-work :is(.bg-blue-500, .bg-blue-600, .bg-blue-700, button.bg-yellow-500, button.bg-purple-500) {
+  background: var(--cc-primary); color: var(--cc-on-brand);
+}
+.admin-work button:enabled:hover { filter: brightness(.9); }
+.admin-work :is(.text-blue-500, .text-blue-600, .text-blue-700, .text-blue-800) { color: var(--cc-primary); }
+.admin-work .border-blue-500 { border-color: var(--cc-primary); }
+.admin-table { overflow-x: auto; max-width: 100%; }
+.admin-table table { border: 0; font-variant-numeric: tabular-nums; }
+.admin-table th {
+  background: color-mix(in srgb, var(--cc-primary) 7%, var(--cc-surface));
+  color: var(--cc-primary);
+  font-weight: 700;
+  letter-spacing: .07em;
+  padding: 1rem;
+}
+.admin-table td { padding: .9rem 1rem; border-color: var(--cc-line); }
+.admin-table tbody tr:hover { background: var(--cc-canvas); }
+@media (max-width: 650px) {
+  .admin-work .flex.justify-between { flex-wrap: wrap; gap: .75rem; }
+  .admin-work :is(th, td) { padding: .75rem; }
+  .admin-work .grid.grid-cols-1 { gap: .75rem; }
+}
+
+/* Keep column headers available to assistive technology in the card layout. */
+@media (max-width: 760px) {
+  .admin-table { background: transparent; border: none; overflow: visible; }
+  .admin-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .admin-table :is(table, tbody, tr, td) {
+    display: block;
+    width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .admin-table :is(table, tbody) { background: transparent; }
+  .admin-table tbody tr {
+    border: 1px solid var(--cc-line);
+    border-radius: .9rem;
+    background: var(--cc-surface);
+    padding: .5rem;
+    margin-bottom: .8rem;
+  }
+  .admin-table td[data-label] {
+    display: grid;
+    grid-template-columns: 32% minmax(0, 1fr);
+    gap: .5rem;
+    padding: .65rem;
+  }
+  .admin-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--cc-muted);
+    font-weight: 600;
+    font-size: .8rem;
+  }
+  .admin-table td[data-label] > * { grid-column: 2; min-width: 0; max-width: 100%; }
+  .admin-table td[data-label="Actions"], .admin-table td .flex {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+  }
+  .admin-table td[data-label="Actions"] { border-top: 1px solid var(--cc-line); }
+  .admin-table td[data-label="Actions"]::before { width: 100%; }
+  .admin-table td button { margin: 0; }
+}

@@ -89,8 +89,8 @@ function Queries() {
   if (error) return <div className="text-red-500 text-center py-8">{error}</div>;
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold mb-6">Customer Support Queries</h1>
+    <div className="admin-work">
+      <h1 className="cc-heading">Customer enquiries</h1>
       
       <div className="bg-white p-4 rounded-lg shadow-md mb-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -131,7 +131,7 @@ function Queries() {
         </div>
       </div>
       
-      <div className="bg-white rounded-lg shadow-md overflow-hidden">
+      <div className="admin-table" role="region" aria-label="Customer enquiries records" tabIndex={0}>
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
@@ -149,13 +149,13 @@ function Queries() {
             {filteredQueries.length > 0 ? (
               filteredQueries.map((query) => (
                 <tr key={query._id}>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{query.name}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{query.email}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{query.role}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{query.subject}</td>
-                  <td className="px-6 py-4 text-sm text-gray-900 max-w-xs truncate">{query.query}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{format(new Date(query.createdAt), 'MMM dd, yyyy')}</td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td data-label="Name" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{query.name}</td>
+                  <td data-label="Email" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{query.email}</td>
+                  <td data-label="Role" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{query.role}</td>
+                  <td data-label="Subject" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{query.subject}</td>
+                  <td data-label="Query" className="px-6 py-4 text-sm text-gray-900 max-w-xs truncate">{query.query}</td>
+                  <td data-label="Date" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{format(new Date(query.createdAt), 'MMM dd, yyyy')}</td>
+                  <td data-label="Status" className="px-6 py-4 whitespace-nowrap">
                     <span className={`px-2 py-1 text-xs rounded-full ${
                       query.status === 'Pending' ? 'bg-yellow-100 text-yellow-800' :
                       query.status === 'In Progress' ? 'bg-blue-100 text-blue-800' :
@@ -164,7 +164,7 @@ function Queries() {
                       {query.status}
                     </span>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                  <td data-label="Actions" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     <div className="flex space-x-2">
                       <select
                         value={query.status}

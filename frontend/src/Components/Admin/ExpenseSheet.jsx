@@ -325,8 +325,8 @@ function ExpenseSheet() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold mb-4">Expense Management Dashboard</h1>
+    <div className="admin-work">
+      <h1 className="cc-heading">Expenses and revenue</h1>
 
       {ordersSummary && (
         <div className="bg-white rounded-lg shadow p-6 mb-8">
@@ -358,7 +358,7 @@ function ExpenseSheet() {
       {ordersSummary && ordersSummary.ordersByChef && ordersSummary.ordersByChef.length > 0 && (
         <div className="bg-white rounded-lg shadow p-6 mb-8">
           <h2 className="text-lg font-medium mb-4">Top Chef Revenue Distribution</h2>
-          <div className="overflow-x-auto">
+          <div className="admin-table" role="region" aria-label="Expenses and revenue records" tabIndex={0}>
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
@@ -370,9 +370,9 @@ function ExpenseSheet() {
               <tbody className="bg-white divide-y divide-gray-200">
                 {ordersSummary.ordersByChef.map((chef) => (
                   <tr key={chef.chefId} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{chef.chefName || 'Unknown Chef'}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">&#8377;{chef.totalAmount?.toFixed(2) || 0}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">&#8377;{chef.chefShare?.toFixed(2) || 0}</td>
+                    <td data-label="Chef Name" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{chef.chefName || 'Unknown Chef'}</td>
+                    <td data-label="Total Orders" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">&#8377;{chef.totalAmount?.toFixed(2) || 0}</td>
+                    <td data-label="Chef Share (80%)" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">&#8377;{chef.chefShare?.toFixed(2) || 0}</td>
                   </tr>
                 ))}
               </tbody>
@@ -628,7 +628,7 @@ function ExpenseSheet() {
               No expenses found
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="admin-table" role="region" aria-label="Expenses and revenue records" tabIndex={0}>
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
@@ -658,27 +658,27 @@ function ExpenseSheet() {
                 <tbody className="bg-white divide-y divide-gray-200">
                   {expenses.map((expense) => (
                     <tr key={expense._id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      <td data-label="Expense ID" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         {expense.expenseId}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      <td data-label="Date" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         {new Date(expense.date).toLocaleDateString()}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      <td data-label="Type" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         {expense.expenseType}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      <td data-label="Amount" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         &#8377;{expense.totalAmount.toFixed(2)}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td data-label="Status" className="px-6 py-4 whitespace-nowrap">
                         <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full text-white ${getStatusBadgeColor(expense.approvalStatus)}`}>
                           {expense.approvalStatus}
                         </span>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      <td data-label="Notes" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         {expense.notes}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                      <td data-label="Actions" className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                         <div className="flex space-x-2">
                           <button
                             onClick={() => handleEditClick(expense)}

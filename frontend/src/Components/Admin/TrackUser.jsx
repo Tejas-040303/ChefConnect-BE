@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import React, { useEffect, useState } from "react";
 import adminApi from '../../adminApi';
 
@@ -15,7 +16,10 @@ function TrackUser() {
       .finally(() => setLoading(false));
   }, []);
 
+  const [params, setParams] = useSearchParams();
+  const pending = params.get("verification") === "pending";
   const filteredUsers = users.filter(user =>
+    (!pending || (user.role === "Chef" && user.status === "active" && user.isVerified === false)) &&
     [user.name, user.email, user.role, user.address, user.status].some(value =>
       String(value || '').toLowerCase().includes(searchQuery.trim().toLowerCase())));
 
@@ -36,37 +40,42 @@ function TrackUser() {
 
 
   return (
-    <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 bg-white shadow-md rounded-lg">
-      <h2 className="text-2xl font-bold mb-6 text-gray-800 border-b-2 border-gray-200 pb-2">
-        User Management
-      </h2>
+    <div className="admin-work">
+      <h1 className="cc-heading">User management</h1>
       {error && <p role="alert" className="text-red-700">{error}</p>}
-      <div className="relative mb-4">
-        <input
-          type="text"
-          placeholder="Search by name, role, email, or location..."
-          value={searchQuery}
-          onChange={event => setSearchQuery(event.target.value)}
-          className="w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 pl-10"
-        />
-        <span className="absolute left-3 top-2.5 text-gray-400">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="h-5 w-5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-            />
-          </svg>
-        </span>
+      <div className="admin-search">
+        <label>
+          <input type="checkbox" checked={pending}
+            onChange={event => setParams(event.target.checked ? { verification: "pending" } : {})} />
+          Awaiting verification
+        </label>
+        <div className="relative">
+          <input
+            type="text"
+            aria-label="Search users" placeholder="Search name, role, email or location"
+            value={searchQuery}
+            onChange={event => setSearchQuery(event.target.value)}
+            className="w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 pl-10"
+          />
+          <span className="absolute left-3 top-2.5 text-gray-400">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-5 w-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+              />
+            </svg>
+          </span>
+        </div>
       </div>
-      <div className="overflow-x-auto">
+      <div className="admin-table" role="region" aria-label="User management records" tabIndex={0}>
         <table className="min-w-full bg-white border border-gray-200 divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
@@ -92,16 +101,16 @@ function TrackUser() {
               filteredUsers.map((user, index) => (
                 <React.Fragment key={user._id}>
                   <tr className={index % 2 === 0 ? "bg-gray-50" : "bg-white"}>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td data-label="Name" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {user.name}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td data-label="Email" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {user.email}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td data-label="Role" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {user.role}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td data-label="Status" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       <div className="flex items-center space-x-2">
                         <span className="capitalize">{user.status}</span>
                         <span
@@ -126,7 +135,7 @@ function TrackUser() {
                         )}
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 space-x-2">
+                    <td data-label="Actions" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 space-x-2">
                       <button disabled={busy} className="px-3 py-1 border rounded-md"
                         onClick={() => update(user._id, user._id + '/status',
                           { status: user.status === 'active' ? 'suspended' : 'active' })}>

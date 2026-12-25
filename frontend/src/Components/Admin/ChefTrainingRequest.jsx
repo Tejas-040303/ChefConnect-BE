@@ -125,7 +125,7 @@ function ChefTrainingRequest() {
 
     if (loading) {
         return (
-            <div className="container mx-auto px-4 py-8">
+            <div className="admin-work">
                 <div className="flex justify-center items-center h-64">
                     <div className="animate-pulse flex flex-col items-center">
                         <div className="w-12 h-12 border-4 border-gray-200 border-t-amber-500 rounded-full animate-spin"></div>
@@ -138,7 +138,7 @@ function ChefTrainingRequest() {
 
     if (error) {
         return (
-            <div className="container mx-auto px-4 py-8">
+            <div className="admin-work">
                 <div className="bg-red-50 p-4 rounded-md border border-red-200">
                     <div className="flex">
                         <div className="flex-shrink-0">
@@ -163,14 +163,9 @@ function ChefTrainingRequest() {
     }
 
     return (
-        <div className="container mx-auto px-4 py-8">
-            <div className="bg-white shadow rounded-lg">
-                <div className="px-6 py-5 border-b border-gray-200">
-                    <h1 className="text-2xl font-bold text-gray-900">Chef Training Requests</h1>
-                    <p className="mt-1 text-sm text-gray-500">
-                        Manage all chef training requests. Review, approve, or reject requests.
-                    </p>
-                </div>
+        <div className="admin-work">
+            <h1 className="cc-heading">Chef training requests</h1>
+            <div>
 
                 {successMessage && (
                     <div className="mx-6 mt-4 bg-green-50 p-4 rounded-md border border-green-200">
@@ -191,7 +186,7 @@ function ChefTrainingRequest() {
                     </div>
                 )}
 
-                <div className="overflow-x-auto">
+                <div className="admin-table" role="region" aria-label="Chef training requests records" tabIndex={0}>
                     <table className="min-w-full divide-y divide-gray-200">
                         <thead className="bg-gray-50">
                             <tr>
@@ -249,13 +244,13 @@ function ChefTrainingRequest() {
                             ) : (
                                 trainingRequests.map(request => (
                                     <tr key={request._id}>
-                                        <td className="px-6 py-4 whitespace-nowrap">
+                                        <td data-label="Chef" className="px-6 py-4 whitespace-nowrap">
                                             <div className="flex flex-col">
                                                 <div className="text-sm font-medium text-gray-900">{request.chefName}</div>
                                                 <div className="text-sm text-gray-500">{request.chefEmail}</div>
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4">
+                                        <td data-label="Training Type" className="px-6 py-4">
                                             <div className="flex flex-col space-y-1">
                                                 {request.trainingOptions.map((option, index) => (
                                                     <span
@@ -267,10 +262,10 @@ function ChefTrainingRequest() {
                                                 ))}
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        <td data-label="Preferred Time" className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                             {request.preferredTimeSlot}
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap">
+                                        <td data-label="Status" className="px-6 py-4 whitespace-nowrap">
                                             <span
                                                 className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusBadgeColor(
                                                     request.status
@@ -279,13 +274,13 @@ function ChefTrainingRequest() {
                                                 {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
                                             </span>
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        <td data-label="Request Date" className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                             {formatDate(request.createdAt)}
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        <td data-label="Scheduled Date" className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                             {formatDate(request.scheduledDate)}
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                        <td data-label="Actions" className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                             {request.status === 'pending' && (
                                                 <button
                                                     onClick={() => handleSelectRequest(request)}

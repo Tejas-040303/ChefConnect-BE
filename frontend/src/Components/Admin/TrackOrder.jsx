@@ -136,8 +136,8 @@ function TrackOrder() {
   if (error) return <div className="text-red-500 text-center py-8">{error}</div>;
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold mb-6">Order Management</h1>
+    <div className="admin-work">
+      <h1 className="cc-heading">Order management</h1>
       
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
@@ -205,7 +205,7 @@ function TrackOrder() {
       </div>
       
       {/* Orders Table */}
-      <div className="bg-white rounded-lg shadow-md overflow-hidden">
+      <div className="admin-table" role="region" aria-label="Order management records" tabIndex={0}>
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
@@ -223,27 +223,27 @@ function TrackOrder() {
               orders.map((order) => (
                 <React.Fragment key={order._id}>
                   <tr>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td data-label="Order ID" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       #{order._id.slice(-6).toUpperCase()}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td data-label="Customer" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {order.customer?.name || "N/A"}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td data-label="Chef" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {order.chef?.name || "N/A"}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td data-label="Date" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {formatDate(order.selectedDate)}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td data-label="Status" className="px-6 py-4 whitespace-nowrap">
                       <span className={`px-2 py-1 text-xs rounded-full ${getStatusColorClass(order.status)}`}>
                         {order.status}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td data-label="Total" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {formatCurrency(order.total)}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 space-x-2">
+                    <td data-label="Actions" className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 space-x-2">
                       <button
                         onClick={() => setExpandedOrder(expandedOrder === order._id ? null : order._id)}
                         className="text-blue-600 hover:text-blue-800">

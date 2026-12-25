@@ -182,6 +182,11 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     await admin.getByRole("button", { name: "Messages", exact: true }).waitFor();
     await admin.getByRole("link", { name: "Overview", exact: true }).click();
     await admin.getByText(/^awaiting verification$/i).waitFor();
+    await admin.getByRole("link", { name: /Awaiting verification/i }).click();
+    const pending = admin.getByRole("checkbox", { name: "Awaiting verification" });
+    await pending.waitFor();
+    assert.ok(await pending.isChecked());
+    await pending.uncheck();
   });
   step("Admin • keyboard access, validation and mobile expense dialog", async () => {
     await text(admin, "Expense Sheet").click();
