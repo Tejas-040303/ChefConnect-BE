@@ -1,3 +1,5 @@
+import { apiOrigin } from '../apiOrigin';
+import { useAuth } from './AuthContext';
 import React, { createContext, useState, useEffect, useContext } from "react";
 import axios from "axios";
 import WebSocketService from './WebSocketService';
@@ -7,6 +9,7 @@ const OrderContext = createContext();
 export const useOrders = () => useContext(OrderContext);
 
 export const OrderProvider = ({ children }) => {
+  const { user, token } = useAuth();
   const [orders, setOrders] = useState([]);
   const [now, setNow] = useState(new Date());
   const [isConnected, setIsConnected] = useState(false);
@@ -16,22 +19,22 @@ export const OrderProvider = ({ children }) => {
 
   useEffect(() => {
     // Timer for countdown
-    const timer = setInterval(() => setNow(new Date()), 1000);
+    const timer = setInterval(() => {
+      setNow(new Date());
+      setOrders(prev => prev.some(o => Date.parse(o.timerExpiry) <= Date.now())
+        ? prev.filter(o => Date.parse(o.timerExpiry) > Date.now()) : prev);
+    }, 1000);
     return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      console.error("No token found");
-      return;
-    }
+    if (!token || user?.role !== 'Chef') return;
 
     // Fetch orders initially
     fetchOrders(token);
     
     // Connect to WebSocket
-    wsService.connect(token);
+
     
     // Initial connection status
     setIsConnected(wsService.getConnectionStatus());
@@ -42,6 +45,7 @@ export const OrderProvider = ({ children }) => {
     // Update connection status
     const connectionListener = (data) => {
       if (data.type === 'CONNECT') {
+        fetchOrders(token);
         setIsConnected(true);
       } else if (data.type === 'DISCONNECT' || data.type === 'ERROR') {
         setIsConnected(false);
@@ -53,9 +57,8 @@ export const OrderProvider = ({ children }) => {
     return () => {
       unsubscribe();
       connectionUnsubscribe();
-      // clearInterval(timer);
     };
-  }, []);
+  }, [user, token, wsService]);
   
   // WebSocket message handler for order-related messages
   const handleWebSocketMessage = (data) => {
@@ -75,7 +78,7 @@ export const OrderProvider = ({ children }) => {
 
   const fetchOrders = async (token) => {
     try {
-      const response = await axios.get("http://localhost:8080/chef/customerorder/", {
+      const response = await axios.get(apiOrigin + '/chef/customerorder/', {
         headers: { Authorization: `Bearer ${token}` },
       });
       
@@ -96,9 +99,9 @@ export const OrderProvider = ({ children }) => {
   const handleAccept = async (orderId) => {
     try {
       await axios.put(
-        `http://localhost:8080/chef/customerorder/accept/${orderId}`,
+        `${apiOrigin}/chef/customerorder/accept/${orderId}`,
         {},
-        { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+        { headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` } }
       );
       setOrders((prev) => prev.filter((order) => order._id !== orderId));
     } catch (error) {
@@ -109,9 +112,9 @@ export const OrderProvider = ({ children }) => {
   const handleReject = async (orderId) => {
     try {
       await axios.put(
-        `http://localhost:8080/chef/customerorder/reject/${orderId}`,
+        `${apiOrigin}/chef/customerorder/reject/${orderId}`,
         {},
-        { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+        { headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` } }
       );
       setOrders((prev) => prev.filter((order) => order._id !== orderId));
     } catch (error) {
@@ -124,10 +127,6 @@ export const OrderProvider = ({ children }) => {
     const difference = expiry - now;
     
     if (difference <= 0) {
-      // Remove expired orders automatically
-      setOrders(prev => prev.filter(order => 
-        order.timerExpiry !== timerExpiry
-      ));
       return "Expired";
     }
     

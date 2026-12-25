@@ -1,3 +1,5 @@
+import { apiOrigin } from '../../apiOrigin';
+import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import OrderItem from "./OrderItem"; // Import the separate OrderItem component
@@ -10,17 +12,18 @@ const Order = () => {
 
   const fetchOrders = async () => {
     try {
-      const token = localStorage.getItem("token");
+      const token = sessionStorage.getItem("token");
       if (!token) throw new Error("No token found");
 
       const response = await axios.get(
-        "http://localhost:8080/chef/chefsideorder/",
+        apiOrigin + '/chef/chefsideorder/',
         {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         }
       );
+      setError(null);
       setOrders(response.data.orders);
       setLoading(false);
     } catch (error) {
@@ -36,14 +39,17 @@ const Order = () => {
     fetchOrders();
     // Set up polling to refresh orders every 30 seconds
     const intervalId = setInterval(fetchOrders, 30000);
-    return () => clearInterval(intervalId);
+    const unsubscribe = live.addListener(data => {
+      if (['CONNECT', 'PAYMENT_NOTIFICATION', 'NEW_ORDER', 'ORDER_UPDATE'].includes(data.type)) fetchOrders();
+    });
+    return () => { unsubscribe(); clearInterval(intervalId); };
   }, []);
 
   const handleComplete = async (orderId) => {
     try {
-      const token = localStorage.getItem("token");
+      const token = sessionStorage.getItem("token");
       await axios.put(
-        `http://localhost:8080/chef/chefsideorder/complete/${orderId}`,
+        `${apiOrigin}/chef/chefsideorder/complete/${orderId}`,
         {},
         {
           headers: {
@@ -65,30 +71,19 @@ const Order = () => {
     }
   };
 
-  const handlePaymentReceived = async (orderId, paymentMethod) => {
+  const handlePaymentReceived = async (order, verified) => {
+    const headers = { Authorization: "Bearer " + sessionStorage.getItem("token") };
+    const data = { orderId: order._id, paymentMethod: order.paymentMethod, paymentAttempt: order.paymentAttempt, verified };
     try {
-      const token = localStorage.getItem("token");
-      await axios.put(
-        `http://localhost:8080/chef/chefsideorder/payment-received/${orderId}`,
-        { paymentMethod },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-      
-      // Update payment status in state
-      setOrders((prev) => {
-        return prev.map(order =>
-          order._id === orderId
-            ? { ...order, paymentStatus: "Completed", paymentMethod }
-            : order
-        );
-      });
-    } catch (error) {
-      console.error("Error updating payment status:", error);
+      if (verified) {
+        await axios.put(apiOrigin + '/chef/chefsideorder/payment-received/' + order._id, data, { headers });
+      } else {
+        await axios.post(apiOrigin + '/chef/payment/verify_chef_payment', data, { headers });
+      }
+    } catch {
+      alert("Could not record your decision. Check the latest payment status.");
     }
+    await fetchOrders();
   };
 
   const filteredOrders = activeTab === "all"
@@ -99,7 +94,7 @@ const Order = () => {
             return order.status === "Confirmed";
           case "payment-pending":
             return order.status === "Completed" && 
-                  (order.paymentStatus === "Pending" || 
+                  (order.paymentStatus === "Pending" || order.paymentStatus === "Failed" ||
                    order.paymentStatus === "Awaiting Verification");
           case "order-completed":
             return order.status === "Completed";

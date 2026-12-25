@@ -37,4 +37,7 @@ const storage = {
   },
 };
 
-module.exports = multer({ storage, limits: { fileSize: 5 * 1024 * 1024, files: 2 } });
+module.exports = multer({ storage, fileFilter: (req, file, done) => {
+  if (['image/jpeg', 'image/png'].includes(file.mimetype)) return done(null, true);
+  done(new Error('Unsupported image format'));
+}, limits: { fileSize: 5 * 1024 * 1024, files: 2 } });

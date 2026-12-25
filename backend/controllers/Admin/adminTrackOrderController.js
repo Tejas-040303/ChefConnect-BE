@@ -6,6 +6,13 @@ const getAllOrders = async (req, res) => {
   try {
     const { status, chefId, customerId, date } = req.query;
     
+    if ((status && !Order.schema.path('status').enumValues.includes(status)) ||
+        [chefId, customerId].some(id => id && (typeof id !== 'string' || !/^[a-f0-9]{24}$/i.test(id))) ||
+        (date && (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+          !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date))) {
+      return res.status(400).json({ message: 'Invalid order filter' });
+    }
+    await require('../../services/booking').expireDue();
     const filters = {};
     if (status) filters.status = status;
     if (chefId) filters.chef = chefId;
@@ -40,15 +47,14 @@ const updateOrderStatus = async (req, res) => {
     const { orderId } = req.params;
     const { status } = req.body;
 
-    if (!status) {
-      return res.status(400).json({ message: "Status is required" });
-    }
-
-    const order = await Order.findByIdAndUpdate(
-      orderId,
-      { status },
-      { new: true }
-    )
+    const pending = { status: 'Pending', timerExpiry: { $gt: new Date() } };
+    const allowed = new Map([
+      ['Confirmed', pending], ['Rejected', pending], ['Completed', { status: 'Confirmed' }],
+      ['Expired', { status: 'Pending', timerExpiry: { $lte: new Date() } }]
+    ]);
+    if (!allowed.has(status)) return res.status(400).json({ message: 'Invalid status.' });
+    const order = await Order.findOneAndUpdate(
+      { _id: orderId, ...allowed.get(status) }, { status }, { returnDocument: 'after', runValidators: true })
       .populate({
         path: "customer",
         select: "name email"
@@ -67,6 +73,11 @@ const updateOrderStatus = async (req, res) => {
       return res.status(404).json({ message: "Order not found" });
     }
 
+    for (const person of [order.chef, order.customer]) {
+      if (person) req.app.locals.connections?.get(String(person._id))?.send(JSON.stringify({
+        type: 'ORDER_UPDATE', order: { _id: order._id, status: order.status }
+      }));
+    }
     res.status(200).json(order);
   } catch (error) {
     res.status(500).json({ message: "Server Error", error: error.message });

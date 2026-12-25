@@ -1,6 +1,7 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState, useEffect } from "react";
 import SingleChefCard from "./SingleChefCard";
-import RecommendedChefs from "./RecommendedChefs";
+import RecommendedChefs from "./FilteredChefRecommendations";
 import axios from "axios";
 
 function SingleChefContainer({ appliedFilters, searchQuery }) {
@@ -13,8 +14,8 @@ function SingleChefContainer({ appliedFilters, searchQuery }) {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const token = localStorage.getItem("token");
-        const chefResponse = await axios.get("http://localhost:8080/customer/dashboard/chefDetails", {
+        const token = sessionStorage.getItem("token");
+        const chefResponse = await axios.get(apiOrigin + '/customer/dashboard/chefDetails', {
           headers: { Authorization: `Bearer ${token}` }
         });
         
@@ -36,11 +37,7 @@ function SingleChefContainer({ appliedFilters, searchQuery }) {
     return () => clearTimeout(timer);
   }, []);
 
-  const filteredChefData = chefData.filter((chef) => {
-    if (recommendedChefIds.has(chef._id)) {
-      return false;
-    }
-
+  const matchingChefs = chefData.filter((chef) => {
     if (searchQuery && searchQuery.trim() !== '') {
       const query = searchQuery.toLowerCase();
       const nameMatch = chef.name && chef.name.toLowerCase().includes(query);
@@ -54,8 +51,8 @@ function SingleChefContainer({ appliedFilters, searchQuery }) {
 
     let matches = true;
     if (appliedFilters) {
-      if (appliedFilters.rating && chef.rating) {
-        matches = matches && chef.rating >= Number(appliedFilters.rating);
+      if (appliedFilters.rating) {
+        matches = matches && chef.averageRating >= Number(appliedFilters.rating);
       }
       
       if (appliedFilters.priceRange && chef.minimumOrder) {
@@ -119,7 +116,8 @@ function SingleChefContainer({ appliedFilters, searchQuery }) {
   }
 
   // Check if both filtered chefs and recommended chefs (after filtering) are empty
-  const noResults = filteredChefData.length === 0;
+  const noResults = matchingChefs.length === 0;
+  const filteredChefData = matchingChefs.filter(chef => !recommendedChefIds.has(chef._id));
 
   return (
     <div className="relative">
@@ -162,6 +160,8 @@ function SingleChefContainer({ appliedFilters, searchQuery }) {
             chefId={chef._id}
             chefPhotoPath={chef.img}
             chefName={chef.name}
+            averageRating={chef.averageRating}
+            reviewCount={chef.reviewCount}
             chefLocation={chef.location}
             chefSpecialty={chef.specialty}
             minimumOrder={chef.minimumOrder}
@@ -181,7 +181,7 @@ function SingleChefContainer({ appliedFilters, searchQuery }) {
       )}
       
       <div className="mt-4 text-right text-sm text-gray-500">
-        Showing {filteredChefData.length} {filteredChefData.length === 1 ? 'chef' : 'chefs'}
+        Showing {matchingChefs.length} {matchingChefs.length === 1 ? 'chef' : 'chefs'}
       </div>
     </div>
   );

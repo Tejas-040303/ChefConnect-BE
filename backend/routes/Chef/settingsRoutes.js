@@ -2,39 +2,13 @@
 const express = require('express');
 const router = express.Router();
 const {protect} = require('../../middleware/validate');
-const User = require('../../models/Comman/UserSchema');
 const Complaint = require('../../models/Admin/Complaint');
 const Message = require('../../models/Admin/Message');
 
-// Change Password
-router.patch('/password', protect, async (req, res) => {
-  const { currentPassword, newPassword } = req.body;
-  const user = await User.findById(req.user._id);
-
-  if (!user) {
-    return res.status(404).json({ message: 'User not found' });
-  }
-
-  const isMatch = await user.comparePassword(currentPassword);
-  if (!isMatch) {
-    return res.status(400).json({ message: 'Current password is incorrect' });
-  }
-
-  user.password = newPassword;
-  await user.save();
-  res.json({ message: 'Password updated successfully' });
-});
-
-// Request Account Deletion
-router.post('/delete-request', protect, async (req, res) => {
-  const user = await User.findById(req.user._id);
-  if (!user) {
-    return res.status(404).json({ message: 'User not found' });
-  }
-  user.status = 'deleted'; // Mark as deleted (or implement admin approval logic)
-  await user.save();
-  res.json({ message: 'Account deletion request submitted' });
-});
+const auth = require('../../controllers/Comman/authController');
+const { passwordLimit } = require('../../middleware/validate');
+router.patch('/password', protect, passwordLimit, auth.changePassword);
+router.post('/delete-request', protect, auth.requestAccountDeletion);
 
 // Submit Complaint
 router.post('/complaint', protect, async (req, res) => {

@@ -1,5 +1,7 @@
+import { apiOrigin } from '../../apiOrigin';
+import { startSession } from '../../contexts/AuthContext';
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import veganImage from "../../assets/veganImage.jpg";
 
 const Signup = () => {
@@ -7,17 +9,17 @@ const Signup = () => {
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [passwordError, setPasswordError] = useState("");
-  const navigate = useNavigate();
+
 
   const validatePassword = (password) => {
     // Check for password requirements
     const hasUpperCase = /[A-Z]/.test(password);
     const hasLowerCase = /[a-z]/.test(password);
     const hasSpecialChar = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password);
-    const isValidLength = password.length >= 8 && password.length <= 12;
+    const isValidLength = password.length >= 8 && new TextEncoder().encode(password).length <= 72;
 
     if (!isValidLength) {
-      return "Password must be between 8 and 12 characters";
+      return "Password must be at least 8 characters (72 bytes maximum)";
     }
     if (!hasUpperCase) {
       return "Password must contain at least one uppercase letter";
@@ -55,28 +57,17 @@ const Signup = () => {
     }
     
     try {
-      const response = await fetch("http://localhost:8080/comman/auth/signup", {
+      const response = await fetch(apiOrigin + '/comman/auth/signup', {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
       const data = await response.json();
       if (response.ok) {
-        // Assume API returns jwtToken
-        localStorage.setItem("token", data.jwtToken);
         setSuccessMessage(data.message || "Signup successful!");
-        setTimeout(() => {
-          // Navigate to profile page for Chef after signup
-          if (formData.role === "Chef") {
-            navigate("/chef/chef-profile");
-          } else if (formData.role === "Customer") {
-            navigate("/customer/");
-          } else {
-            navigate("/login");
-          }
-        }, 2000);
+        startSession(data.jwtToken, data.user.role === "Chef" ? "/chef/chef-profile" : "/customer/");
       } else {
-        setErrorMessage(data.error || "Signup failed. Try again.");
+        setErrorMessage(data.message || data.error || "Signup failed. Try again.");
       }
     } catch (err) {
       setErrorMessage("Network error. Please try again.");
@@ -137,7 +128,7 @@ const Signup = () => {
                 <p className="text-red-500 text-sm mt-1">{passwordError}</p>
               )}
               <p className="text-gray-500 text-xs mt-1">
-                Password must be 8-12 characters with at least one uppercase letter, one lowercase letter, and one special character.
+                Password must be at least 8 characters (72 bytes maximum) with at least one uppercase letter, one lowercase letter, and one special character.
               </p>
             </div>
             {formData.role === "Chef" && (

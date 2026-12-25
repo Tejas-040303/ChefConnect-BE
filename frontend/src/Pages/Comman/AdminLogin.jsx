@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import axios from "axios";
+import { useNavigate } from "react-router-dom";
+import adminApi from '../../adminApi';
 
 const AdminLogin = () => {
     const [formData, setFormData] = useState({ email: "", password: "" });
@@ -17,18 +17,15 @@ const AdminLogin = () => {
         setError("");
 
         try {
-            const res = await axios.post("http://localhost:8080/admin/login", formData);
+            const res = await adminApi.post("/login", formData);
 
-            console.log("Admin Login Response:", res.data);
 
             if (res.data?.success) {
-                localStorage.setItem("adminToken", res.data.jwtToken);
                 navigate("/admin/"); // Redirect to Admin Dashboard
             } else {
                 throw new Error(res.data.message || "Invalid credentials");
             }
         } catch (err) {
-            console.error("Admin Login Error:", err);
             setError(err.response?.data?.message || "Invalid credentials");
         } finally {
             setIsLoading(false);
@@ -81,16 +78,6 @@ const AdminLogin = () => {
                     >
                         Back to User Login
                     </button>
-                    <div className="text-center space-y-2 mt-4">
-                        <p className="text-sm text-gray-600">
-                            <Link
-                                to="/admin-signup"
-                                className="text-orange-500 hover:text-orange-700 font-medium"
-                            >
-                                Signup as Admin!
-                            </Link>
-                        </p>
-                    </div>
                 </form>
             </div>
         </div>

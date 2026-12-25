@@ -3,9 +3,10 @@ import { useChat } from '../../contexts/ChatContext';
 import { useAuth } from '../../contexts/AuthContext';
 
 const GlobalChat = ({ onBack }) => {
-  const { globalMessages, sendGlobalMessage, fetchGlobalMessages, loading: contextLoading, authInitialized  } = useChat();
+  const { globalMessages, sendGlobalMessage, fetchGlobalMessages, } = useChat();
   const { user } = useAuth();
   const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [page, setPage] = useState(0);
@@ -25,19 +26,21 @@ const GlobalChat = ({ onBack }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (message.trim()) {
+    if (!sending && message.trim()) {
+      setSending(true);
       try {
         await sendGlobalMessage(message);
         setMessage('');
       } catch (error) {
         console.error("Error sending message:", error);
-        // Could add toast notification here
+      } finally {
+        setSending(false);
       }
     }
   };
 
   const loadMoreMessages = async () => {
-    if (loading || !hasMore || contextLoading) return;
+    if (loading || !hasMore) return;
     
     setLoading(true);
     const nextPage = page + 1;
@@ -147,16 +150,18 @@ const GlobalChat = ({ onBack }) => {
           <input
             type="text"
             value={message}
+            disabled={sending}
+            maxLength={2000}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Type a message to everyone..."
             className="flex-1 p-2 border rounded-l-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
           />
           <button
             type="submit"
-            disabled={!message.trim() || contextLoading}
+            disabled={sending || !message.trim()}
             className="bg-amber-500 text-black px-4 py-2 rounded-r-lg hover:bg-amber-600 disabled:bg-amber-300 disabled:cursor-not-allowed transition-colors"
           >
-            {contextLoading ? (
+            {sending ? (
               <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
             ) : (
               'Send'

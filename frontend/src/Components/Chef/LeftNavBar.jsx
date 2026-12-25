@@ -1,5 +1,6 @@
+import { logout as handleLogout } from '../../contexts/AuthContext';
 import React, { useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { 
   MdHome, 
   MdSpaceDashboard, 
@@ -14,18 +15,14 @@ import {
 
 function LeftNavBar() {
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const navigate = useNavigate();
+
 
   // Toggle sidebar between collapsed and expanded
   const toggleSidebar = () => {
     setIsCollapsed((prev) => !prev);
   };
 
-  // Handle logout
-  const handleLogout = () => {
-    localStorage.removeItem('token'); // Clear the token from localStorage
-    navigate('/'); // Redirect to login page
-  };
+
 
   const navItems = [
     { path: "/chef/", icon: MdHome, label: "Home" },

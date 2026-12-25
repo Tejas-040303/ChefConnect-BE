@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import adminApi from '../../adminApi';
 import { format } from 'date-fns';
 
 function Queries() {
@@ -17,7 +17,7 @@ function Queries() {
     const fetchQueries = async () => {
       try {
         setLoading(true);
-        const response = await axios.get('http://localhost:8080/admin/queries');
+        const response = await adminApi.get('/queries');
         setQueries(response.data);
         setLoading(false);
       } catch (err) {
@@ -30,7 +30,7 @@ function Queries() {
 
   const updateQueryStatus = async (id, newStatus) => {
     try {
-      await axios.patch(`http://localhost:8080/admin/queries/${id}`, { status: newStatus });
+      await adminApi.patch(`/queries/${id}`, { status: newStatus });
       setQueries(queries.map(query => query._id === id ? {...query, status: newStatus} : query));
     } catch (err) {
       setError('Failed to update query status');
@@ -53,7 +53,7 @@ function Queries() {
 
     try {
       setEmailStatus(prev => ({ ...prev, [currentQuery._id]: 'sending' }));
-      await axios.post(`http://localhost:8080/admin/queries/send-email/${currentQuery._id}`, {
+      await adminApi.post(`/queries/send-email/${currentQuery._id}`, {
         adminResponse: emailContent
       });
       setEmailStatus(prev => ({ ...prev, [currentQuery._id]: 'sent' }));

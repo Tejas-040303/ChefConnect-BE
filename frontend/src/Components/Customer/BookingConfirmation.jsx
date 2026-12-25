@@ -1,3 +1,5 @@
+import { apiOrigin } from '../../apiOrigin';
+import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -8,6 +10,18 @@ const BookingConfirmation = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [order, setOrder] = useState(null);
+  const cancelBooking = async () => {
+    if (!window.confirm("Cancel this pending booking?")) return;
+    try {
+      const response = await axios.put(apiOrigin + '/customer/cheforder/' + id + "/cancel", {}, {
+        headers: { Authorization: "Bearer " + sessionStorage.getItem("token") }
+      });
+      setOrder(response.data);
+    } catch (error) {
+      alert(error.response?.data?.message || "Cancellation failed. Check your bookings.");
+      window.location.reload();
+    }
+  };
   const [loading, setLoading] = useState(true);
   const [timeLeft, setTimeLeft] = useState("");
   const [isExpired, setIsExpired] = useState(false);
@@ -15,7 +29,7 @@ const BookingConfirmation = () => {
   const [expirationAttempted, setExpirationAttempted] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = sessionStorage.getItem("token");
     if (!token) {
       setError("You are not logged in. Please log in to view your order.");
       setLoading(false);
@@ -24,9 +38,9 @@ const BookingConfirmation = () => {
 
     const fetchOrder = async () => {
       try {
-        const token = localStorage.getItem("token");
+        const token = sessionStorage.getItem("token");
         const decoded = jwtDecode(token);
-        const response = await axios.get(`http://localhost:8080/customer/cheforder/${id}`, {
+        const response = await axios.get(`${apiOrigin}/customer/cheforder/${id}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         setOrder(response.data);
@@ -57,30 +71,9 @@ const BookingConfirmation = () => {
 
     fetchOrder();
 
-    const ws = new WebSocket("ws://localhost:8080");
-    ws.onopen = () => {
-      const decoded = jwtDecode(token);
-      const userId = decoded.id || decoded._id;
-      ws.send(JSON.stringify({ type: "AUTH", userId }));
-    };
-
-    ws.onmessage = (message) => {
-      const data = JSON.parse(message.data);
-      if (data.type === "ORDER_UPDATE" && data.order._id === id) {
-        console.log("Received order update via WebSocket:", data.order);
-        setOrder(data.order);
-        if (data.order.status === "Expired" || data.order.status === "Rejected") {
-          setIsExpired(true);
-        }
-      }
-    };
-
-    ws.onerror = (error) => console.error("WebSocket error:", error);
-    ws.onclose = () => console.log("WebSocket closed");
-
-    return () => {
-      if (ws.readyState === 1) ws.close();
-    };
+    return live.addListener(data => {
+      if (data.type === 'CONNECT' || data.order?._id === id) fetchOrder();
+    });
   }, [id, expirationAttempted]);
 
   const handleOrderExpiration = async (orderId, token) => {
@@ -94,7 +87,7 @@ const BookingConfirmation = () => {
       console.log("Sending expire request for order:", orderId);
       const decoded = jwtDecode(token);
       console.log("User ID sending request:", decoded.id || decoded._id);
-      const response = await axios.put(`http://localhost:8080/customer/cheforder/${orderId}/expire`, {}, {
+      const response = await axios.put(`${apiOrigin}/customer/cheforder/${orderId}/expire`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
       console.log("Order expiration successful:", response.data);
@@ -105,6 +98,7 @@ const BookingConfirmation = () => {
       if (error.response) {
         console.log("Error status:", error.response.status);
         console.log("Error data:", error.response.data);
+        if (error.response.status === 409) return fetchLatestOrder(token);
         if (error.response.status === 400) {
           const errorMsg = error.response.data.message;
           if (errorMsg === "Only pending orders can be expired") {
@@ -120,7 +114,7 @@ const BookingConfirmation = () => {
 
   const fetchLatestOrder = async (token) => {
     try {
-      const response = await axios.get(`http://localhost:8080/customer/cheforder/${id}`, {
+      const response = await axios.get(`${apiOrigin}/customer/cheforder/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       console.log("Refreshed order data:", response.data);
@@ -147,7 +141,7 @@ const BookingConfirmation = () => {
         setTimeLeft("Expired");
         setIsExpired(true);
         if (order.status === "Pending" && !expirationAttempted) {
-          const token = localStorage.getItem("token");
+          const token = sessionStorage.getItem("token");
           if (token) {
             setExpirationAttempted(true);
             handleOrderExpiration(order._id, token);
@@ -334,10 +328,10 @@ const BookingConfirmation = () => {
                 {order.dishes.map((item, index) => (
                   <div key={index} className="py-3 flex justify-between items-center">
                     <div>
-                      <p className="font-medium">{item.dish.name}</p>
+                      <p className="font-medium">{item.dishName || item.dish?.name || "Dish"}</p>
                       <p className="text-sm text-gray-500">Quantity: {item.quantity}</p>
                     </div>
-                    <div className="font-medium text-amber-600">${(item.dish.price * item.quantity).toFixed(2)}</div>
+                    <div className="font-medium text-amber-600">₹{((item.unitPrice ?? item.dish?.price ?? 0) * item.quantity).toFixed(2)}</div>
                   </div>
                 ))}
               </div>
@@ -381,6 +375,10 @@ const BookingConfirmation = () => {
                 <h3 className="text-xl font-bold text-gray-800">Total Amount</h3>
                 <div className="text-2xl font-bold text-amber-600"><FaRupeeSign className="inline-block text-xs mb-1" />{order.total.toFixed(2)}</div>
               </div>
+              {order.status === "Cancelled" && <p>Booking cancelled. You can book another shift.</p>}
+              {order.status === "Pending" && !isExpired && (
+                <button onClick={cancelBooking} className="text-red-700 underline mb-3">Cancel booking</button>
+              )}
               {order.status === "Pending" && !isExpired && (
                 <div className="bg-amber-50 p-4 rounded-lg mb-4">
                   <div className="flex items-center">

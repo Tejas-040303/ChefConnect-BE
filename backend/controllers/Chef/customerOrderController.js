@@ -1,3 +1,4 @@
+const { expireDue } = require('../../services/booking');
 // controllers/Chef/customerOrderController.js
 const Order = require("../../models/Chef/OrderSchema");
 const { sendOrderStatusEmail } = require("../../services/emailService");
@@ -5,15 +6,7 @@ const { generateOrderStatusEmail } = require("../../utils/emailTemplates");
 
 const getChefOrders = async (req, res) => {
   try {
-    await Order.updateMany(
-      {
-        chef: req.user._id,
-        status: "Pending",
-        timerExpiry: { $lt: new Date() },
-      },
-      { status: "Expired" }
-    );
-
+    await expireDue({ chef: req.user._id });
     const orders = await Order.find({
       chef: req.user._id,
       status: "Pending",
@@ -23,12 +16,7 @@ const getChefOrders = async (req, res) => {
       .populate("dishes.dish", "name price")
       .sort({ createdAt: -1 });
 
-    res.json({ orders });  
-    if (orders && orders.length > 0) {
-      for (const order of orders) {
-        notifyChef(req, order);
-      }
-    }
+    res.json({ orders });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -36,12 +24,13 @@ const getChefOrders = async (req, res) => {
 
 const orderHistory = async (req, res) => {
   try {
+    await expireDue({ chef: req.user._id });
     const orders = await Order.find({
       chef: req.user._id,
       $or: [
         { status: "Completed", paymentStatus: "Completed" },
         { status: "Rejected" },
-        { status: "Expired" }
+        { status: "Expired" }, { status: "Cancelled" }
       ]
     })
       .populate("customer", "name")
@@ -55,6 +44,7 @@ const orderHistory = async (req, res) => {
 
 const getOrderDetails = async (req, res) => {
   try {
+    await expireDue({ chef: req.user._id, _id: req.params.id });
     const order = await Order.findById(req.params.id)
       .populate("customer", "name email")
       .populate("chef", "name")
@@ -82,10 +72,10 @@ const getOrderDetails = async (req, res) => {
 
 const acceptOrder = async (req, res) => {
   try {
-    const order = await Order.findByIdAndUpdate(
-      req.params.id,
+    const order = await Order.findOneAndUpdate(
+      { _id: req.params.id, chef: req.user._id, status: "Pending", timerExpiry: { $gt: new Date() } },
       { status: "Confirmed" },
-      { new: true }
+      { returnDocument: "after" }
     )
       .populate("customer", "name email")
       .populate("chef", "name")
@@ -93,6 +83,7 @@ const acceptOrder = async (req, res) => {
 
     if (!order) return res.status(404).json({ message: "Order not found" });
 
+    req.app.locals.connections.get(String(req.user._id))?.send(JSON.stringify({ type: 'ORDER_UPDATE', order }));
     // Send email to customer
     try {
       const emailContent = generateOrderStatusEmail({
@@ -130,10 +121,10 @@ const acceptOrder = async (req, res) => {
 
 const rejectOrder = async (req, res) => {
   try {
-    const order = await Order.findByIdAndUpdate(
-      req.params.id,
+    const order = await Order.findOneAndUpdate(
+      { _id: req.params.id, chef: req.user._id, status: "Pending", timerExpiry: { $gt: new Date() } },
       { status: "Rejected" },
-      { new: true }
+      { returnDocument: "after" }
     )
       .populate("customer", "name email")
       .populate("chef", "name")
@@ -141,6 +132,7 @@ const rejectOrder = async (req, res) => {
 
     if (!order) return res.status(404).json({ message: "Order not found" });
 
+    req.app.locals.connections.get(String(req.user._id))?.send(JSON.stringify({ type: 'ORDER_UPDATE', order }));
     // Send email to customer
     try {
       const emailContent = generateOrderStatusEmail({
@@ -178,29 +170,17 @@ const rejectOrder = async (req, res) => {
 
 const completeOrder = async (req, res) => {
   try {
-    const order = await Order.findById(req.params.id);
-    if (!order) return res.status(404).json({ message: "Order not found" });
-
-    if (order.chef.toString() !== req.user._id) {
-      return res.status(403).json({
-        message: "Not authorized to update this order"
-      });
-    }
-
-    if (order.status !== "Confirmed") {
-      return res.status(400).json({
-        message: "Can only complete confirmed orders"
-      });
-    }
-
-    order.status = "Completed";
-    await order.save();
+    const order = await Order.findOneAndUpdate(
+      { _id: req.params.id, chef: req.user._id, status: 'Confirmed' },
+      { status: 'Completed' }, { returnDocument: 'after' });
+    if (!order) return res.status(404).json({ message: 'Confirmed booking not found.' });
 
     const populatedOrder = await Order.findById(order._id)
       .populate("customer", "name email")
       .populate("chef", "name")
       .populate("dishes.dish", "name price");
 
+    req.app.locals.connections.get(String(req.user._id))?.send(JSON.stringify({ type: 'ORDER_UPDATE', order }));
     // Send email to customer
     try {
       const emailContent = generateOrderStatusEmail({
@@ -239,16 +219,17 @@ const completeOrder = async (req, res) => {
 // Function to handle expired orders
 const handleExpiredOrders = async (app) => {
   try {
-    const expiredOrders = await Order.find({
-      status: "Pending",
-      timerExpiry: { $lt: new Date() },
-      expiredEmailSent: { $ne: true }
-    })
+    // Claim pending requests atomically. Never send mail for historical expired orders.
+    const due = await Order.find({ status: 'Pending', timerExpiry: { $lte: new Date() } }).select('_id');
+    for (const { _id } of due) {
+      const order = await Order.findOneAndUpdate(
+        { _id, status: 'Pending', timerExpiry: { $lte: new Date() } },
+        { status: 'Expired' }, { returnDocument: 'after' })
       .populate("customer", "name email")
       .populate("chef", "name")
       .populate("dishes.dish", "name price");
 
-    for (const order of expiredOrders) {
+      if (!order) continue;
       // Send email to customer about expired order
       try {
         const emailContent = generateOrderStatusEmail({
@@ -266,12 +247,10 @@ const handleExpiredOrders = async (app) => {
         );
 
         // Mark that we've sent an expired notification
-        order.expiredEmailSent = true;
-        order.status = "Expired";
-        await order.save();
+        await Order.updateOne({ _id }, { expiredEmailSent: true });
 
         // Notify customer via WebSocket
-        const customerWs = req.app.locals.connections.get(order.customer._id.toString());
+        const customerWs = app.locals.connections.get(order.customer._id.toString());
         if (customerWs) {
           customerWs.send(JSON.stringify({
             type: "ORDER_UPDATE",
@@ -284,24 +263,6 @@ const handleExpiredOrders = async (app) => {
     }
   } catch (error) {
     console.error("Error handling expired orders:", error);
-  }
-};
-
-const notifyChef = async (req, order) => {
-  try {
-    const populatedOrder = await Order.findById(order._id)
-      .populate('customer', 'name email')
-      .populate('dishes.dish', 'name price');
-    
-    const chefWs = req.app.locals.connections.get(order.chef.toString());
-    if (chefWs) {
-      chefWs.send(JSON.stringify({
-        type: 'NEW_ORDER',
-        order: populatedOrder
-      }));
-    }
-  } catch (error) {
-    console.error('Error notifying chef of new order:', error);
   }
 };
 

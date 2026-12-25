@@ -7,6 +7,8 @@ function SingleChefCard({
   chefId,
   chefPhotoPath,
   chefName,
+  averageRating,
+  reviewCount,
   chefLocation,
   chefSpecialty,
   minimumOrder,
@@ -55,6 +57,7 @@ function SingleChefCard({
       <h3 className="text-lg font-bold text-black">
         {highlightText ? highlightMatch(chefName, highlightText) : chefName}
       </h3>
+      <p className="text-sm text-amber-900">{reviewCount ? averageRating.toFixed(1) + " / 5 · " + reviewCount + (reviewCount === 1 ? " review" : " reviews") : "No ratings yet"}</p>
       <p className="text-gray-600">
         Location: {highlightText ? highlightMatch(chefLocation, highlightText) : chefLocation}
       </p>

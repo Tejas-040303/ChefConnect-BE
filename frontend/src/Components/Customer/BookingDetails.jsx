@@ -1,12 +1,21 @@
-import React, { useState, useEffect, useRef } from "react";
+import { apiOrigin } from '../../apiOrigin';
+import { live } from '../../contexts/WebSocketService';
+import RatingReviewModal from "./RatingReviewModal";
+import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { jwtDecode } from "jwt-decode";
 import { FaRupeeSign } from "react-icons/fa";
 
 const BookingDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const submitReview = async (rating, review) => {
+    const { data } = await axios.post(apiOrigin + '/customer/reviews',
+      { chefId: order.chef._id, orderId: order._id, rating, review },
+      { headers: { Authorization: "Bearer " + sessionStorage.getItem("token") } });
+    setOrder(prev => ({ ...prev, myReview: data }));
+  };
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -16,7 +25,7 @@ const BookingDetails = () => {
   const [qrCodeLoading, setQrCodeLoading] = useState(false);
   const [qrCodeError, setQrCodeError] = useState(null);
 
-  const wsRef = useRef(null);
+
 
   const fetchQRCode = async (chefId) => {
     try {
@@ -28,11 +37,11 @@ const BookingDetails = () => {
       setQrCodeLoading(true);
       setQrCodeError(null);
 
-      const token = localStorage.getItem("token");
+      const token = sessionStorage.getItem("token");
       console.log(`Fetching QR code for chef: ${chefId}`);
 
       const response = await axios.get(
-        `http://localhost:8080/customer/chefdetails/${chefId}/qrcode`,
+        `${apiOrigin}/customer/chefdetails/${chefId}/qrcode`,
         {
           headers: {
             Authorization: `Bearer ${token}`
@@ -65,8 +74,8 @@ const BookingDetails = () => {
   };
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    console.log(token);
+    const token = sessionStorage.getItem("token");
+
     if (!token) {
       setError("You are not logged in. Please log in to view your order.");
       setLoading(false);
@@ -75,19 +84,20 @@ const BookingDetails = () => {
 
     const fetchOrder = async () => {
       try {
-        const response = await axios.get(`http://localhost:8080/customer/cheforder/${id}`, {
+        const response = await axios.get(`${apiOrigin}/customer/cheforder/${id}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
+        setError(null);
         setOrder(response.data);
 
         // Change from /customer/chef/ to /customer/chefdetails/
-        const chefResponse = await axios.get(`http://localhost:8080/customer/chefdetails/${response.data.chef._id}`, {
+        const chefResponse = await axios.get(`${apiOrigin}/customer/chefdetails/${response.data.chef._id}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         setChefDetails(chefResponse.data);
 
         // Call fetchQRCode after getting chef details
-        if (response.data.chef._id) {
+        if (response.data.availableMethods?.includes("QR Code")) {
           fetchQRCode(response.data.chef._id);
         }
 
@@ -99,38 +109,18 @@ const BookingDetails = () => {
     };
 
     fetchOrder();
-    fetchQRCode(order?.chef?._id);
 
-    wsRef.current = new WebSocket("ws://localhost:8080");
-    wsRef.current.onopen = () => {
-      setTimeout(() => {
-        try {
-          const decoded = jwtDecode(token);
-          const userId = decoded.id || decoded._id;
-          if (wsRef.current?.readyState === WebSocket.OPEN) {
-            wsRef.current.send(JSON.stringify({ type: "AUTH", userId }));
-          }
-        } catch (err) {
-          console.error("Error sending WebSocket message:", err);
-        }
-      }, 100);
-    };
 
-    wsRef.current.onmessage = (message) => {
-      const data = JSON.parse(message.data);
-      if (data.type === "ORDER_UPDATE" && data.order._id === id) {
-        setOrder(data.order);
-      }
-    };
-
-    wsRef.current.onclose = () => console.log("WebSocket closed");
+    const unsubscribe = live.addListener(data => {
+      if (data.type === 'CONNECT' || data.orderId === id || data.order?._id === id) fetchOrder();
+    });
 
     const timer = setInterval(() => {
       setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
 
     return () => {
-      wsRef.current?.close();
+      unsubscribe();
       clearInterval(timer);
     };
   }, [id]);
@@ -140,25 +130,13 @@ const BookingDetails = () => {
     if (order.isPaid) {
       return;
     }
-    const newPaymentMethod = e.target.value;
+    const paymentMethod = e.target.value;
     try {
-      const token = localStorage.getItem("token");
-      setOrder((prev) => ({
-        ...prev,
-        paymentMethod: newPaymentMethod,
-      }));
-
-      await axios.put(
-        `http://localhost:8080/customer/cheforder/${id}/payment`,
-        { paymentMethod: newPaymentMethod },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-    } catch (error) {
-      console.error("Error updating payment method:", error.response?.data || error.message);
-      setOrder((prev) => ({
-        ...prev,
-        paymentMethod: prev.paymentMethod,
-      }));
+      const response = await axios.put(apiOrigin + '/customer/cheforder/' + id + "/payment",
+        { paymentMethod }, { headers: { Authorization: "Bearer " + sessionStorage.getItem("token") } });
+      setOrder(prev => ({ ...prev, ...response.data }));
+    } catch {
+      alert("Payment method unavailable. Refresh your booking.");
     }
   };
 
@@ -517,7 +495,7 @@ const BookingDetails = () => {
                       <span className="text-gray-900 text-right font-medium">
                         {order.dishes?.map((d, index) => (
                           <div key={index}>
-                            {d.dish?.name} (x{d.quantity})
+                            {d.dishName || d.dish?.name} (x{d.quantity})
                           </div>
                         ))}
                       </span>
@@ -593,7 +571,7 @@ const BookingDetails = () => {
                     Payment Method {order.isPaid && <span className="text-green-600 ml-2">(Finalized)</span>}
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {["Cash", "QR Code", "UPI"].map((method) => (
+                    {(order.isPaid ? [order.paymentMethod] : order.availableMethods || []).map((method) => (
                       <label
                         key={method}
                         className={`flex items-center justify-center p-3 rounded-lg border-2 transition-all ${order.paymentMethod === method
@@ -610,7 +588,7 @@ const BookingDetails = () => {
                           value={method}
                           checked={order.paymentMethod === method}
                           onChange={handlePaymentMethodChange}
-                          disabled={order.isPaid}
+                          disabled={order.isPaid || order.status !== "Completed" || order.paymentStatus === "Awaiting Verification"}
                           className="sr-only"
                         />
                         <div className="text-center">
@@ -681,8 +659,31 @@ const BookingDetails = () => {
                   </div>
                 </div>
 
-                {renderPaymentMethodDetails()}
-                {order.paymentStatus !== "Paid" && !order.isPaid && (
+                {!order.isPaid && order.status === "Completed" && !order.availableMethods?.length && (
+                  <p role="alert">No payment method is available. Contact the chef before paying.</p>
+                )}
+                {!order.isPaid && order.availableMethods?.includes(order.paymentMethod) && renderPaymentMethodDetails()}
+                {order.paymentHistory?.length > 0 && <section className="my-4">
+                  <h4 className="font-bold">Payment history</h4>
+                  {order.paymentHistory.map(event => <p key={event.at}>{event.method} · {event.action} · {new Date(event.at).toLocaleString()}</p>)}
+                </section>}
+                {order.status === "Completed" && order.isPaid && order.paymentStatus === "Completed" && (
+                  order.myReview ? <section className="my-4 break-words">
+                    <h4 className="font-bold">Your rating · {order.myReview.rating} / 5</h4>
+                    <p className="whitespace-pre-wrap">{order.myReview.review}</p>
+                  </section> : <>
+                    <button className="px-4 py-2 rounded bg-amber-600 text-white print:hidden" onClick={() => setReviewOpen(true)}>Review chef</button>
+                    <RatingReviewModal isOpen={reviewOpen} onClose={() => setReviewOpen(false)} onSubmit={submitReview} chefName={order.chef.name} />
+                  </>
+                )}
+                {order.receipt && <section className="my-4 rounded border bg-white p-4">
+                  <h4 className="font-bold">ChefConnect payment receipt</h4>
+                  <p>{order.receipt.number}</p>
+                  <p>₹{order.receipt.amount.toFixed(2)} · {order.receipt.method} · {new Date(order.receipt.at).toLocaleString()}</p>
+                  <p>Receipt confirmed by {order.chef.name}</p>
+                  <button className="underline print:hidden" onClick={() => window.print()}>Print booking and receipt</button>
+                </section>}
+                {order.availableMethods?.includes(order.paymentMethod) && order.status === "Completed" && order.paymentStatus !== "Awaiting Verification" && !order.isPaid && (
                   <div className="mt-8 flex justify-center">
                     <button
                       onClick={handlePayNow}

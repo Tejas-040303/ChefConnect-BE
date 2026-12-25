@@ -1,85 +1,17 @@
+const payments = require('../../services/payments');
 const Order = require('../../models/Chef/OrderSchema');
 const asyncHandler = require('express-async-handler');
 
-// Original Razorpay controllers (keeping them for reference)
-const createOrder = asyncHandler(async (req, res) => {
-  const { orderId, orderAmount } = req.body;
-  try {
-    const order = await Order.findById(orderId);
-    if (!order) {
-      return res.status(404).json({ success: false, message: 'Order not found' });
-    }
-    
-    if (order.customer.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ 
-        success: false, 
-        message: 'You are not authorized to make payment for this order' 
-      });
-    }
-    
-    if (order.isPaid) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'This order has already been paid' 
-      });
-    }
-    
-    // Create a simple order ID (removed Razorpay integration)
-    const orderRef = `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-    
-    order.paymentStatus = 'Processing';
-    await order.save();
-    
-    res.status(200).json({
-      success: true,
-      razorpayOrderId: orderRef,
-      amount: orderAmount
-    });
-  } catch (error) {
-    console.error('Error creating payment order:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to create payment order', 
-      error: error.message 
-    });
-  }
-});
+const createOrder = (req, res) => res.status(501).json({ message: 'Online checkout is unavailable.' });
 
-const verifyPayment = asyncHandler(async (req, res) => {
-  const { orderId } = req.body;
-  try {
-    const order = await Order.findById(orderId);
-    if (!order) {
-      return res.status(404).json({ success: false, message: 'Order not found' });
-    }
-    
-    if (order.customer.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ 
-        success: false, 
-        message: 'You are not authorized to verify this payment' 
-      });
-    }
-    
-    order.paymentStatus = 'Completed';
-    order.isPaid = true;
-    await order.save();
-    
-    res.status(200).json({ success: true, message: 'Payment verified successfully' });
-  } catch (error) {
-    console.error('Error verifying payment:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to verify payment', 
-      error: error.message 
-    });
-  }
-});
+// Customers can submit a payment, but only the assigned chef can confirm it.
+const verifyPayment = (req, res) => res.status(403).json({ message: 'Chef confirmation required' });
 
 const getPaymentDetails = asyncHandler(async (req, res) => {
   const orderId = req.params.id;
   try {
     const order = await Order.findById(orderId)
-      .select('paymentStatus isPaid total')
+      .select('customer chef paymentStatus isPaid total paymentHistory receipt')
       .populate('chef', 'name');
     
     if (!order) {
@@ -98,6 +30,7 @@ const getPaymentDetails = asyncHandler(async (req, res) => {
       payment: {
         status: order.paymentStatus,
         isPaid: order.isPaid,
+        history: order.paymentHistory, receipt: order.receipt,
         amount: order.total
       }
     });
@@ -127,21 +60,26 @@ const directPayment = asyncHandler(async (req, res) => {
       });
     }
     
-    if (order.isPaid) {
-      return res.status(400).json({ 
-        success: false, 
-        message: 'This order has already been paid' 
-      });
-    }
-    
-    // Update payment status to awaiting verification
-    order.paymentStatus = 'Awaiting Verification';
-    order.paymentMethod = paymentMethod || order.paymentMethod;
-    await order.save();
-    
+    const method = paymentMethod ?? order.paymentMethod;
+    if (!(await payments.methods(order.chef)).includes(method))
+      return res.status(400).json({ message: 'Payment method unavailable. Review the booking.' });
+    const updated = await payments.submit(order, method);
+    if (!updated) return res.status(409).json({ message: 'Payment is not due.' });
+    // Only the successful atomic submission emits the alert.
+    req.app.locals.connections.get(String(updated.chef))?.send(JSON.stringify({
+      type: 'PAYMENT_NOTIFICATION',
+      order: {
+        _id: updated._id, paymentAttempt: updated.paymentAttempt, customerName: req.user.name,
+        total: updated.total, paymentMethod: updated.paymentMethod, orderDate: updated.orderDate,
+        selectedDate: updated.selectedDate, selectedTimeSlot: updated.selectedTimeSlot,
+        numberOfPeople: updated.numberOfPeople
+      }
+    }));
+
     res.status(200).json({
       success: true,
       message: 'Payment initiated, waiting for chef verification',
+      paymentAttempt: updated.paymentAttempt,
       orderId: order._id
     });
   } catch (error) {
@@ -155,7 +93,7 @@ const directPayment = asyncHandler(async (req, res) => {
 });
 
 const notifyChefPayment = asyncHandler(async (req, res) => {
-  const { orderId, chefId } = req.body;
+  const { orderId } = req.body;
   try {
     const order = await Order.findById(orderId)
       .populate('customer', 'name')
@@ -172,34 +110,10 @@ const notifyChefPayment = asyncHandler(async (req, res) => {
       });
     }
     
-    // Send notification to chef via WebSocket
-    const ws = req.app.locals.connections.get(chefId);
-    if (ws) {
-      ws.send(JSON.stringify({
-        type: 'PAYMENT_NOTIFICATION',
-        order: {
-          _id: order._id,
-          customerName: order.customer.name,
-          total: order.total,
-          paymentMethod: order.paymentMethod,
-          orderDate: order.orderDate,
-          selectedDate: order.selectedDate,
-          selectedTimeSlot: order.selectedTimeSlot,
-          numberOfPeople: order.numberOfPeople
-        }
-      }));
-      
-      res.status(200).json({
-        success: true,
-        message: 'Chef has been notified about your payment'
-      });
-    } else {
-      // Chef is offline, but we'll update the order anyway
-      res.status(200).json({
-        success: true,
-        message: 'Payment recorded, but chef is currently offline. They will be notified when they come online.'
-      });
-    }
+    if (order.status !== 'Completed' || order.paymentStatus !== 'Awaiting Verification')
+      return res.status(409).json({ message: 'No payment awaiting verification.' });
+    // Compatibility for older clients that still call this after direct_payment.
+    res.json({ success: true, message: 'Payment is in the chef verification queue.' });
   } catch (error) {
     console.error('Error notifying chef:', error);
     res.status(500).json({ 
@@ -214,37 +128,13 @@ const verifyChefPayment = asyncHandler(async (req, res) => {
   const { orderId, verified } = req.body;
   
   try {
-    const order = await Order.findById(orderId)
-      .populate('customer', 'name')
-      .populate('chef', 'name');
-      
-    if (!order) {
-      return res.status(404).json({
-        success: false,
-        message: 'Order not found'
-      });
-    }
-    
-    if (order.chef._id.toString() !== req.user._id.toString()) {
-      return res.status(403).json({
-        success: false,
-        message: 'You are not authorized to verify this payment'
-      });
-    }
-    
-    if (verified) {
-      order.paymentStatus = 'Completed';
-      order.isPaid = true;
-    } else {
-      order.paymentStatus = 'Rejected';
-    }
-    
-    await order.save();
-    
-    // Access connections and orderSubscribers from the app.locals or global objects
+    if (typeof verified !== 'boolean') return res.status(400).json({ message: 'Verification decision required.' });
+    const order = await payments.decide(orderId, req.user._id, req.body.paymentAttempt, verified, req.body.paymentMethod);
+    if (!order) return res.status(409).json({ message: 'No pending payment to verify.' });
+
     const connections = req.app.locals.connections;
-    const orderSubscribers = req.app.locals.orderSubscribers || global.orderSubscribers;
-    
+    connections.get(String(order.chef._id))?.send(JSON.stringify({ type: 'ORDER_UPDATE', order }));
+
     // Notify the customer via their personal WebSocket
     const customerWs = connections.get(order.customer._id.toString());
     if (customerWs && customerWs.readyState === 1) { // 1 = WebSocket.OPEN
@@ -256,27 +146,6 @@ const verifyChefPayment = asyncHandler(async (req, res) => {
           ? 'Your payment has been verified by the chef' 
           : 'Your payment claim was rejected by the chef. Please contact them directly.'
       }));
-    }
-    
-    // Notify all subscribers to this order (includes the payment page)
-    if (orderSubscribers && orderSubscribers.has(orderId)) {
-      const subscribers = orderSubscribers.get(orderId);
-      if (subscribers && subscribers.size > 0) {
-        const message = JSON.stringify({
-          type: 'PAYMENT_VERIFICATION',
-          verified,
-          orderId: order._id,
-          message: verified
-            ? 'Payment has been verified by the chef'
-            : 'Payment verification was rejected by the chef.'
-        });
-        
-        subscribers.forEach(sub => {
-          if (sub.readyState === 1) { // 1 = WebSocket.OPEN
-            sub.send(message);
-          }
-        });
-      }
     }
     
     res.status(200).json({

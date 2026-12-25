@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState } from 'react';
 import axios from 'axios';
 
@@ -19,8 +20,8 @@ function ChefSettings() {
       return;
     }
     try {
-      const token = localStorage.getItem('token');
-      await axios.patch('http://localhost:8080/chef/settings/password', passwordData, {
+      const token = sessionStorage.getItem('token');
+      await axios.patch(apiOrigin + '/chef/settings/password', passwordData, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setMessage('Password updated successfully');
@@ -32,8 +33,8 @@ function ChefSettings() {
 
   const handleDeleteRequest = async () => {
     try {
-      const token = localStorage.getItem('token');
-      await axios.post('http://localhost:8080/chef/settings/delete-request', {}, {
+      const token = sessionStorage.getItem('token');
+      await axios.post(apiOrigin + '/chef/settings/delete-request', {}, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setMessage('Account deletion request submitted');
@@ -45,8 +46,8 @@ function ChefSettings() {
   const handleComplaintSubmit = async (e) => {
     e.preventDefault();
     try {
-      const token = localStorage.getItem('token');
-      await axios.post('http://localhost:8080/chef/settings/complaint', { complaint }, {
+      const token = sessionStorage.getItem('token');
+      await axios.post(apiOrigin + '/chef/settings/complaint', { complaint }, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setMessage('Complaint submitted successfully');
@@ -59,8 +60,8 @@ function ChefSettings() {
   const handleContactAdmin = async (e) => {
     e.preventDefault();
     try {
-      const token = localStorage.getItem('token');
-      await axios.post('http://localhost:8080/chef/settings/contact-admin', { message: contactMessage }, {
+      const token = sessionStorage.getItem('token');
+      await axios.post(apiOrigin + '/chef/settings/contact-admin', { message: contactMessage }, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setMessage('Message sent to admin');

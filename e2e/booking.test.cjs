@@ -1,0 +1,307 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const { randomBytes } = require('node:crypto');
+const { MongoMemoryReplSet } = require('mongodb-memory-server-core');
+const backend = require('node:module').createRequire(require.resolve('../backend/package.json'));
+const mongoose = backend('mongoose');
+const password = () => randomBytes(15).toString('hex') + 'Aa!';
+test('booking lifecycle on transactional MongoDB', async t => {
+  const mongo = await MongoMemoryReplSet.create({ binary: { version: '7.0.24' }, replSet: { count: 1 } });
+  backend('dotenv').config = () => ({ parsed: {} });
+  Object.assign(process.env, {
+    NODE_ENV: 'test', PORT: '0', CHEF_BIND_HOST: '127.0.0.1',
+    MONGO_CONN: mongo.getUri(), MONGO_DB_NAME: 'booking_test', JWT_SECRET: randomBytes(48).toString('hex'),
+  });
+  t.mock.method(backend('nodemailer'), 'createTransport', () => ({ sendMail: async () => ({}) }));
+  const server = backend('./app');
+  t.after(async () => {
+    server.close();
+    await mongoose.disconnect();
+    await mongo.stop();
+  });
+  await once(server, 'listening');
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const setup = '/chef/chefprofile/profile';
+  async function call(path, token, body, status = 200, method = body ? 'PATCH' : 'GET') {
+    const headers = {};
+    if (token) headers.Authorization = 'Bearer ' + token;
+    if (body && !(body instanceof FormData)) {
+      body = JSON.stringify(body);
+      headers['Content-Type'] = 'application/json';
+    }
+    const response = await fetch(base + path, { method, headers, body });
+    const data = response.headers.get('content-type')?.includes('application/json')
+      ? await response.json() : { message: await response.text() };
+    assert.equal(response.status, status, path + ' ' + response.status + ' ' + data.message);
+    return data;
+  }
+  const signup = async (role, name) => (await call('/comman/auth/signup', null, {
+    name, role, email: name + '@example.test', location: 'Mumbai', password: password(),
+  }, 201, 'POST')).jwtToken;
+  const buyer = await signup('Customer', 'Buyer');
+  const cook = await signup('Chef', 'Cook');
+  const other = await signup('Chef', 'Other');
+  const second = await signup('Customer', 'Second');
+  const slot = { startTime: '09:00', endTime: '12:00', maxOrders: 1 };
+  const { chef } = await call(setup, cook, {
+    schedule: [{ day: 'Monday', isWorking: true, slots: [slot] }],
+    isAvailable: true, dishes: [{ name: 'Curry', price: 200, category: 'Veges', subCategory: 'Paneer' }],
+    phone: '9876543210', specialties: ['Indian'], experience: 4,
+  }, 201, 'POST');
+  const monday = new Date();
+  monday.setUTCDate(monday.getUTCDate() + 15 - monday.getUTCDay());
+  const body = {
+    chefId: chef._id, numberOfPeople: 2, duration: 2, deliveryAddress: 'Test kitchen',
+    selectedDate: monday.toISOString().slice(0, 10), selectedTimeSlot: { day: 'Monday', ...slot },
+    dishes: [{ dish: chef.dishes[0]._id, quantity: 2 }], total: 520,
+  };
+  const path = '/customer/cheforder';
+  const create = (changes = {}, status = 201, who = buyer) => call(path, who, { ...body, ...changes }, status, 'POST');
+  const change = (id, action, status = 200, who = cook) =>
+    call('/chef/customerorder/' + action + '/' + id, who, {}, status, 'PUT');
+  const cancel = (id, who = buyer, status = 200) => call(path + '/' + id + '/cancel', who, {}, status, 'PUT');
+  const Chef = mongoose.model('Chef');
+  const Order = mongoose.model('Order');
+  await t.test('verified and available chefs only', async () => {
+    await create({}, 409);
+    await Chef.updateOne({ _id: chef._id }, { isVerified: true, isAvailable: false });
+    await create({}, 409);
+    await Chef.updateOne({ _id: chef._id }, { isAvailable: true });
+  });
+
+  await t.test('reject changed totals, invalid quantities, foreign dishes and invalid shifts', async () => {
+    await create({ total: 1 }, 409);
+    for (const changes of [
+      { dishes: [] }, { dishes: [{ dish: chef._id, quantity: 1 }] },
+      { dishes: [{ ...body.dishes[0], quantity: 0.5 }] }, { numberOfPeople: -1 },
+      { duration: 4 }, { selectedDate: '2020-01-06' }, { selectedDate: '2020-02-31' },
+      { selectedTimeSlot: { ...body.selectedTimeSlot, day: 'Tuesday' } },
+      { selectedTimeSlot: { ...body.selectedTimeSlot, endTime: '14:00' } }
+    ]) await create(changes, 400);
+    assert.equal(await Order.countDocuments(), 0);
+  });
+
+  await t.test('server quote, duplicate prevention, pending cancellation and released capacity', async () => {
+    const order = await create();
+    assert.equal(order.total, 520);
+    assert.equal(order.dishes[0].unitPrice, 200);
+    assert.match((await create({}, 409)).message, /Already booked/);
+    await cancel(order._id, second, 409);
+    await change(order._id, 'complete', 404);
+    await change(order._id, 'accept', 404, other);
+    await call('/customer/payment/direct_payment', buyer, { orderId: order._id }, 409, 'POST');
+    assert.equal((await cancel(order._id)).status, 'Cancelled');
+    await change(order._id, 'accept', 404);
+    const next = await create();
+    assert.equal((await change(next._id, 'reject')).status, 'Rejected');
+  });
+
+  await t.test('expired requests cannot be accepted and both histories agree', async () => {
+    const order = await create();
+    await call(path + '/' + order._id + '/expire', buyer, {}, 409, 'PUT');
+    await Order.updateOne({ _id: order._id }, { timerExpiry: new Date(0) });
+    await change(order._id, 'accept', 404);
+    assert.deepEqual(await call(path + '/bookings', buyer), []);
+    for (const history of [await call(path + '/history', buyer), await call('/chef/customerorder/history', cook),
+      (await call('/chef/chefsideorder/history', cook)).orders]) {
+      assert.deepEqual(history.map(o => o.status).sort(), ['Cancelled', 'Expired', 'Rejected']);
+    }
+  });
+
+  await t.test('scheduled expiry persists once and leaves historical orders alone', async () => {
+    const order = await create();
+    await Order.updateOne({ _id: order._id }, { timerExpiry: new Date(0) });
+    const { handleExpiredOrders } = backend('./controllers/Chef/customerOrderController');
+    const app = { locals: { connections: new Map() } };
+    await Promise.all([handleExpiredOrders(app), handleExpiredOrders(app)]);
+    assert.equal((await Order.findById(order._id)).status, 'Expired');
+    assert.equal(await Order.countDocuments({ expiredEmailSent: true }), 1);
+  });
+
+  await t.test('two customers race for one slot and only one can book', async () => {
+    const responses = await Promise.all([buyer, second].map(token => fetch(base + path, {
+      method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })));
+    assert.deepEqual(responses.map(r => r.status).sort(), [201, 409]);
+    const order = await responses.find(r => r.ok).json();
+    assert.equal(await Order.countDocuments({ status: 'Pending' }), 1);
+    assert.equal((await change(order._id, 'accept')).status, 'Confirmed');
+    await cancel(order._id, responses[0].ok ? buyer : second, 409);
+    await change(order._id, 'reject', 404);
+    assert.equal((await change(order._id, 'complete')).status, 'Completed');
+    await change(order._id, 'complete', 404);
+    await create({}, 409);
+    const receipt = '/chef/chefsideorder/payment-received/' + order._id;
+    await call(receipt, cook, { paymentMethod: 'Cash' }, 404, 'PUT');
+    const submit = status => call('/customer/payment/direct_payment', responses[0].ok ? buyer : second,
+      { orderId: order._id, paymentMethod: 'Cash' }, status, 'POST');
+    const { paymentAttempt } = await submit(200);
+    await submit(409);
+    await call(receipt, cook, { paymentMethod: 'Cash', paymentAttempt }, 200, 'PUT');
+    await submit(409);
+    await call(receipt, cook, { paymentMethod: 'Cash' }, 404, 'PUT');
+    assert.equal((await Order.findById(order._id)).isPaid, true);
+  });
+
+  const paymentPath = '/customer/payment/direct_payment';
+  const decisionPath = '/chef/payment/verify_chef_payment';
+  async function completed(weeks) {
+    const date = new Date(monday);
+    date.setUTCDate(date.getUTCDate() + weeks * 7);
+    const order = await create({ selectedDate: date.toISOString().slice(0, 10) });
+    await change(order._id, 'accept');
+    await change(order._id, 'complete');
+    return order._id;
+  }
+
+  await t.test('only configured payment methods and the booking customer can submit', async () => {
+    const orderId = await completed(1);
+    await Chef.updateOne({ _id: chef._id }, { paymentMethods: ['UPI', 'QR Code'] });
+    for (const paymentMethod of ['Cash', 'QR Code', 'UPI']) {
+      await call(paymentPath, buyer, { orderId, paymentMethod }, 400, 'POST');
+      await call(path + '/' + orderId + '/payment', buyer, { paymentMethod }, 400, 'PUT');
+    }
+    await call(paymentPath, second, { orderId, paymentMethod: 'Cash' }, 403, 'POST');
+    assert.equal((await Order.findById(orderId)).paymentHistory.length, 0);
+  });
+
+  await t.test('UPI rejection, QR retry, stale decisions and private receipt history', async () => {
+    await Chef.updateOne({ _id: chef._id }, { upiId: 'test@example', qrCodeImage: 'https://images.example/qr' });
+    const orderId = await completed(2);
+    const submit = (paymentMethod, status = 200) => call(paymentPath, buyer, { orderId, paymentMethod }, status, 'POST');
+    const first = await submit('UPI');
+    const reject = { orderId, verified: false, paymentAttempt: first.paymentAttempt };
+    await call(decisionPath, other, reject, 409, 'POST');
+    await call(decisionPath, cook, reject, 200, 'POST');
+    assert.equal((await Order.findById(orderId)).receipt, undefined);
+    const retry = await submit('QR Code');
+    assert.notEqual(retry.paymentAttempt, first.paymentAttempt);
+    await call(decisionPath, cook, { ...reject, verified: true }, 409, 'POST');
+    const receipt = '/chef/chefsideorder/payment-received/' + orderId;
+    await call(receipt, cook, { paymentMethod: 'Cash', paymentAttempt: retry.paymentAttempt }, 404, 'PUT');
+    await call(decisionPath, cook, { orderId, verified: true, paymentAttempt: retry.paymentAttempt }, 200, 'POST');
+    await submit('QR Code', 409);
+    const details = '/customer/payment/' + orderId + '/payment';
+    await call(details, second, undefined, 403);
+    const { payment } = await call(details, buyer);
+    assert.deepEqual(payment.history.map(e => e.action), ['Submitted', 'Rejected', 'Submitted', 'Verified']);
+    assert.equal(payment.receipt.number, 'CC-' + orderId);
+    assert.equal(payment.receipt.amount, body.total);
+    assert.equal(payment.receipt.method, 'QR Code');
+    assert.deepEqual((await call(path + '/' + orderId, buyer)).receipt, payment.receipt);
+  });
+
+  await t.test('concurrent chef decisions create only one outcome', async () => {
+    const orderId = await completed(3);
+    const { paymentAttempt } = await call(paymentPath, buyer, { orderId, paymentMethod: 'UPI' }, 200, 'POST');
+    const results = await Promise.all([true, false].map(verified => fetch(base + decisionPath, {
+      method: 'POST', headers: { Authorization: 'Bearer ' + cook, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId, verified, paymentAttempt }),
+    })));
+    assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+    const saved = await Order.findById(orderId);
+    assert.equal(saved.paymentHistory.length, 2);
+    assert.equal(saved.isPaid, results[0].ok);
+    assert.equal(Boolean(saved.receipt), saved.isPaid);
+  });
+
+  const reviews = '/customer/reviews';
+  const review = (orderId, fields = {}, status = 201, token = buyer) =>
+    call(reviews, token, { chefId: chef._id, orderId, rating: 5, ...fields }, status, 'POST');
+  const pay = async weeks => {
+    const orderId = await completed(weeks);
+    const { paymentAttempt } = await call(paymentPath, buyer, { orderId, paymentMethod: 'UPI' }, 200, 'POST');
+    await call(decisionPath, cook, { orderId, paymentAttempt, verified: true }, 200, 'POST');
+    return orderId;
+  };
+  await t.test('reviews require the booking customer, correct chef and paid completion', async () => {
+    const id = await completed(4);
+    await review(id, {}, 409);
+    await review(id, {}, 404, second);
+    await review(id, {}, 403, cook);
+    await review(id, { chefId: new mongoose.Types.ObjectId().toString() }, 403);
+    await Order.updateOne({ _id: id }, { paymentStatus: 'Completed', isPaid: false });
+    await review(id, {}, 409);
+    await Order.updateOne({ _id: id }, { status: 'Confirmed', isPaid: true });
+    await review(id, {}, 409);
+    await call(reviews + '/chef/' + chef._id, null, undefined, 401);
+  });
+  await t.test('review input validation and duplicate requests for one paid booking', async () => {
+    const orderId = await pay(5);
+    for (const fields of [{ rating: 0 }, { rating: 6 }, { rating: 1.5 }, { rating: '4' },
+      { review: {} }, { review: 'x'.repeat(1001) }, { orderId: 'invalid' }]) {
+      await review(orderId, fields, 400);
+    }
+    const send = () => fetch(base + reviews, {
+      method: 'POST', headers: { Authorization: 'Bearer ' + buyer, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId, chefId: chef._id, rating: 5, review: '  Great  ' }),
+    });
+    const results = await Promise.all([send(), send()]);
+    assert.deepEqual(results.map(r => r.status).sort(), [201, 409]);
+    await review(orderId, {}, 409);
+    assert.equal((await call(path + '/' + orderId, buyer)).myReview.review, 'Great');
+  });
+  await t.test('parallel ratings on different bookings preserve the average and hide order IDs', async () => {
+    const first = await pay(6);
+    const secondId = await pay(7);
+    await Promise.all([review(first, { rating: 2 }), review(secondId, { rating: 4, review: 'x'.repeat(1000) })]);
+    const list = await call(reviews + '/chef/' + chef._id, second);
+    assert.equal(list.length, 3);
+    for (const item of list) {
+      assert.equal(item.order, undefined);
+      assert.equal(item.customer.email, undefined);
+      assert.equal(item.customer._id, undefined);
+    }
+    const dashboard = await call('/customer/dashboard/chefDetails', buyer);
+    const profile = await call('/chef/chefhprofile/me', cook);
+    const recommendations = await call('/customer/recommendations/recommended-chefs', buyer);
+    for (const data of [dashboard.find(c => c._id === chef._id),
+      recommendations.find(c => c._id === chef._id), profile.chef]) {
+      assert.equal(data.averageRating, 3.7);
+      assert.equal(data.reviewCount, 3);
+    }
+  });
+
+  await t.test('booking and payment alerts fire once and reconnect restores the queue', async () => {
+    const WebSocket = backend('ws');
+    const events = [];
+    async function connect(token) {
+      const socket = new WebSocket(base.replace('http:', 'ws:'));
+      socket.on('message', raw => events.push(JSON.parse(raw)));
+      await once(socket, 'open');
+      socket.send(JSON.stringify({ type: 'AUTH', token }));
+      await once(socket, 'message', { signal: AbortSignal.timeout(5000) });
+      return socket;
+    }
+    const chefTab = await connect(cook);
+    const customerTab = await connect(buyer);
+    let restored;
+    try {
+      const orderId = await completed(8);
+      await call('/chef/customerorder/', cook);
+      const body = { orderId, paymentMethod: 'UPI' };
+      await call(paymentPath, buyer, body, 200, 'POST');
+      await call(paymentPath, buyer, body, 409, 'POST');
+      await call('/customer/payment/notify_payment', buyer, { orderId }, 200, 'POST');
+      chefTab.close();
+      await once(chefTab, 'close');
+      restored = await connect(cook);
+      const queue = await call('/chef/chefsideorder/', cook);
+      const claim = queue.orders.find(o => o._id === orderId);
+      assert.equal(claim.paymentStatus, 'Awaiting Verification');
+      await call(decisionPath, cook, { orderId, verified: true, paymentAttempt: claim.paymentAttempt }, 200, 'POST');
+      customerTab.close();
+      await once(customerTab, 'close');
+      for (const type of ['NEW_ORDER', 'PAYMENT_NOTIFICATION', 'PAYMENT_VERIFICATION']) {
+        assert.equal(events.filter(e => e.type === type).length, 1, type);
+      }
+      assert.equal((await call(path + '/' + orderId, buyer)).isPaid, true);
+    } finally {
+      chefTab.terminate();
+      customerTab.terminate();
+      restored?.terminate();
+    }
+  });
+});

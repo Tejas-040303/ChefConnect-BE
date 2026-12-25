@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Camera, X, Upload, Trash2 } from 'lucide-react';
@@ -24,8 +25,8 @@ function CustomerProfile() {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const token = localStorage.getItem('token');
-        const response = await axios.get('http://localhost:8080/customer/customerprofile/me', {
+        const token = sessionStorage.getItem('token');
+        const response = await axios.get(apiOrigin + '/customer/customerprofile/me', {
           headers: {
             Authorization: `Bearer ${token}`
           },
@@ -82,39 +83,6 @@ function CustomerProfile() {
     }
   };
 
-  const handleImageUpload = async () => {
-    if (!imageFile) return null;
-    try {
-      setIsUploading(true);
-      const token = localStorage.getItem('token');
-      const formData = new FormData();
-      formData.append('image', imageFile);
-      
-      const response = await axios.post(
-        'http://localhost:8080/customer/customerprofile/upload-profile-image',
-        formData,
-        {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-            Authorization: `Bearer ${token}`
-          },
-          onUploadProgress: (progressEvent) => {
-            const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-            setUploadProgress(percentCompleted);
-          }
-        }
-      );
-      setIsUploading(false);
-      setUploadProgress(0);
-      return response.data.imageUrl;
-    } catch (err) {
-      setError('Failed to upload image: ' + (err.response?.data.message || err.message));
-      setIsUploading(false);
-      setUploadProgress(0);
-      return null;
-    }
-  };
-
   const clearImageSelection = () => {
     setImageFile(null);
     setImagePreview(null);
@@ -127,40 +95,29 @@ function CustomerProfile() {
     setRemoveProfileImage(true);
   };
 
-  // New function to call the backend delete endpoint
-  const deleteProfileImage = async () => {
-    try {
-      const token = localStorage.getItem('token');
-      await axios.delete('http://localhost:8080/customer/customerprofile/profile-image', {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      });
-      return true;
-    } catch (err) {
-      setError('Failed to remove profile image: ' + (err.response?.data.message || err.message));
-      return false;
-    }
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
       setError(null);
-      const token = localStorage.getItem('token');
-      const updatedFormData = {};
+      const token = sessionStorage.getItem('token');
+      const updatedFormData = new FormData();
+      setIsUploading(true);
       for (const field of ['name', 'phone', 'address', 'preference', 'notificationPreferences',
         'deliveryInstructions', 'specialtiesPreferences', 'allergies', 'dietaryRestrictions']) {
-        updatedFormData[field] = formData[field];
+        const value = formData[field];
+        if (value != null) updatedFormData.append(field, Array.isArray(value) ? JSON.stringify(value) : value);
       }
-      if (imageFile && !(await handleImageUpload())) return;
-      if (removeProfileImage && !(await deleteProfileImage())) return;
+      if (imageFile) updatedFormData.append('image', imageFile);
+      if (removeProfileImage) updatedFormData.append('removeImage', 'true');
 
       // Update the profile with the new data
       const response = await axios.patch(
-        'http://localhost:8080/customer/customerprofile/me',
+        apiOrigin + '/customer/customerprofile/me',
         updatedFormData,
         {
+          onUploadProgress: ({ loaded, total }) => {
+            if (total) setUploadProgress(Math.round(100 * loaded / total));
+          },
           headers: {
             Authorization: `Bearer ${token}`
           }
@@ -177,6 +134,9 @@ function CustomerProfile() {
       setRemoveProfileImage(false);
     } catch (err) {
       setError(err.response?.data.message || err.message);
+    } finally {
+      setIsUploading(false);
+      setUploadProgress(0);
     }
   };
 
@@ -205,7 +165,7 @@ function CustomerProfile() {
           <h2 className="text-3xl font-bold text-white text-center">My Profile</h2>
         </div>
 
-        <div className="p-8">
+        <div className="p-4 sm:p-8" style={{ overflowWrap: "anywhere" }}>
           {isEditing ? (
             <form onSubmit={handleSubmit} className="space-y-8">
               <div className="flex flex-col items-center justify-center space-y-4">
@@ -326,7 +286,7 @@ function CustomerProfile() {
                     <label className="block text-gray-700 font-medium mb-2">Address:</label>
                     <input
                       type="text"
-                      name="address"
+                      name="address" maxLength={300}
                       value={formData.address || ""}
                       onChange={handleInputChange}
                       className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
@@ -379,7 +339,7 @@ function CustomerProfile() {
                   </div>
                   <div className="md:col-span-2">
                     <label className="block text-gray-700 font-medium mb-2">
-                      Delivery Instructions(Grocery):
+                      Grocery delivery instructions
                       <span className="text-sm text-gray-500 ml-2">(Max {DELIVERY_INSTRUCTIONS_CHAR_LIMIT} characters)</span>
                     </label>
                     <textarea
@@ -491,7 +451,7 @@ function CustomerProfile() {
                 </button>
                 {error && <p role="alert" className="text-red-600">{error}</p>}
                 <button
-                  type="submit"
+                  type="submit" disabled={isUploading}
                   className="px-6 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 transition-colors"
                 >
                   Save Changes
@@ -514,7 +474,7 @@ function CustomerProfile() {
                     </div>
                   )}
                 </div>
-                <div className="flex-1 text-center sm:text-left">
+                <div className="min-w-0 flex-1 text-center sm:text-left">
                   <h3 className="text-2xl font-bold text-gray-800">{profile.name}</h3>
                   <p className="text-amber-500 font-medium">{profile.loyaltyPoints} Loyalty Points</p>
                   <p className="text-gray-600 mt-2">{profile.email}</p>
@@ -524,17 +484,15 @@ function CustomerProfile() {
 
               <div>
                 <h3 className="text-xl font-semibold text-amber-600 mb-4 border-b border-amber-200 pb-2">Personal Information</h3>
-                <div className="bg-amber-50 rounded-lg p-4">
+                <div className="bg-amber-50 rounded-lg p-4" data-testid="personal-info">
                   <p className="mb-3">
                     <span className="font-semibold text-gray-700">Address:</span>{" "}
                     {profile.address || "Not provided"}
                   </p>
-                  <p className="mb-3">
-                    <span className="font-semibold text-gray-700">Delivery Instructions(Grocery):</span>{" "}
-                    {profile.deliveryInstructions || "None"}
-                    <span className="text-xs text-gray-500 ml-2">
-                      ({profile.deliveryInstructions ? profile.deliveryInstructions.length : 0}/{DELIVERY_INSTRUCTIONS_CHAR_LIMIT} chars)
-                    </span>
+                  <p className="font-semibold text-gray-700">Grocery delivery instructions</p>
+                  <p className="whitespace-pre-wrap">{profile.deliveryInstructions || "None"}</p>
+                  <p className="mt-1 text-right text-xs text-gray-600">
+                    {profile.deliveryInstructions?.length || 0}/{DELIVERY_INSTRUCTIONS_CHAR_LIMIT} characters
                   </p>
                 </div>
               </div>

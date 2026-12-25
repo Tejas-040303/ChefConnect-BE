@@ -1,9 +1,11 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState } from "react";
 import axios from "axios";
 import { Link } from "react-router-dom";
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");
+  const [token, setToken] = useState("");
   const [role, setRole] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -17,13 +19,13 @@ const ForgotPassword = () => {
     setMessage("");
 
     try {
-      const response = await axios.post("http://localhost:8080/comman/auth/forgot-password", {
+      const response = await axios.post(apiOrigin + '/comman/auth/forgot-password', {
         email,
         role
       });
 
       if (response.data.success) {
-        setMessage("Reset instructions sent to your email");
+        setMessage("If your account is eligible, check your email.");
         setStep("verify");
       }
     } catch (error) {
@@ -87,14 +89,14 @@ const ForgotPassword = () => {
           </>
         )}
         
-        {step === "verify" && <VerifyOTP email={email} setStep={setStep} />}
-        {step === "reset" && <ResetPassword email={email} />}
+        {step === "verify" && <VerifyOTP setToken={setToken} email={email} setStep={setStep} />}
+        {step === "reset" && <ResetPassword token={token} />}
       </div>
     </div>
   );
 };
 
-const VerifyOTP = ({ email, setStep }) => {
+const VerifyOTP = ({ email, setStep, setToken }) => {
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -105,14 +107,14 @@ const VerifyOTP = ({ email, setStep }) => {
     setError("");
 
     try {
-      const response = await axios.post("http://localhost:8080/comman/auth/verify-otp", {
+      const response = await axios.post(apiOrigin + '/comman/auth/verify-otp', {
         email,
         otp
       });
 
       if (response.data.success) {
         // Store the temporary token for the password reset
-        localStorage.setItem("resetToken", response.data.tempToken);
+        setToken(response.data.tempToken);
         setStep("reset");
       }
     } catch (error) {
@@ -166,7 +168,7 @@ const VerifyOTP = ({ email, setStep }) => {
   );
 };
 
-const ResetPassword = ({ email }) => {
+const ResetPassword = ({ token }) => {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -185,19 +187,19 @@ const ResetPassword = ({ email }) => {
     }
 
     try {
-      const token = localStorage.getItem("resetToken");
+
       if (!token) {
         throw new Error("Reset token not found");
       }
 
-      const response = await axios.post("http://localhost:8080/comman/auth/reset-password", {
+      const response = await axios.post(apiOrigin + '/comman/auth/reset-password', {
         token,
         password
       });
 
       if (response.data.success) {
         setSuccess(true);
-        localStorage.removeItem("resetToken");
+
       }
     } catch (error) {
       setError(error.response?.data?.message || "Failed to reset password");

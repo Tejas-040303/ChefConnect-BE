@@ -12,6 +12,8 @@ const OrderSchema = new mongoose.Schema({
     required: true
   },
   dishes: [{
+    dishName: String,
+    unitPrice: Number,
     dish: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Dish",
@@ -24,6 +26,7 @@ const OrderSchema = new mongoose.Schema({
       default: 1
     },
   }],
+  duration: Number,
   numberOfPeople: {
     type: Number,
     required: true,
@@ -71,7 +74,7 @@ const OrderSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ["Pending", "Confirmed", "Rejected", "Completed", "Expired"],
+    enum: ["Pending", "Confirmed", "Rejected", "Cancelled", "Completed", "Expired"],
     default: "Pending",
   },
   isPaid: {
@@ -96,6 +99,11 @@ const OrderSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  paymentAttempt: String,
+  paymentHistory: [{ _id: false, attempt: String, method: String, action: String, at: Date }],
+  receipt: { type: new mongoose.Schema({
+    number: String, at: Date, amount: Number, method: String
+  }, { _id: false }) },
   paymentStatus: {
     type: String,
     enum: ["Pending", "Completed", 'Awaiting Verification', "Failed", "Refunded"],

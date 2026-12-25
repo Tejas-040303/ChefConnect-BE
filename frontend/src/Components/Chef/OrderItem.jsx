@@ -36,47 +36,17 @@ const PaymentStatusBadge = ({ status }) => {
   );
 };
 
-const PaymentModal = ({ isOpen, onClose, onConfirm, orderId }) => {
-  const [paymentMethod, setPaymentMethod] = useState("Cash");
-  
+const PaymentModal = ({ isOpen, onClose, onConfirm, order }) => {
   if (!isOpen) return null;
-  
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 w-full max-w-md">
-        <h3 className="text-lg font-medium mb-4">Confirm Payment Received</h3>
-        <div className="mb-4">
-          <label className="block text-gray-700 mb-2">Select Payment Method</label>
-          <div className="grid grid-cols-3 gap-2">
-            {["Cash", "QR Code", "UPI"].map((method) => (
-              <button
-                key={method}
-                type="button"
-                className={`py-2 px-4 border rounded-md transition ${
-                  paymentMethod === method
-                    ? "bg-blue-100 border-blue-500 text-blue-700"
-                    : "border-gray-300 hover:bg-gray-50"
-                }`}
-                onClick={() => setPaymentMethod(method)}
-              >
-                {method}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="flex justify-end space-x-3">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 border border-gray-300 rounded-md hover:bg-gray-50"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={() => onConfirm(orderId, paymentMethod)}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-          >
-            Confirm Payment
-          </button>
+      <div role="dialog" aria-label="Verify receipt" className="bg-white rounded-lg p-6 max-w-md">
+        <h3 className="text-lg font-bold">Did you receive ₹{order.total} via {order.paymentMethod}?</h3>
+        <p className="my-4">Check the cash or your own bank statement before confirming.</p>
+        <div className="flex gap-3">
+          <button onClick={onClose}>Cancel</button>
+          <button className="text-red-700" onClick={() => onConfirm(order, false)}>Not Received</button>
+          <button className="bg-blue-600 text-white p-2 rounded" onClick={() => onConfirm(order, true)}>Confirm Payment</button>
         </div>
       </div>
     </div>
@@ -177,11 +147,14 @@ const OrderItem = ({ order, onComplete, onPaymentReceived }) => {
         )}
       </div>
       
+      {order.paymentHistory?.map(event => (
+        <p key={event.at} className="text-xs text-gray-600">{event.method} · {event.action} · {new Date(event.at).toLocaleString()}</p>
+      ))}
       <PaymentModal
         isOpen={showPaymentModal}
         onClose={() => setShowPaymentModal(false)}
         onConfirm={onPaymentReceived}
-        orderId={order._id}
+        order={order}
       />
     </div>
   );

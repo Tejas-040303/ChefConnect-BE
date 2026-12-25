@@ -6,7 +6,7 @@ import PublicApp from "./PublicApp";
 import ChefApp from "./ChefApp";
 import AdminApp from "./AdminApp";
 import { OrderProvider } from "./contexts/OrderContext";
-import { AuthProvider } from './contexts/AuthContext';
+import { AuthProvider, RoleRoute } from './contexts/AuthContext';
 import { ChatProvider } from './contexts/ChatContext';
 
 function MainApp() {
@@ -16,8 +16,8 @@ function MainApp() {
         <ChatProvider>
           <OrderProvider>
             <Routes>
-              <Route path="/chef/*" element={<ChefApp />} />
-              <Route path="/customer/*" element={<CustomerApp />} />
+              <Route path="/chef/*" element={<RoleRoute role="Chef"><ChefApp /></RoleRoute>} />
+              <Route path="/customer/*" element={<RoleRoute role="Customer"><CustomerApp /></RoleRoute>} />
               <Route path="/admin/*" element={<AdminApp />} />
               <Route path="/*" element={<PublicApp />} />
             </Routes>

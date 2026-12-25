@@ -1,7 +1,7 @@
 import { report } from "./report.mjs";
 import { input, password } from "@inquirer/prompts";
 import { chromium } from "playwright";
-import { MongoMemoryServer } from "mongodb-memory-server-core";
+import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import { createRequire } from "node:module";
 import { fork } from "node:child_process";
 import { once } from "node:events";
@@ -15,7 +15,7 @@ const backend = createRequire(
 );
 const express = backend("express");
 const mongoose = backend("mongoose");
-const build = resolve("../frontend/build");
+const build = resolve(process.env.CHEF_TEST_BUILD || "../frontend/build");
 if (!existsSync(resolve(build, "index.html")))
   throw Error("Run npm run build in frontend first.");
 const headless = process.argv.includes("--headless");
@@ -47,13 +47,15 @@ for (const role of ["Customer", "Chef"]) {
   accounts[role] = { email: email.toLowerCase(), password: secret };
 }
 
-let mongo, api, web;
+const bootstrap = randomBytes(32).toString("hex");
+accounts.Admin = { email: "admin@example.test", password: randomBytes(24).toString("hex") };
+let mongo, api, web, apiPort;
 const browsers = [],
   results = [],
   pages = [];
 async function showStage(page) {
   if (headless || !results.length) return;
-  const role = pages.indexOf(page) === 0 ? "Customer" : "Chef";
+  const role = ["Customer", "Chef", "Admin"][pages.indexOf(page)];
   const { title } = results.at(-1);
   await page
     .evaluate(
@@ -86,35 +88,12 @@ async function step(title, action) {
 }
 try {
   console.log("Starting temporary MongoDB (first run downloads MongoDB)...");
-  mongo = await MongoMemoryServer.create({ binary: { version: "7.0.24" } });
+  mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 }, binary: { version: "7.0.24" } });
   const uri = mongo.getUri("chefconnect_e2e");
   await mongoose.connect(uri);
-  api = fork("./api.cjs", [], {
-    env: {
-      ...Object.fromEntries(
-        ["PATH", "SystemRoot", "TEMP", "TMP"].map((k) => [k, process.env[k]]),
-      ),
-      NODE_ENV: "test",
-      CHEF_BIND_HOST: "127.0.0.1",
-      PORT: "0",
-      MONGO_CONN: uri,
-      MONGO_DB_NAME: "chefconnect_e2e",
-      JWT_SECRET: randomBytes(48).toString("hex"),
-    },
-    silent: true,
-  });
-  api.stdout.resume();
-  api.stderr.resume();
-  const [apiPort] = await Promise.race([
-    once(api, "message", { signal: AbortSignal.timeout(20000) }),
-    once(api, "exit").then(() => {
-      throw Error("Test API startup failed. Check backend installation.");
-    }),
-  ]);
   const app = express();
-  // The legacy React bundle hardcodes both HTTP and WS endpoints. Rewrite only
+  // The test build uses the local API origin for HTTP and WebSocket. Rewrite only
   // served JS in memory so a running development server never receives test data.
-  if (!Number.isInteger(apiPort) || apiPort <= 0) throw Error("Invalid test API port");
   app.get("/static/js/:asset", (req, res, next) => {
     if (!/^[a-zA-Z0-9._-]+\.js$/.test(req.params.asset)) return next();
     const source = readFileSync(resolve(build, "static/js", req.params.asset), "utf8");
@@ -125,7 +104,32 @@ try {
   web = app.listen(0, "127.0.0.1");
   await once(web, "listening");
 
-  for (const x of [0, 680]) {
+  api = fork("./api.cjs", [], {
+    env: {
+      ...Object.fromEntries(
+        ["PATH", "SystemRoot", "TEMP", "TMP"].map((k) => [k, process.env[k]]),
+      ),
+      NODE_ENV: "test",
+      FRONTEND_URL: "http://127.0.0.1:" + web.address().port,
+      ADMIN_PASSKEY: bootstrap,
+      CHEF_BIND_HOST: "127.0.0.1",
+      PORT: "0",
+      MONGO_CONN: uri,
+      MONGO_DB_NAME: "chefconnect_e2e",
+      JWT_SECRET: randomBytes(48).toString("hex"),
+    },
+    silent: true,
+  });
+  api.stdout.resume();
+  api.stderr.resume();
+  [apiPort] = await Promise.race([
+    once(api, "message", { signal: AbortSignal.timeout(20000) }),
+    once(api, "exit").then(() => {
+      throw Error("Test API startup failed. Check backend installation.");
+    }),
+  ]);
+  if (!Number.isInteger(apiPort) || apiPort <= 0) throw Error("Invalid test API port");
+  for (const x of [0, 680, 340]) {
     const browser = await chromium.launch({
       headless,
       slowMo: headless ? 0 : 220,
@@ -155,15 +159,36 @@ try {
     pages.push(page);
     page.on("domcontentloaded", () => showStage(page));
   }
-  await journey(...pages, accounts, mongoose.connection.db, step);
+  const plan = journey(...pages, accounts, mongoose.connection.db, {
+    api: "http://127.0.0.1:" + apiPort, bootstrap,
+  });
+  for (const { title, action } of plan) {
+    try {
+      await step(title, action);
+    } catch (error) {
+      for (const later of plan.slice(results.length)) {
+        results.push({ title: later.title, status: "SKIPPED", start: 0, end: 0 });
+      }
+      throw error;
+    }
+  }
   console.log("PASS • Cash receipt confirmed. No funds moved.");
 } catch (err) {
   process.exitCode = 1;
-  let message = err.message;
+  const failed = results.find(row => row.status === "FAILED");
+  const http = /HTTP (\d{3})/.exec(err.message);
+  const reason = http ? "HTTP " + http[1] : err.name === "TimeoutError" ? "Timed out waiting for a page, control or response"
+    : err.code === "ERR_ASSERTION" ? "Expected result did not match" : "Browser or service error";
+  if (failed) {
+    failed.reason = reason;
+    const location = err.stack?.match(/journey\.mjs:(\d+):/);
+    if (location) failed.source = "journey.mjs:" + location[1];
+  }
+  let message = err.message.replaceAll(bootstrap, "[hidden]");
   for (const account of Object.values(accounts))
     for (const value of Object.values(account))
       message = message.replaceAll(value, "[hidden]");
-  console.error(message.slice(0, 600));
+  console.error(process.env.CHEF_REPORT_DIR ? reason : message.slice(0, 600));
 } finally {
   if (!headless) await pause(4500);
   await Promise.all(browsers.map((b) => b.close()));
@@ -172,5 +197,5 @@ try {
   await mongoose.disconnect();
   await mongo?.stop();
   report(results, !process.exitCode);
-  console.log("Results: e2e/last-run.html");
+  if (!process.env.CHEF_REPORT_DIR) console.log("Results: e2e/last-run.html");
 }

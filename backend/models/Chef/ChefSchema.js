@@ -3,9 +3,10 @@ const mongoose = require('mongoose');
 
 const ChefSchema = new mongoose.Schema(
   {
+    profileImagePublicId: { type: String, select: false },
     profileImage: { 
       type: String, 
-      default: '../../../../public/person.jpg', 
+      default: '',
       trim: true 
     },
     phone: { 
@@ -23,6 +24,7 @@ const ChefSchema = new mongoose.Schema(
       type: String, 
       enum: ['Indian', 'Mexican', 'Italian', 'Chinese', 'Japanese', 'Mediterranean', 'French', 'Thai', 'Spanish'] 
     }],
+    bookingRevision: { type: Number, select: false },
     dishes: [{ 
       type: mongoose.Schema.Types.ObjectId, 
       ref: 'Dish' 
@@ -88,6 +90,7 @@ const ChefSchema = new mongoose.Schema(
       type: Number, 
       default: 0 
     },
+    qrCodeImagePublicId: { type: String, select: false },
     qrCodeImage: { 
       type: String, 
       trim: true 

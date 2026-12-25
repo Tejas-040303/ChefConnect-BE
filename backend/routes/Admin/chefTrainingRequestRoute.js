@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
+router.param('id', require('./validateId'));
 const chefTrainingRequestController = require("../../controllers/Admin/chefTrainingRequestController");
-// const authAdminMiddleware = require("../../middleware/authAdminMiddleware");
 
 // Get all training requests (admin only)
 router.get("/", chefTrainingRequestController.getAllTrainingRequests);

@@ -1,3 +1,4 @@
+const { validText, escapeHtml } = require('../../utils/supportText');
 const Query = require("../../models/Comman/QueriesSchema");
 const { sendQueryStatusEmail } = require("../../services/emailService");
 const { generateQueryStatusEmail } = require("../../utils/emailTemplatesQuery");
@@ -6,7 +7,10 @@ exports.createQuery = async (req, res) => {
   try {
     const { name, email, role, subject, phone, query } = req.body;
 
-    if (!name || !email || !role || !subject || !phone || !query) {
+    if (![name, email, role, subject, phone, query].every(validText) ||
+        !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email) ||
+        !Query.schema.path('role').enumValues.includes(role) || name.trim().length < 2 ||
+        !/^\+?[\d -]+$/.test(phone) || phone.replace(/\D/g, '').length < 10) {
       return res.status(400).json({ error: "All fields are required" });
     }
     
@@ -47,7 +51,7 @@ exports.updateQueryStatus = async (req, res) => {
     const updatedQuery = await Query.findByIdAndUpdate(
       id,
       { status },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!updatedQuery) {
@@ -66,7 +70,7 @@ exports.sendQueryStatusEmail = async (req, res) => {
     const { adminResponse } = req.body; // Get the admin's custom response content
 
     // Validate that admin response is provided
-    if (!adminResponse || adminResponse.trim() === '') {
+    if (!validText(adminResponse)) {
       return res.status(400).json({ error: "Admin response content is required" });
     }
 
@@ -77,15 +81,19 @@ exports.sendQueryStatusEmail = async (req, res) => {
 
     const emailSubject = `ChefConnect Support: Your Query Status - ${query.status}`;
     const emailContent = generateQueryStatusEmail({
-      name: query.name,
-      email: query.email,
-      subject: query.subject,
-      query: query.query,
+      name: escapeHtml(query.name),
+      email: escapeHtml(query.email),
+      subject: escapeHtml(query.subject),
+      query: escapeHtml(query.query),
       status: query.status,
-      adminResponse: adminResponse // Pass the admin's custom response to the email template
+      adminResponse: escapeHtml(adminResponse) // Pass the admin's custom response to the email template
     });
 
-    await sendQueryStatusEmail(query.email, emailSubject, emailContent);
+    try {
+      await sendQueryStatusEmail(query.email, emailSubject, emailContent);
+    } catch {
+      return res.status(502).json({ message: 'Email could not be sent. Check mail configuration and retry.' });
+    }
     
     // Save the admin response and update lastEmailSent timestamp
     query.lastEmailSent = new Date();

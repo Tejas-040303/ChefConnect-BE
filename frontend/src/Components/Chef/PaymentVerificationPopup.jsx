@@ -1,14 +1,15 @@
+import { apiOrigin } from '../../apiOrigin';
 import React from 'react';
 import axios from 'axios';
 
 const PaymentVerificationPopup = ({ payment, onClose, onVerified }) => {
   const handleVerifyPayment = async (verified) => {
     try {
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const response = await axios.post(
-        'http://localhost:8080/customer/cheforder/verify_chef_payment',
+        apiOrigin + '/chef/payment/verify_chef_payment',
         {
-          orderId: payment._id,
+          orderId: payment._id, paymentAttempt: payment.paymentAttempt, paymentMethod: payment.paymentMethod,
           verified
         },
         {
@@ -26,7 +27,8 @@ const PaymentVerificationPopup = ({ payment, onClose, onVerified }) => {
         console.error('Verification failed:', response.data.message);
       }
     } catch (error) {
-      console.error('Error verifying payment:', error);
+      alert('Check the latest payment status in Orders.');
+      onClose();
     }
   };
 

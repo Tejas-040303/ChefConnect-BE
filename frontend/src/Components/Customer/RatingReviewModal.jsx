@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { FaStar } from 'react-icons/fa';
 
 const RatingReviewModal = ({ isOpen, onClose, onSubmit, chefName }) => {
+  const [error, setError] = useState('');
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
   const [review, setReview] = useState('');
@@ -9,14 +10,20 @@ const RatingReviewModal = ({ isOpen, onClose, onSubmit, chefName }) => {
 
   const handleSubmit = async () => {
     if (rating === 0) {
-      alert('Please select a rating');
+      setError('Please select a rating.');
       return;
     }
     
     setSubmitting(true);
-    await onSubmit(rating, review);
-    setSubmitting(false);
-    onClose();
+    setError('');
+    try {
+      await onSubmit(rating, review.trim());
+      onClose();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not save your review. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (!isOpen) return null;
@@ -27,6 +34,7 @@ const RatingReviewModal = ({ isOpen, onClose, onSubmit, chefName }) => {
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-semibold">Rate Your Experience</h2>
           <button 
+            disabled={submitting}
             onClick={onClose}
             className="text-gray-500 hover:text-gray-700"
           >
@@ -47,12 +55,14 @@ const RatingReviewModal = ({ isOpen, onClose, onSubmit, chefName }) => {
                   type="radio" 
                   name="rating" 
                   value={ratingValue}
-                  onClick={() => setRating(ratingValue)}
-                  className="hidden"
+                  aria-label={ratingValue + " stars"}
+                  checked={rating === ratingValue}
+                  onChange={() => setRating(ratingValue)}
+                  className="sr-only peer"
                 />
                 <FaStar 
                   size={32}
-                  className="mr-2"
+                  className="mr-2 peer-focus-visible:ring"
                   color={ratingValue <= (hover || rating) ? "#ffc107" : "#e4e5e9"}
                   onMouseEnter={() => setHover(ratingValue)}
                   onMouseLeave={() => setHover(0)}
@@ -65,6 +75,8 @@ const RatingReviewModal = ({ isOpen, onClose, onSubmit, chefName }) => {
         <div className="mb-4">
           <label className="block text-gray-700 mb-2">Leave a review (optional)</label>
           <textarea
+            maxLength={1000}
+            aria-label="Review comment"
             value={review}
             onChange={(e) => setReview(e.target.value)}
             className="w-full p-2 border border-gray-300 rounded-md resize-none h-32"
@@ -72,8 +84,10 @@ const RatingReviewModal = ({ isOpen, onClose, onSubmit, chefName }) => {
           />
         </div>
         
+        {error && <p role="alert" className="text-red-700">{error}</p>}
         <div className="flex justify-end space-x-2">
           <button
+            disabled={submitting}
             onClick={onClose}
             className="px-4 py-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200"
           >

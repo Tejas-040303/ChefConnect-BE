@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import adminApi from '../../adminApi';
 import { Bar } from 'react-chartjs-2';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -7,6 +7,36 @@ import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Toolti
 
 // Register Chart.js components
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
+
+// Modal component
+const Modal = ({ show, onClose, title, children, footer }) => {
+  if (!show) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg shadow-lg w-full max-w-md mx-4">
+        <div className="flex justify-between items-center border-b px-6 py-3">
+          <h3 className="text-lg font-medium">{title}</h3>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-500"
+          >
+            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div className="px-6 py-4">
+          {children}
+        </div>
+        <div className="px-6 py-3 border-t flex justify-end space-x-2">
+          {footer}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 
 function ExpenseSheet() {
   // State variables
@@ -36,20 +66,19 @@ function ExpenseSheet() {
   });
 
   // Fetch expenses
-  const fetchExpenses = async () => {
+  const fetchExpenses = React.useCallback(async () => {
     try {
+      setError(null);
       setLoading(true);
       const queryParams = new URLSearchParams({
         page: currentPage,
         limit: 10,
         ...filters,
         startDate: filters.startDate ? filters.startDate.toISOString() : '',
-        endDate: filters.endDate ? filters.endDate.toISOString() : '',
+        endDate: filters.endDate ? new Date(new Date(filters.endDate).setHours(23, 59, 59, 999)).toISOString() : '',
       });
 
-      const response = await axios.get(`http://localhost:8080/admin/expense-sheet?${queryParams}`, {
-        headers: { Authorization: localStorage.getItem('adminToken') }
-      });
+      const response = await adminApi.get(`/expense-sheet?${queryParams}`);
 
       setExpenses(response.data.expenses);
       setTotalPages(response.data.totalPages);
@@ -59,52 +88,49 @@ function ExpenseSheet() {
       setError(err.response?.data?.message || 'Failed to fetch expenses');
       setLoading(false);
     }
-  };
+  }, [currentPage, filters]);
 
   // Fetch expense summary
-  const fetchExpenseSummary = async () => {
+  const fetchExpenseSummary = React.useCallback(async () => {
     try {
       const queryParams = new URLSearchParams({
         startDate: filters.startDate ? filters.startDate.toISOString() : '',
-        endDate: filters.endDate ? filters.endDate.toISOString() : '',
+        endDate: filters.endDate ? new Date(new Date(filters.endDate).setHours(23, 59, 59, 999)).toISOString() : '',
       });
 
-      const response = await axios.get(`http://localhost:8080/admin/expense-sheet/summary?${queryParams}`, {
-        headers: { Authorization: localStorage.getItem('adminToken') }
-      });
+      const response = await adminApi.get(`/expense-sheet/summary?${queryParams}`);
 
       setSummary(response.data.summary);
     } catch (err) {
       console.error('Failed to fetch expense summary', err);
     }
-  };
+  }, [filters]);
 
   // Fetch orders summary
-  const fetchOrdersSummary = async () => {
+  const fetchOrdersSummary = React.useCallback(async () => {
     try {
       const queryParams = new URLSearchParams({
         startDate: filters.startDate ? filters.startDate.toISOString() : '',
-        endDate: filters.endDate ? filters.endDate.toISOString() : '',
+        endDate: filters.endDate ? new Date(new Date(filters.endDate).setHours(23, 59, 59, 999)).toISOString() : '',
       });
 
-      // Remove the token header since we've made this endpoint public
-      const response = await axios.get(
-        `http://localhost:8080/admin/expense-sheet/orders-summary?${queryParams}`
+      const response = await adminApi.get(
+        `/expense-sheet/orders-summary?${queryParams}`
       );
 
-      console.log('Orders Summary:', response.data);
+
       setOrdersSummary(response.data.summary);
     } catch (err) {
       console.error('Failed to fetch orders summary', err);
     }
-  };
+  }, [filters]);
 
   // Update the useEffect to call this new function
   useEffect(() => {
     fetchExpenses();
     fetchExpenseSummary();
     fetchOrdersSummary();
-  }, [currentPage, filters]);
+  }, [fetchExpenses, fetchExpenseSummary, fetchOrdersSummary]);
 
   // Handle form input changes
   const handleInputChange = (e) => {
@@ -117,6 +143,7 @@ function ExpenseSheet() {
 
   // Handle filter changes
   const handleFilterChange = (e) => {
+    setCurrentPage(1);
     const { name, value } = e.target;
     setFilters({
       ...filters,
@@ -126,6 +153,7 @@ function ExpenseSheet() {
 
   // Handle date filter changes
   const handleDateChange = (name, date) => {
+    setCurrentPage(1);
     setFilters({
       ...filters,
       [name]: date
@@ -134,6 +162,7 @@ function ExpenseSheet() {
 
   // Reset filters
   const resetFilters = () => {
+    setCurrentPage(1);
     setFilters({
       expenseType: '',
       startDate: null,
@@ -147,17 +176,10 @@ function ExpenseSheet() {
   // Create expense
   const createExpense = async () => {
     try {
+      setError(null);
       setLoading(true);
 
-      // Create formData with the added expenseId
-      const expenseFormData = {
-        ...formData,
-        expenseId: `EXP-${Date.now()}` // Generate a unique expense ID
-      };
-
-      const response = await axios.post('http://localhost:8080/admin/expense-sheet', expenseFormData, {
-        headers: { Authorization: localStorage.getItem('adminToken') }
-      });
+      await adminApi.post('/expense-sheet', formData);
 
       setShowAddModal(false);
       setFormData({
@@ -178,10 +200,9 @@ function ExpenseSheet() {
   // Update expense
   const updateExpense = async () => {
     try {
+      setError(null);
       setLoading(true);
-      const response = await axios.put(`http://localhost:8080/admin/expense-sheet/${selectedExpense._id}`, formData, {
-        headers: { Authorization: localStorage.getItem('adminToken') }
-      });
+      await adminApi.put(`/expense-sheet/${selectedExpense._id}`, formData);
 
       setShowEditModal(false);
       fetchExpenses();
@@ -196,10 +217,9 @@ function ExpenseSheet() {
   const deleteExpense = async (id) => {
     if (window.confirm('Are you sure you want to delete this expense?')) {
       try {
+        setError(null);
         setLoading(true);
-        await axios.delete(`http://localhost:8080/admin/expense-sheet/${id}`, {
-          headers: { Authorization: localStorage.getItem('adminToken') }
-        });
+        await adminApi.delete(`/expense-sheet/${id}`);
 
         fetchExpenses();
         fetchExpenseSummary();
@@ -213,12 +233,12 @@ function ExpenseSheet() {
   // Update approval status
   const updateApprovalStatus = async (id, status) => {
     try {
+      setError(null);
       setLoading(true);
-      await axios.patch(`http://localhost:8080/admin/expense-sheet/${id}/status`, { approvalStatus: status }, {
-        headers: { Authorization: localStorage.getItem('adminToken') }
-      });
+      await adminApi.patch(`/expense-sheet/${id}/status`, { approvalStatus: status });
 
       fetchExpenses();
+      fetchExpenseSummary();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to update approval status');
       setLoading(false);
@@ -236,12 +256,6 @@ function ExpenseSheet() {
     });
     setShowEditModal(true);
   };
-
-  // Initial load
-  useEffect(() => {
-    fetchExpenses();
-    fetchExpenseSummary();
-  }, [currentPage, filters]);
 
   // Prepare chart data for expense by type
   const expenseByTypeChartData = {
@@ -331,42 +345,13 @@ function ExpenseSheet() {
     );
   };
 
-  // Modal component
-  const Modal = ({ show, onClose, title, children, footer }) => {
-    if (!show) return null;
-
-    return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div className="bg-white rounded-lg shadow-lg w-full max-w-md mx-4">
-          <div className="flex justify-between items-center border-b px-6 py-3">
-            <h3 className="text-lg font-medium">{title}</h3>
-            <button
-              onClick={onClose}
-              className="text-gray-400 hover:text-gray-500"
-            >
-              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-          <div className="px-6 py-4">
-            {children}
-          </div>
-          <div className="px-6 py-3 border-t flex justify-end space-x-2">
-            {footer}
-          </div>
-        </div>
-      </div>
-    );
-  };
-
   return (
     <div className="container mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold mb-4">Expense Management Dashboard</h1>
 
       {ordersSummary && (
         <div className="bg-white rounded-lg shadow p-6 mb-8">
-          <h2 className="text-lg font-medium mb-4">Revenue Distributions</h2>
+          <h2 className="text-lg font-medium mb-4">Estimated shares of paid, completed orders</h2>
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
             <div className="bg-gray-50 rounded-lg p-6 h-full">
               <h3 className="text-sm font-medium text-gray-500 mb-1">Total Order Revenue</h3>
@@ -470,7 +455,11 @@ function ExpenseSheet() {
       {/* Add New Expense Button */}
       <div className="flex flex-col md:flex-row justify-end items-start md:items-center mb-8">
         <button
-          onClick={() => setShowAddModal(true)}
+          onClick={() => {
+            setError(null);
+            setFormData({ expenseType: 'Platform Fee', totalAmount: '', notes: '', approvalStatus: 'Pending' });
+            setShowAddModal(true);
+          }}
           className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded"
         >
           Add New Expense
@@ -495,7 +484,7 @@ function ExpenseSheet() {
       {summary && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
           <div className="bg-white rounded-lg shadow p-6 h-full">
-            <h2 className="text-lg font-medium mb-2">Total Expenses</h2>
+            <h2 className="text-lg font-medium mb-2">Approved Expenses</h2>
             <p className="text-3xl font-bold">&#8377;{summary.totalExpenseAmount?.toFixed(2) || 0}</p>
           </div>
 
@@ -768,7 +757,7 @@ function ExpenseSheet() {
               Cancel
             </button>
             <button
-              onClick={createExpense}
+              disabled={loading} onClick={createExpense}
               className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded"
             >
               Add Expense
@@ -777,6 +766,7 @@ function ExpenseSheet() {
         }
       >
         <div className="space-y-4">
+          {error && <p role="alert" className="text-red-700">{error}</p>}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Expense Type
@@ -806,7 +796,7 @@ function ExpenseSheet() {
               value={formData.totalAmount}
               onChange={handleInputChange}
               step="0.01"
-              min="0"
+              min="0.01"
               className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -856,7 +846,7 @@ function ExpenseSheet() {
               Cancel
             </button>
             <button
-              onClick={updateExpense}
+              disabled={loading} onClick={updateExpense}
               className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded"
             >
               Update Expense
@@ -865,6 +855,7 @@ function ExpenseSheet() {
         }
       >
         <div className="space-y-4">
+          {error && <p role="alert" className="text-red-700">{error}</p>}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Expense Type
@@ -894,7 +885,7 @@ function ExpenseSheet() {
               value={formData.totalAmount}
               onChange={handleInputChange}
               step="0.01"
-              min="0"
+              min="0.01"
               className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -928,81 +919,6 @@ function ExpenseSheet() {
         </div>
       </Modal>
 
-      <Modal
-        show={showEditModal}
-        onClose={() => setShowEditModal(!1)}
-        title="Edit Expense"
-        footer={
-          <>
-            <button
-              onClick={() => setShowEditModal(!1)}
-              className="bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={updateExpense}
-              className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded"
-            >
-              Update Expense
-            </button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Expense Type</label>
-            <select
-              name="expenseType"
-              value={formData.expenseType}
-              onChange={handleInputChange}
-              className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="Chef Payment">Chef Payment</option>
-              <option value="Platform Fee">Platform Fee</option>
-              <option value="Delivery Charges">Delivery Charges</option>
-              <option value="Marketing">Marketing</option>
-              <option value="Payment Processing">Payment Processing</option>
-              <option value="Other">Other</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Total Amount</label>
-            <input
-              type="number"
-              name="totalAmount"
-              value={formData.totalAmount}
-              onChange={handleInputChange}
-              step="0.01"
-              min="0"
-              className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Approval Status</label>
-            <select
-              name="approvalStatus"
-              value={formData.approvalStatus}
-              onChange={handleInputChange}
-              className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="Approved">Approved</option>
-              <option value="Pending">Pending</option>
-              <option value="Rejected">Rejected</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
-            <textarea
-              name="notes"
-              value={formData.notes}
-              onChange={handleInputChange}
-              rows={3}
-              className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            ></textarea>
-          </div>
-        </div>
-      </Modal>
     </div>
   );
 };

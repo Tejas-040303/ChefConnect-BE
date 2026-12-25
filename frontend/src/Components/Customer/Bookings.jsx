@@ -1,7 +1,8 @@
+import { apiOrigin } from '../../apiOrigin';
+import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { jwtDecode } from 'jwt-decode';
 import { FaRupeeSign } from "react-icons/fa";
 
 const BookingProgress = ({ status, paymentStatus }) => {
@@ -99,7 +100,7 @@ const Bookings = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     if (!token) {
       setError('Please login to view bookings');
       setLoading(false);
@@ -108,9 +109,10 @@ const Bookings = () => {
 
     const fetchOrders = async () => {
       try {
-        const response = await axios.get(`http://localhost:8080/customer/cheforder/bookings`, {
+        const response = await axios.get(`${apiOrigin}/customer/cheforder/bookings`, {
           headers: { Authorization: `Bearer ${token}` },
         });
+        setError(null);
         setOrders(response.data);
         setLoading(false);
       } catch (err) {
@@ -122,32 +124,9 @@ const Bookings = () => {
 
     fetchOrders();
 
-    const ws = new WebSocket('ws://localhost:8080');
-    ws.onopen = () => {
-      const decoded = jwtDecode(token);
-      ws.send(JSON.stringify({ type: 'AUTH', userId: decoded._id }));
-    };
-
-    ws.onmessage = (message) => {
-      const data = JSON.parse(message.data);
-      if (data.type === 'ORDER_UPDATE') {
-        setOrders(prev => {
-          const updatedOrder = data.order;
-          const shouldBeInBookings = 
-            updatedOrder.status === 'Pending' || 
-            updatedOrder.status === 'Confirmed' || 
-            (updatedOrder.status === 'Completed' && updatedOrder.paymentStatus !== 'Completed');
-          
-          if (!shouldBeInBookings) {
-            return prev.filter(order => order._id !== updatedOrder._id);
-          }
-
-          return prev.map(order => (order._id === updatedOrder._id ? updatedOrder : order));
-        });
-      }
-    };
-
-    return () => ws.close();
+    return live.addListener(data => {
+      if (['CONNECT', 'ORDER_UPDATE', 'PAYMENT_VERIFICATION'].includes(data.type)) fetchOrders();
+    });
   }, []);
 
   const handleViewDetails = (orderId) => {

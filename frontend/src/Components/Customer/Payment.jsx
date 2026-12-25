@@ -1,3 +1,5 @@
+import { apiOrigin } from '../../apiOrigin';
+import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -19,19 +21,22 @@ const Payment = () => {
   useEffect(() => {
     const fetchOrderDetails = async () => {
       try {
-        const token = localStorage.getItem('token');
+        const token = sessionStorage.getItem('token');
         if (!token) {
           setError('You are not logged in. Please log in to proceed with payment.');
           setLoading(false);
           return;
         }
         
-        const response = await axios.get(`http://localhost:8080/customer/cheforder/${id}`, {
+        const response = await axios.get(`${apiOrigin}/customer/cheforder/${id}`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         
+        setError(null);
         setOrder(response.data);
         
+        if (response.data.status !== 'Completed') setError('Payment is available after completion.');
+        if (response.data.paymentStatus === 'Failed') setPaymentVerificationStatus('rejected');
         if (response.data.paymentStatus === 'Completed' && response.data.isPaid) {
           setPaymentSuccess(true);
         } else if (response.data.paymentStatus === 'Awaiting Verification') {
@@ -46,16 +51,19 @@ const Payment = () => {
       }
     };
 
-    if (id) {
-      fetchOrderDetails();
-    }
-    
-    return () => {
-      // Clear polling timer when component unmounts
-      if (pollingTimerRef.current) {
-        clearInterval(pollingTimerRef.current);
+    if (id) fetchOrderDetails();
+    setWsConnected(live.getConnectionStatus());
+    return live.addListener(data => {
+      if (data.type === 'DISCONNECT') setWsConnected(false);
+      if (data.type === 'CONNECT') {
+        setWsConnected(true);
+        fetchOrderDetails();
       }
-    };
+      if (data.orderId === id || data.order?._id === id) {
+        if (data.verified || data.order?.isPaid) setShowRatingModal(true);
+        fetchOrderDetails();
+      }
+    });
   }, [id]);
 
   // Set up a polling timer to check payment status if not already paid
@@ -67,18 +75,14 @@ const Payment = () => {
     
     const checkPaymentStatus = async () => {
       try {
-        const token = localStorage.getItem('token');
+        const token = sessionStorage.getItem('token');
         if (!token) return;
         
-        const response = await axios.get(`http://localhost:8080/customer/cheforder/${id}`, {
+        const response = await axios.get(`${apiOrigin}/customer/cheforder/${id}`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         
-        // If payment status has changed to paid, reload the page
-        if (response.data.isPaid && !order.isPaid) {
-          console.log('Payment status changed to paid, reloading page...');
-          window.location.reload();
-        }
+        if (response.data.paymentStatus !== order.paymentStatus) window.location.reload();
       } catch (err) {
         console.error('Error checking payment status:', err);
       }
@@ -94,80 +98,10 @@ const Payment = () => {
     };
   }, [order, paymentSuccess, id]);
 
-  useEffect(() => {
-    if (!order || paymentSuccess) return;
-    
-    const token = localStorage.getItem('token');
-    if (!token) return;
-
-    // Create WebSocket connection
-    const ws = new WebSocket('ws://localhost:8080');
-    
-    ws.onopen = () => {
-      console.log('WebSocket connection established');
-      setWsConnected(true);
-      
-      // Send authentication message
-      ws.send(JSON.stringify({
-        type: 'AUTHENTICATION',
-        token
-      }));
-      
-      // Join order-specific updates
-      ws.send(JSON.stringify({
-        type: 'JOIN_ORDER',
-        orderId: id
-      }));
-    };
-
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        console.log('WebSocket message received:', data);
-        
-        if (data.type === 'PAYMENT_VERIFICATION' && data.orderId === id) {
-          console.log('Payment verification update received:', data);
-          
-          if (data.verified) {
-            setPaymentSuccess(true);
-            setPaymentVerificationStatus('verified');
-            setShowRatingModal(true);
-            setOrder(prevOrder => ({
-              ...prevOrder,
-              paymentStatus: 'Completed',
-              isPaid: true
-            }));
-          } else {
-            setPaymentVerificationStatus('rejected');
-            setPaymentSuccess(false);
-          }
-        }
-      } catch (error) {
-        console.error('WebSocket message error:', error);
-      }
-    };
-
-    ws.onerror = (error) => {
-      console.error('WebSocket error:', error);
-    };
-
-    ws.onclose = () => {
-      console.log('WebSocket connection closed');
-      setWsConnected(false);
-    };
-
-    return () => {
-      console.log('Closing WebSocket connection');
-      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
-        ws.close();
-      }
-    };
-  }, [order, paymentSuccess, id]);
-
   const handlePayment = async () => {
     setPaymentProcessing(true);
     try {
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       if (!token) {
         setError('You are not logged in. Please log in to proceed with payment.');
         setPaymentProcessing(false);
@@ -175,7 +109,7 @@ const Payment = () => {
       }
       
       const paymentResponse = await axios.post(
-        'http://localhost:8080/customer/payment/direct_payment',
+        apiOrigin + '/customer/payment/direct_payment',
         {
           orderId: order._id,
           paymentMethod: order.paymentMethod,
@@ -189,65 +123,22 @@ const Payment = () => {
       );
 
       if (paymentResponse.data.success) {
-        const notifyChefResponse = await axios.post(
-          'http://localhost:8080/customer/payment/notify_payment',
-          {
-            orderId: order._id,
-            chefId: order.chef._id,
-          },
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            }
-          }
-        );
-
-        if (notifyChefResponse.data.success) {
-          setPaymentVerificationStatus('pending');
-          setOrder(prevOrder => ({
-            ...prevOrder,
-            paymentStatus: 'Awaiting Verification'
-          }));
-        } else {
-          console.error('Chef notification failed:', notifyChefResponse.data.message);
-        }
+        setPaymentVerificationStatus('pending');
+        setOrder(prev => ({ ...prev, paymentStatus: 'Awaiting Verification' }));
       } else {
         setError('Payment processing failed. Please try again later.');
       }
     } catch (err) {
-      console.error('Payment error:', err.response?.data || err.message);
-      setError('Payment processing failed. Please try again later.');
+      setError(err.response?.data?.message || 'Check your booking before retrying.');
     } finally {
       setPaymentProcessing(false);
     }
   };
 
-  const handleRatingSubmit = async (rating, review) => {
-    try {
-      const token = localStorage.getItem('token');
-      await axios.post(
-        `http://localhost:8080/customer/reviews`,
-        {
-          chefId: order.chef._id,
-          orderId: order._id,
-          rating,
-          review
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          }
-        }
-      );
-      navigate(`/customer/booking/${id}`);
-    } catch (err) {
-      console.error('Review submission error:', err.response?.data || err.message);
-      alert('Failed to submit review. We\'ll redirect you to your booking.');
-      navigate(`/customer/booking/${id}`);
-    }
-  };
+  const handleRatingSubmit = (rating, review) =>
+    axios.post(apiOrigin + '/customer/reviews',
+      { chefId: order.chef._id, orderId: order._id, rating, review },
+      { headers: { Authorization: "Bearer " + sessionStorage.getItem("token") } });
 
   if (loading) {
     return (
@@ -394,12 +285,13 @@ const Payment = () => {
                 />
               </svg>
               <p className="text-green-800 font-medium">Payment Confirmed Successfully!</p>
+              {order.myReview ? <p>Review submitted</p> : <>
               <p className="text-gray-600 mt-2">Please rate your experience with {chefName}</p>
               <button
                 onClick={() => setShowRatingModal(true)}
                 className="mt-4 bg-amber-500 text-white px-4 py-2 rounded hover:bg-amber-600 transition-colors">
                 Rate Your Experience
-              </button>
+              </button></>}
             </div>
           ) : paymentVerificationStatus === 'pending' ? (
             <div className="bg-amber-50 p-4 rounded-lg mb-6 text-center">
@@ -436,15 +328,17 @@ const Payment = () => {
                 />
               </svg>
               <p className="text-red-800 font-medium">Payment Verification Failed</p>
-              <p className="text-gray-600 mt-2">{chefName} couldn't verify your payment. Please contact them directly or try again.</p>
+              <p className="text-gray-600 mt-2">{chefName} couldn't verify your payment. Check with the chef before sending money again.</p>
               <button
                 onClick={handlePayment}
+                disabled={paymentProcessing}
                 className="mt-4 bg-amber-500 text-white px-4 py-2 rounded hover:bg-amber-600 transition-colors">
-                Try Again
+                Resubmit for verification
               </button>
             </div>
           ) : (
             <div className="flex flex-col space-y-4">
+              <p>Only confirm after paying the chef directly. This button sends a verification request and moves no money.</p>
               <button
                 onClick={handlePayment}
                 disabled={paymentProcessing}

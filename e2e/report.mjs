@@ -1,25 +1,27 @@
+import { join } from "node:path";
 import { writeFileSync } from "node:fs";
+const folder = process.env.CHEF_REPORT_DIR || ".";
 
 // Only fixed scenario names and timing data belong in shareable reports.
 export function report(results, passed) {
   const date = new Date().toISOString();
-  const data = results.map(({ title, status, start, end }) => ({
+  const data = results.map(({ title, status, start, end, reason, source }) => ({
     title,
-    status,
+    status, reason, source,
     seconds: Math.round(((end ?? Date.now()) - start) / 100) / 10,
   }));
   writeFileSync(
-    "last-run.json",
+    join(folder, "last-run.json"),
     JSON.stringify({ date, passed, results: data }, null, 2),
   );
-  const rows = data.map(({ title, status, seconds }, i) => {
+  const rows = data.map(({ title, status, seconds, reason }, i) => {
     const [role, action] = title.split(" • ");
     return `<li><small>${String(i + 1).padStart(2, "0")}</small>
-      <div><strong class="${role}">${role}</strong><br>${action}</div>
+      <div><strong class="${role}">${role}</strong><br>${action}${reason ? " — " + reason : ""}</div>
       <small>${seconds.toFixed(1)}s</small><b class="${status}">${status}</b></li>`;
   });
   writeFileSync(
-    "last-run.html",
+    join(folder, "last-run.html"),
     `<!doctype html><html lang="en"><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>ChefConnect | Checkout test</title>
@@ -31,7 +33,7 @@ export function report(results, passed) {
   li{display:grid;grid-template-columns:24px 1fr auto auto;gap:12px;align-items:center;padding:14px;border-bottom:1px solid #e7ebe9}
   li:last-child{border:none}strong,b{font-size:12px;text-transform:uppercase;letter-spacing:1px}
   .Chef{color:#a74616}.Customer{color:#126455}.PASS{color:#146042;background:#e1f6ea}
-  .FAILED{color:#9e2323;background:#ffe4df}b{padding:4px 8px;border-radius:6px}
+  .SKIPPED{color:#566069;background:#eee}.FAILED{color:#9e2323;background:#ffe4df}b{padding:4px 8px;border-radius:6px}
   </style><main><header><strong>ChefConnect / Browser test</strong>
   <h1>${passed ? "Cash checkout passed" : "Checkout test stopped"}</h1>
   <small>${date} · ${data.filter((r) => r.status === "PASS").length} steps passed</small>

@@ -1,6 +1,8 @@
+import { apiOrigin } from '../../apiOrigin';
+import { startSession } from '../../contexts/AuthContext';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
-import { useNavigate, Link, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import veganImage from "../../assets/veganImage.jpg";
 
 const Login = () => {
@@ -9,7 +11,7 @@ const Login = () => {
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const navigate = useNavigate();
+
   const location = useLocation();
 
   // Check for success message from password reset
@@ -31,25 +33,18 @@ const Login = () => {
     setSuccessMessage("");
 
     try {
-      const res = await axios.post("http://localhost:8080/comman/auth/login", {
+      const res = await axios.post(apiOrigin + '/comman/auth/login', {
         ...formData,
         role,
       });
 
-      console.log("Login Response:", res.data); // ✅ Debugging
-
       if (res.data?.success === true) {
-        localStorage.setItem("token", res.data.jwtToken);
-        localStorage.setItem("role", res.data.user.role);
-        localStorage.setItem("user", JSON.stringify(res.data.user));
-
-        // ✅ Navigate based on role
-        navigate(res.data.user.role === "Chef" ? "/chef/" : "/customer/");
+        startSession(res.data.jwtToken, res.data.user.role === "Chef" ? "/chef/" : "/customer/");
       } else {
         throw new Error(res.data.message || "Invalid credentials");
       }
     } catch (err) {
-      console.error("Login Error:", err);
+
       setError(err.response?.data?.message || "Invalid credentials");
     } finally {
       setIsLoading(false);

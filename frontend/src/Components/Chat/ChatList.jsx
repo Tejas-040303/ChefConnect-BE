@@ -1,22 +1,18 @@
 import React, { useState } from 'react';
 import { useChat } from '../../contexts/ChatContext';
-import { useAuth } from '../../contexts/AuthContext';
 import UserSelector from './UserSelector';
 
-const ChatList = ({ onSelectChat }) => {
+const ChatList = () => {
   const { privateChats, unreadCounts, setActivePrivateChat, setActiveGlobalChat } = useChat();
-  const { user } = useAuth();
   const [showUserSelector, setShowUserSelector] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   
   const handleGlobalChatSelect = () => {
     setActiveGlobalChat();
-    onSelectChat('global');
   };
   
   const handleChatSelect = (chat) => {
     setActivePrivateChat(chat.user._id);
-    onSelectChat('private');
   };
   
   const filteredChats = privateChats.filter(chat => 

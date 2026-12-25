@@ -23,51 +23,22 @@ const PrivateChat = ({ onBack }) => {
   // Get chat partner info
   const chatPartner = privateChats.find(
     (chat) => chat.user._id === activeChat?.userId
-  )?.user || {};
+  )?.user || activeChat.partner || {};
 
-  // Store normalized messages to ensure consistent format
-  const [normalizedMessages, setNormalizedMessages] = useState([]);
-
-  // Process messages to ensure they belong to this conversation
-  useEffect(() => {
-    if (activeChatMessages && activeChatMessages.length > 0 && user && activeChat) {
-      // Only include messages that are part of this conversation
-      const filtered = activeChatMessages.filter(msg => {
-        const senderId = typeof msg.sender === 'object' ? msg.sender._id : msg.sender;
-        const recipientId = typeof msg.recipient === 'object' ? msg.recipient._id : msg.recipient;
-        
-        // Message is from current user to chat partner OR from chat partner to current user
-        return (senderId === user._id && recipientId === activeChat.userId) || 
-               (senderId === activeChat.userId && recipientId === user._id) ||
-               // For backward compatibility with existing messages that might not have recipient
-               (senderId === user._id || senderId === activeChat.userId);
-      });
-      
-      const normalized = filtered.map(msg => {
-        return {
-          _id: msg._id || msg.id || `temp-${Date.now()}-${Math.random()}`,
-          content: msg.content,
-          timestamp: msg.timestamp,
-          read: msg.read || false,
-          sender: typeof msg.sender === 'object' ? msg.sender : { _id: msg.sender }
-        };
-      });
-      
-      setNormalizedMessages(normalized);
-    } else {
-      setNormalizedMessages([]);
-    }
-  }, [activeChatMessages, user, activeChat]);
+  const normalizedMessages = activeChatMessages;
 
   // Scroll to bottom when messages change
   useEffect(() => {
     scrollToBottom();
+  }, [normalizedMessages]);
+
+  useEffect(() => {
     return () => {
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
     };
-  }, [normalizedMessages]);
+  }, []);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -139,7 +110,7 @@ const PrivateChat = ({ onBack }) => {
   return (
     <div className="private-chat flex flex-col h-[75vh] w-full bg-white/70 rounded-lg shadow-md">
       <div className="p-4 border-b flex items-center">
-        <button onClick={onBack} className="mr-2 text-gray-500 hover:text-gray-700">
+        <button aria-label="Back to chats" onClick={onBack} className="mr-2 text-gray-500 hover:text-gray-700">
           &larr;
         </button>
         <div className="flex items-center">
@@ -162,7 +133,7 @@ const PrivateChat = ({ onBack }) => {
           <div className="space-y-3">
             {normalizedMessages.map((msg, idx) => {
               const isOwn = user && (
-                (typeof msg.sender === 'object' && msg.sender._id === user._id) || 
+                (msg.sender?._id === user._id) ||
                 msg.sender === user._id
               );
               
@@ -208,6 +179,7 @@ const PrivateChat = ({ onBack }) => {
             type="text"
             value={message}
             onChange={handleTyping}
+            maxLength={2000}
             placeholder="Type a message..."
             className="flex-1 p-2 border rounded-l-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
             disabled={isSending}

@@ -1,3 +1,5 @@
+import { apiOrigin } from '../../apiOrigin';
+import { ProfileAlert, useProfileValidation } from './ProfileValidation';
 import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { FaRupeeSign } from "react-icons/fa";
@@ -16,6 +18,7 @@ const subCategories = {
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 function ChefDashboardProfile() {
+  const { issue, checkProfile, clearIssue } = useProfileValidation();
   const [chefData, setChefData] = useState(null); // Original profile data from server
   const [formData, setFormData] = useState({}); // Local copy for editing
   const [isEditing, setIsEditing] = useState(false);
@@ -27,34 +30,35 @@ function ChefDashboardProfile() {
   const [qrCodeImage, setQRCodeImage] = useState(null); // For QR code image upload
   const [qrCodePreview, setQRCodeImagePreview] = useState(null);
 
-  // Fetch chef profile on component mount and initialize schedule if not provided
+  const [saving, setSaving] = useState(false);
+
+  function showProfile(chef) {
+    const schedule = daysOfWeek.map(day =>
+      chef.schedule?.find(entry => entry.day === day) || { day, isWorking: false, slots: [] }
+    );
+    const data = { ...chef, schedule };
+    setChefData(data);
+    setFormData(data);
+    originalDataRef.current = data;
+    setImagePreview(chef.profileImage);
+    setQRCodeImagePreview(chef.qrCodeImage);
+  }
+
+  useEffect(() => () => {
+    if (imagePreview?.startsWith("blob:")) URL.revokeObjectURL(imagePreview);
+  }, [imagePreview]);
+  useEffect(() => () => {
+    if (qrCodePreview?.startsWith("blob:")) URL.revokeObjectURL(qrCodePreview);
+  }, [qrCodePreview]);
+
   useEffect(() => {
     const fetchChefProfile = async () => {
       try {
-        const response = await axios.get("http://localhost:8080/chef/chefhprofile/me", {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        const response = await axios.get(apiOrigin + '/chef/chefhprofile/me', {
+          headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` },
         });
-        const chef = response.data.chef;
-        // Initialize schedule for all days if not provided by backend
-        const initializedSchedule = daysOfWeek.map((day) => ({
-          day,
-          isWorking: false,
-          slots: [],
-          ...(chef.schedule?.find((s) => s.day === day) || {}),
-        }));
-        const profileData = { ...chef, schedule: initializedSchedule };
-        setChefData(profileData);
-        setFormData(profileData);
-        originalDataRef.current = profileData; // Store original data for comparison
+        showProfile(response.data.chef);
         setLoading(false);
-
-        // Set image preview if profile image exists
-        if (chef.profileImage) {
-          setImagePreview(chef.profileImage);
-        }
-        if(chef.qrCodeImage){
-          setQRCodeImagePreview(chef.qrCodeImage);
-        }
       } catch (err) {
         setError(err.message);
         setLoading(false);
@@ -67,6 +71,7 @@ function ChefDashboardProfile() {
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
+      e.target.value = "";
       setProfileImage(file);
       const previewUrl = URL.createObjectURL(file);
       setImagePreview(previewUrl);
@@ -76,6 +81,7 @@ function ChefDashboardProfile() {
   const handleQRCodeImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
+      e.target.value = "";
       setQRCodeImage(file);
       const previewUrl = URL.createObjectURL(file);
       setQRCodeImagePreview(previewUrl);
@@ -112,7 +118,7 @@ function ChefDashboardProfile() {
   // Handle dish field changes
   const handleDishChange = (index, field, value) => {
     const updatedDishes = formData.dishes.map((dish, i) =>
-      i === index ? { ...dish, [field]: value } : dish
+      i === index ? { ...dish, [field]: value, ...(field === "category" ? { subCategory: "" } : {}) } : dish
     );
     setFormData({ ...formData, dishes: updatedDishes });
   };
@@ -130,6 +136,7 @@ function ChefDashboardProfile() {
 
   // Remove a dish
   const removeDish = (index) => {
+    clearIssue();
     const updatedDishes = formData.dishes.filter((_, i) => i !== index);
     setFormData({ ...formData, dishes: updatedDishes });
   };
@@ -158,6 +165,7 @@ function ChefDashboardProfile() {
 
   // Add a new time slot for a specific day
   const addTimeSlot = (day) => {
+    clearIssue();
     const updatedSchedule = formData.schedule.map((scheduleDay) => {
       if (scheduleDay.day === day) {
         return {
@@ -172,6 +180,7 @@ function ChefDashboardProfile() {
 
   // Remove a time slot for a specific day
   const removeTimeSlot = (day, slotIndex) => {
+    clearIssue();
     const updatedSchedule = formData.schedule.map((scheduleDay) => {
       if (scheduleDay.day === day) {
         const updatedSlots = scheduleDay.slots.filter((_, index) => index !== slotIndex);
@@ -185,31 +194,18 @@ function ChefDashboardProfile() {
   // Handle form submission using FormData for multipart/form-data
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError(null);
     const changedFields = getChangedFields();
-    if (changedFields.dishes) {
-      changedFields.dishes = changedFields.dishes.map(dish => {
-        const originalDish = originalDataRef.current.dishes.find(d => d._id === dish._id);
-        if (!originalDish) return dish;
-        const changedDishFields = {};
-        if (dish._id) changedDishFields._id = dish._id;
-        changedDishFields.name = dish.name;
-        changedDishFields.category = dish.category;
-        changedDishFields.subCategory = dish.subCategory;
-        if (dish.price !== originalDish.price) changedDishFields.price = dish.price;
-        if (JSON.stringify(dish.ingredients) !== JSON.stringify(originalDish.ingredients))
-          changedDishFields.ingredients = dish.ingredients;
-        if (dish.description !== originalDish.description)
-          changedDishFields.description = dish.description;
-        return changedDishFields
-      })
-    }
-  
+    if (!checkProfile(changedFields)) return;
+    if (!imagePreview && chefData.profileImage) changedFields.removeProfileImage = true;
+    if (!qrCodePreview && chefData.qrCodeImage) changedFields.removeQRCodeImage = true;
     if (Object.keys(changedFields).length === 0 && !profileImage && !qrCodeImage) {
       setIsEditing(!1);
       return
     }
 
     try {
+      setSaving(true);
       const formDataObj = new FormData();
       
       if (profileImage) {
@@ -230,37 +226,31 @@ function ChefDashboardProfile() {
         })
       }
   
-      console.log("Submitting changes:", changedFields);
+
       const response = await axios.patch(
-        "http://localhost:8080/chef/chefhprofile/me",
+        apiOrigin + '/chef/chefhprofile/me',
         formDataObj,
         {
           headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`,
+            Authorization: `Bearer ${sessionStorage.getItem("token")}`,
             "Content-Type": "multipart/form-data",
           },
         }
       );
-      setChefData(response.data.chef);
-      originalDataRef.current = response.data.chef;
-      setIsEditing(!1);
+      showProfile(response.data.chef);
+      setIsEditing(false);
       setProfileImage(null);
       setQRCodeImage(null);
-      // Clear the after successful submission
-      setFormData(prev => ({ ...prev}));
     } catch (err) {
-      if (err.response) {
-        console.log("Error Response:", err.response.data);
-        setError(err.response.data.message || "Error updating profile")
-      } else {
-        setError(err.message)
-      }
+      setError(err.response?.data?.message || "Could not save profile. Try again.");
+    } finally {
+      setSaving(false);
     }
   };
 
   // Loading and error states
   if (loading) return <div className="text-center text-gray-600 py-10">Loading...</div>;
-  if (error) return <div className="text-center text-red-500 py-10">Error: {error}</div>;
+  if (error && !chefData) return <div className="text-center text-red-500 py-10">Error: {error}</div>;
 
   return (
     <div className=" min-h-screen p-6">
@@ -282,11 +272,15 @@ function ChefDashboardProfile() {
         </div>
 
         {isEditing ? (
-          <form onSubmit={handleSubmit} className="p-6 space-y-8" encType="multipart/form-data">
+          <form onSubmit={handleSubmit} onChange={() => { clearIssue(); setError(null); }} className="p-6 space-y-8" encType="multipart/form-data">
             {/* Profile Section */}
             <div className="bg-white/20 rounded-xl p-6 shadow-md">
               <h3 className="text-xl font-semibold text-black mb-6 border-b border-white/30 pb-2">Personal Information</h3>
 
+              {imagePreview && <button type="button" className="text-red-700" onClick={() => {
+                setImagePreview(null);
+                setProfileImage(null);
+              }}>Remove photo</button>}
               {/* Profile Image Upload */}
               <div className="flex flex-col items-center mb-8">
                 <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-amber-500 mb-4 bg-white/20">
@@ -306,7 +300,7 @@ function ChefDashboardProfile() {
                   <span>Choose Image</span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png"
                     onChange={handleImageChange}
                     className="hidden"
                   />
@@ -359,7 +353,7 @@ function ChefDashboardProfile() {
                 <label className="block text-black font-medium mb-2">Address</label>
                 <input
                   type="text"
-                  name="address"
+                  name="address" maxLength={300}
                   value={formData.address || ""}
                   onChange={handleInputChange}
                   className="w-full px-4 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
@@ -450,32 +444,12 @@ function ChefDashboardProfile() {
                   className="w-full px-4 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
                 />
               </div>
-              {/* <div className="flex flex-col items-center mb-8">
-                <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-amber-500 mb-4 bg-white/20">
-                  {imagePreview ? (
-                    <img
-                      src={imagePreview}
-                      alt="Profile preview"
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-gray-300 flex items-center justify-center text-gray-500">
-                      No image
-                    </div>
-                  )}
-                </div>
-                <label className="bg-amber-600 hover:bg-amber-700 text-black py-2 px-4 rounded-full cursor-pointer transition-colors">
-                  <span>Choose Image</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageChange}
-                    className="hidden"
-                  />
-                </label>
-              </div> */}
               <div>
                 <label className="block text-black font-medium mb-2">QR Code Image</label>
+                {qrCodePreview && <button type="button" className="text-red-700" onClick={() => {
+                  setQRCodeImagePreview(null);
+                  setQRCodeImage(null);
+                }}>Remove QR image</button>}
                 <div className="flex items-center space-x-4">
                   { qrCodePreview? (
                     <div className="w-32 h-32 border border-white/30 bg-white/20 rounded-lg overflow-hidden">
@@ -495,7 +469,7 @@ function ChefDashboardProfile() {
                     <input
                       type="file"
                       name="qrCodeImage"
-                      accept="image/*"
+                      accept="image/jpeg,image/png"
                       onChange={handleQRCodeImageChange}
                       className="hidden"
                     />
@@ -525,7 +499,7 @@ function ChefDashboardProfile() {
                 <div>
                   <label className="block text-black font-medium mb-3">Payment Methods</label>
                   <div className="grid grid-cols-2 gap-2">
-                    {["Cash", "Card{coming soon}", "UPI", "PayPal{coming soon}"].map((method) => (
+                    {["Cash", "UPI", "QR Code"].map((method) => (
                       <label key={method} className="flex items-center space-x-2 text-black cursor-pointer">
                         <input
                           type="checkbox"
@@ -562,27 +536,28 @@ function ChefDashboardProfile() {
                       </label>
                     </div>
 
+                    <ProfileAlert message={issue?.day === daySchedule.day ? issue.message : null} />
                     {daySchedule.isWorking && (
                       <div className="space-y-2 pl-2 pt-2 border-t border-white/20">
                         {daySchedule.slots.map((slot, slotIndex) => (
-                          <div key={slotIndex} className="flex items-center space-x-2">
+                          <div key={slotIndex} className="flex flex-wrap items-center gap-2">
                             <input
                               type="time"
-                              value={slot.startTime || ""}
+                              aria-label={daySchedule.day + " start " + (slotIndex + 1)} value={slot.startTime ?? ""}
                               onChange={(e) => handleTimeSlotChange(daySchedule.day, slotIndex, "startTime", e.target.value)}
                               className="px-2 py-1 bg-white/20 border border-white/30 rounded text-black text-sm w-24"
                             />
                             <span className="text-black">-</span>
                             <input
                               type="time"
-                              value={slot.endTime || ""}
+                              aria-label={daySchedule.day + " end " + (slotIndex + 1)} value={slot.endTime ?? ""}
                               onChange={(e) => handleTimeSlotChange(daySchedule.day, slotIndex, "endTime", e.target.value)}
                               className="px-2 py-1 bg-white/20 border border-white/30 rounded text-black text-sm w-24"
                             />
                             <div className="flex items-center bg-white/20 border border-white/30 rounded px-2">
                               <input
                                 type="number"
-                                value={slot.maxOrders || 0}
+                                aria-label={daySchedule.day + " capacity " + (slotIndex + 1)} value={slot.maxOrders ?? ""}
                                 onChange={(e) => handleTimeSlotChange(daySchedule.day, slotIndex, "maxOrders", e.target.value)}
                                 className="px-1 py-1 bg-transparent text-black text-sm w-10 focus:outline-none"
                               />
@@ -600,7 +575,7 @@ function ChefDashboardProfile() {
                         <button
                           type="button"
                           onClick={() => addTimeSlot(daySchedule.day)}
-                          className="text-white hover:text-amber-100 text-sm font-medium flex items-center mt-2"
+                          className="text-amber-950 underline text-sm font-medium flex items-center mt-2"
                         >
                           <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -633,6 +608,7 @@ function ChefDashboardProfile() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {(formData.dishes || []).map((dish, index) => (
                   <div key={index} className="bg-white/10 p-4 rounded-lg relative group">
+                    <ProfileAlert message={issue?.dish === index ? issue.message : null} />
                     <button
                       type="button"
                       onClick={() => removeDish(index)}
@@ -685,7 +661,7 @@ function ChefDashboardProfile() {
                           <span className="absolute left-3 top-2 text-black"><FaRupeeSign className="inline text-xs mb-1" /></span>
                           <input
                             type="number"
-                            value={dish.price || 0}
+                            step="any" value={dish.price ?? ""}
                             onChange={(e) => handleDishChange(index, "price", e.target.value)}
                             placeholder="Price"
                             className="w-full pl-8 pr-3 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
@@ -695,7 +671,7 @@ function ChefDashboardProfile() {
                         <input
                           type="text"
                           value={(dish.ingredients || []).join(", ")}
-                          onChange={(e) => handleDishChange(index, "ingredients", e.target.value.split(", "))}
+                          onChange={(e) => handleDishChange(index, "ingredients", e.target.value ? e.target.value.split(", ") : [])}
                           placeholder="Ingredients (comma-separated)"
                           className="w-full px-3 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:bg-white/30 focus:outline-none"
                         />
@@ -714,12 +690,18 @@ function ChefDashboardProfile() {
               </div>
             </div>
 
+            <ProfileAlert message={error} />
             {/* Form Actions */}
             <div className="flex justify-end space-x-4 pt-4">
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => {
                   setIsEditing(false);
+                  clearIssue();
+                  setError(null);
+                  setProfileImage(null);
+                  setQRCodeImage(null);
                   setFormData(chefData);
                   setImagePreview(chefData.profileImage);
                   setQRCodeImagePreview(chefData.qrCodeImage);
@@ -729,7 +711,7 @@ function ChefDashboardProfile() {
                 Cancel
               </button>
               <button
-                type="submit"
+                type="submit" disabled={saving}
                 className="bg-amber-600 hover:bg-amber-700 text-black px-8 py-3 rounded-lg font-medium transition-colors flex items-center"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -763,6 +745,7 @@ function ChefDashboardProfile() {
 
                 <div className="text-center sm:text-left">
                   <h2 className="text-2xl font-bold text-black">{chefData.name}</h2>
+                  <p>{chefData.reviewCount ? chefData.averageRating.toFixed(1) + " / 5 · " + chefData.reviewCount + (chefData.reviewCount === 1 ? " review" : " reviews") : "No ratings yet"}</p>
                   <p className="text-white font-medium">{chefData.email}</p>
                   <div className="flex flex-wrap gap-2 mt-3 justify-center sm:justify-start">
                     <span className={`px-3 py-1 rounded-full text-sm ${chefData.isAvailable ? 'bg-green-500/20 text-green-100' : 'bg-red-500/20 text-red-100'}`}>

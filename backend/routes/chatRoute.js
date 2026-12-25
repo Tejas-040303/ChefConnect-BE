@@ -14,6 +14,7 @@ router.get('/global', protect, chatController.getGlobalMessages);
 // Private chat routes
 router.post('/private/message', protect, chatController.sendPrivateMessage);
 router.get('/private/:userId', protect, chatController.getPrivateMessages);
+router.put('/read/:chatId', protect, chatController.markRead);
 router.get('/private-chats', protect, chatController.getUserPrivateChats);
 
 

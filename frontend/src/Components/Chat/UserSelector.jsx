@@ -1,9 +1,10 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { useAuth } from "../../contexts/AuthContext";
 import { useChat } from "../../contexts/ChatContext";
 
-const UserSelector = ({ onClose, onSelectChat, onUserSelect  }) => {
+const UserSelector = ({ onClose }) => {
   const { user } = useAuth();
   const { setActivePrivateChat } = useChat();
   const [users, setUsers] = useState([]);
@@ -23,8 +24,8 @@ const UserSelector = ({ onClose, onSelectChat, onUserSelect  }) => {
       setLoading(true);
       setError(null);
       
-      const token = localStorage.getItem("token");
-      const response = await axios.get("http://localhost:8080/api/chat/users", {
+      const token = sessionStorage.getItem("token");
+      const response = await axios.get(apiOrigin + '/api/chat/users', {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -42,14 +43,8 @@ const UserSelector = ({ onClose, onSelectChat, onUserSelect  }) => {
   };
 
   const handleUserSelect = (userId) => {
-    if (onUserSelect) {
-        onUserSelect(userId);
-      }
-    setActivePrivateChat(userId);
-    onSelectChat && onSelectChat('private');
-    if (onClose) {
-        onClose();
-      }
+    setActivePrivateChat(userId, users.find(u => u._id === userId));
+    onClose?.();
   };
 
   const filteredUsers = users.filter((u) => {

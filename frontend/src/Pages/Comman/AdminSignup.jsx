@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import axios from "axios";
+import adminApi from '../../adminApi';
 import { useNavigate, Link } from "react-router-dom";
 
 const AdminSignup = () => {
@@ -22,11 +22,11 @@ const AdminSignup = () => {
         setError("");
 
         try {
-            const res = await axios.post("http://localhost:8080/admin/signup", formData);
+            const res = await adminApi.post("/signup", formData);
 
             if (res.data.success) {
                 alert("Admin registered successfully! Please login.");
-                navigate("/admin/"); // Redirect to login page
+                navigate("/admin-login"); // Redirect to login page
             } else {
                 throw new Error(res.data.message || "Signup failed");
             }
@@ -70,7 +70,8 @@ const AdminSignup = () => {
                         <input
                             type="password"
                             name="password"
-                            placeholder="Password"
+                            minLength={12}
+                            placeholder="Password (12+ characters)"
                             value={formData.password}
                             onChange={handleChange}
                             required
@@ -78,7 +79,7 @@ const AdminSignup = () => {
                         />
 
                         <input
-                            type="text"
+                            type="password"
                             name="passkey"
                             placeholder="One-Time Passkey"
                             value={formData.passkey}

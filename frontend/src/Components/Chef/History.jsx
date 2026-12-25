@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { FaRupeeSign } from "react-icons/fa";
@@ -107,10 +108,10 @@ const History = () => {
 
   const fetchOrderHistory = async () => {
     try {
-      const token = localStorage.getItem("token");
+      const token = sessionStorage.getItem("token");
       if (!token) throw new Error("No token found");
       
-      const response = await axios.get("http://localhost:8080/chef/chefsideorder/history", {
+      const response = await axios.get(apiOrigin + '/chef/chefsideorder/history', {
         headers: { Authorization: `Bearer ${token}` },
       });
       

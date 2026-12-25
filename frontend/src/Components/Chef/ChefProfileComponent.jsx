@@ -1,3 +1,5 @@
+import { apiOrigin } from '../../apiOrigin';
+import { ProfileAlert, useProfileValidation } from './ProfileValidation';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
@@ -31,6 +33,7 @@ const subCategories = {
 };
 
 function ChefProfileComponent() {
+  const { issue, checkProfile, clearIssue } = useProfileValidation();
   const [formData, setFormData] = useState(initialFormData);
   const [errors, setErrors] = useState({});
   const [isLoading, setIsLoading] = useState(false);
@@ -42,8 +45,8 @@ function ChefProfileComponent() {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const token = localStorage.getItem('token');
-        const response = await axios.get('http://localhost:8080/chef/chefprofile/profile', {
+        const token = sessionStorage.getItem('token');
+        const response = await axios.get(apiOrigin + '/chef/chefprofile/profile', {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (response.data && response.data.chef) {
@@ -61,6 +64,10 @@ function ChefProfileComponent() {
     };
     fetchProfile();
   }, []);
+
+  useEffect(() => () => {
+    if (imagePreview?.startsWith("blob:")) URL.revokeObjectURL(imagePreview);
+  }, [imagePreview]);
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
@@ -109,7 +116,7 @@ function ChefProfileComponent() {
           const updatedSlots = [...daySchedule.slots];
           updatedSlots[slotIndex] = { 
             ...updatedSlots[slotIndex], 
-            [field]: field === 'maxOrders' ? Number(value) : value 
+            [field]: value
           };
           return { ...daySchedule, slots: updatedSlots };
         }
@@ -120,12 +127,13 @@ function ChefProfileComponent() {
   };
 
   const addTimeSlot = (day) => {
+    clearIssue();
     setFormData(prev => {
       const updatedSchedule = prev.schedule.map(daySchedule => {
         if (daySchedule.day === day) {
           return {
             ...daySchedule,
-            slots: [...daySchedule.slots, { startTime: '09:00', endTime: '17:00', maxOrders: 0 }]
+            slots: [...daySchedule.slots, { startTime: '09:00', endTime: '17:00', maxOrders: 5 }]
           };
         }
         return daySchedule;
@@ -135,6 +143,7 @@ function ChefProfileComponent() {
   };
 
   const removeTimeSlot = (day, slotIndex) => {
+    clearIssue();
     setFormData(prev => {
       const updatedSchedule = prev.schedule.map(daySchedule => {
         if (daySchedule.day === day) {
@@ -150,6 +159,7 @@ function ChefProfileComponent() {
   };
 
   const addScheduleDay = () => {
+    clearIssue();
     setFormData(prev => {
       const existingDays = prev.schedule.map(day => day.day);
       const allDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -163,6 +173,7 @@ function ChefProfileComponent() {
   };
 
   const removeScheduleDay = (dayIndex) => {
+    clearIssue();
     setFormData(prev => ({
       ...prev,
       schedule: prev.schedule.filter((_, index) => index !== dayIndex)
@@ -177,6 +188,7 @@ function ChefProfileComponent() {
   };
 
   const removeDish = (dishIndex) => {
+    clearIssue();
     setFormData(prev => ({
       ...prev,
       dishes: prev.dishes.filter((_, index) => index !== dishIndex)
@@ -185,11 +197,12 @@ function ChefProfileComponent() {
 
   const handleDishChange = (dishIndex, field, value) => {
     setFormData(prev => {
-      const updatedDishes = [...prev.dishes];
+      const updatedDishes = prev.dishes.map(dish => ({ ...dish }));
+      if (field === "category") updatedDishes[dishIndex].subCategory = "";
       if (field === 'ingredients' && typeof value === 'string') {
-        updatedDishes[dishIndex][field] = value.split(',').map(i => i.trim()).filter(i => i);
+        updatedDishes[dishIndex][field] = value;
       } else if (field === 'price') {
-        updatedDishes[dishIndex][field] = Number(value);
+        updatedDishes[dishIndex][field] = value;
       } else {
         updatedDishes[dishIndex][field] = value;
       }
@@ -199,19 +212,30 @@ function ChefProfileComponent() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setIsLoading(true);
     setErrors({});
+    if (!checkProfile(formData)) return;
+    setIsLoading(true);
     try {
-      const token = localStorage.getItem("token");
+      const token = sessionStorage.getItem("token");
       const form = new FormData();
       Object.entries(formData).forEach(([key, value]) => {
+        if (!Object.hasOwn(initialFormData, key) || key === "email" || value == null) return;
+        if (key === "profileImage" && !(value instanceof File)) return;
+        if (key === "dishes") {
+          value = value.map(dish => ({
+            ...dish,
+            ingredients: typeof dish.ingredients === "string"
+              ? dish.ingredients.split(",").map(item => item.trim()).filter(Boolean)
+              : dish.ingredients,
+          }));
+        }
         if (key === "profileImage" && value instanceof File) {
           form.append("profileImage", value);
         } else {
           form.append(key, typeof value === "object" ? JSON.stringify(value) : value);
         }
       });
-      const response = await axios.post("http://localhost:8080/chef/chefprofile/profile", form, {
+      const response = await axios.post(apiOrigin + '/chef/chefprofile/profile', form, {
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "multipart/form-data",
@@ -219,6 +243,8 @@ function ChefProfileComponent() {
       });
       if (response.data && response.data.chef) {
         setChefData(response.data.chef);
+        setFormData(response.data.chef);
+        setImagePreview(response.data.chef.profileImage);
         setIsEditing(false);
         setTimeout(() => {
           navigate("/chef");
@@ -251,8 +277,8 @@ function ChefProfileComponent() {
         </div>
         
         {isEditing ? (
-          <form onSubmit={handleSubmit} className="p-6 space-y-8" encType="multipart/form-data">
-            {errors.submit && <p className="text-red-500 text-center mb-4">{errors.submit}</p>}
+          <form onSubmit={handleSubmit} onChange={() => { clearIssue(); setErrors({}); }} className="p-6 space-y-8" encType="multipart/form-data">
+            <ProfileAlert message={errors.submit} />
             
             {/* Personal Info Section */}
             <div className="bg-white/20 rounded-xl p-6 shadow-md">
@@ -273,7 +299,7 @@ function ChefProfileComponent() {
                   <span>Choose Image</span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png"
                     onChange={handleImageChange}
                     className="hidden" />
                 </label>
@@ -320,7 +346,7 @@ function ChefProfileComponent() {
               <div className="mt-6">
                 <label className="block text-black font-medium mb-2">Address</label>
                 <textarea
-                  name="address"
+                  name="address" maxLength={300}
                   value={formData.address || ""}
                   onChange={handleInputChange}
                   rows="2"
@@ -404,7 +430,7 @@ function ChefProfileComponent() {
                 <div>
                   <label className="block text-black font-medium mb-3">Payment Methods</label>
                   <div className="grid grid-cols-2 gap-2">
-                    {['Cash', 'Card{coming soon}', 'UPI', 'PayPal{coming soon}'].map((method) => (
+                    {["Cash", "UPI", "QR Code"].map((method) => (
                       <label key={method} className="flex items-center space-x-2 text-black cursor-pointer">
                         <input
                           type="checkbox"
@@ -446,13 +472,13 @@ function ChefProfileComponent() {
                       <select
                         value={daySchedule.day || 'Monday'}
                         onChange={(e) => {
-                          const updatedSchedule = [...formData.schedule];
-                          updatedSchedule[dayIndex].day = e.target.value;
+                          const updatedSchedule = formData.schedule.map((entry, i) =>
+                            i === dayIndex ? { ...entry, day: e.target.value } : entry);
                           setFormData({...formData, schedule: updatedSchedule});
                         }}
                         className="px-3 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:outline-none">
                         {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => (
-                          <option key={day} value={day}>{day}</option>
+                          <option key={day} value={day} disabled={formData.schedule.some((entry, i) => i !== dayIndex && entry.day === day)}>{day}</option>
                         ))}
                       </select>
                       <label className="inline-flex items-center cursor-pointer">
@@ -465,25 +491,26 @@ function ChefProfileComponent() {
                         <span className="ml-2 text-sm font-medium text-black">Available</span>
                       </label>
                     </div>
+                    <ProfileAlert message={issue?.day === daySchedule.day ? issue.message : null} />
                     {daySchedule.isWorking && (
                       <div className="space-y-2 pl-2 pt-2 border-t border-white/20">
                         {daySchedule.slots && daySchedule.slots.map((slot, slotIndex) => (
-                          <div key={slotIndex} className="flex items-center space-x-2">
+                          <div key={slotIndex} className="flex flex-wrap items-center gap-2">
                             <input
                               type="time"
-                              value={slot.startTime || "09:00"}
+                              aria-label={daySchedule.day + " start " + (slotIndex + 1)} value={slot.startTime ?? ""}
                               onChange={(e) => handleTimeSlotChange(daySchedule.day, slotIndex, "startTime", e.target.value)}
                               className="px-2 py-1 bg-white/20 border border-white/30 rounded text-black text-sm w-24" />
                             <span className="text-black">-</span>
                             <input
                               type="time"
-                              value={slot.endTime || "17:00"}
+                              aria-label={daySchedule.day + " end " + (slotIndex + 1)} value={slot.endTime ?? ""}
                               onChange={(e) => handleTimeSlotChange(daySchedule.day, slotIndex, "endTime", e.target.value)}
                               className="px-2 py-1 bg-white/20 border border-white/30 rounded text-black text-sm w-24" />
                             <div className="flex items-center bg-white/20 border border-white/30 rounded px-2">
                               <input
                                 type="number"
-                                value={slot.maxOrders || 0}
+                                aria-label={daySchedule.day + " capacity " + (slotIndex + 1)} value={slot.maxOrders ?? ""}
                                 onChange={(e) => handleTimeSlotChange(daySchedule.day, slotIndex, "maxOrders", e.target.value)}
                                 className="px-1 py-1 bg-transparent text-black text-sm w-10 focus:outline-none" />
                               <span className="text-black text-xs">orders</span>
@@ -499,7 +526,7 @@ function ChefProfileComponent() {
                         <button
                           type="button"
                           onClick={() => addTimeSlot(daySchedule.day)}
-                          className="text-white hover:text-amber-100 text-sm font-medium flex items-center mt-2">
+                          className="text-amber-950 underline text-sm font-medium flex items-center mt-2">
                           <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                           </svg>
@@ -529,6 +556,7 @@ function ChefProfileComponent() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {(formData.dishes || []).map((dish, index) => (
                   <div key={index} className="bg-white/10 p-4 rounded-lg relative group">
+                    <ProfileAlert message={issue?.dish === index ? issue.message : null} />
                     <button
                       type="button"
                       onClick={() => removeDish(index)}
@@ -561,11 +589,10 @@ function ChefProfileComponent() {
                           {dish.category && subCategories[dish.category]?.map((sub) => (
                             <option key={sub} value={sub} className="bg-amber-800">{sub}</option>))}</select></div><div className="flex items-center space-x-2"><input
 type="number"
-value={dish.price || 0}
+step="any" value={dish.price ?? ""}
 onChange={(e)=>handleDishChange(index, "price", e.target.value)}
 placeholder="Price"
 required
-min="0"
 className="w-1/3 px-3 py-2 bg-white/20 border border-white/30 rounded-lg text-black focus:ring-2 focus:ring-amber-500 focus:outline-none"/>
 <span className="text-black font-medium flex items-center"><FaRupeeSign className="mr-1" />Price</span>
 </div>
@@ -627,7 +654,7 @@ className="bg-amber-600 hover:bg-amber-700 text-black py-3 px-8 rounded-full fon
         <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path>
       </svg>
     ))}
-    <span className="ml-2 text-sm font-medium text-gray-800">({chefData.reviewCount} reviews)</span>
+    <span className="ml-2 text-sm font-medium text-gray-800">{chefData.averageRating.toFixed(1)} / 5 · {chefData.reviewCount} {chefData.reviewCount === 1 ? "review" : "reviews"}</span>
   </div>
 )}
 </div>

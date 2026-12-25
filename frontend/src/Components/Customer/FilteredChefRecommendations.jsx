@@ -1,3 +1,4 @@
+import { apiOrigin } from '../../apiOrigin';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import SingleChefCard from "./SingleChefCard";
@@ -11,8 +12,8 @@ function RecommendedChefs({ setRecommendedChefIds, appliedFilters, searchQuery }
   useEffect(() => {
     const fetchRecommendedChefs = async () => {
       try {
-        const token = localStorage.getItem("token");
-        const response = await axios.get("http://localhost:8080/customer/recommendations/recommended-chefs", {
+        const token = sessionStorage.getItem("token");
+        const response = await axios.get(apiOrigin + '/customer/recommendations/recommended-chefs', {
           headers: { Authorization: `Bearer ${token}` }
         });
         
@@ -55,8 +56,8 @@ function RecommendedChefs({ setRecommendedChefIds, appliedFilters, searchQuery }
         let matches = true;
         if (appliedFilters) {
           // Rating filter
-          if (appliedFilters.rating && chef.rating) {
-            matches = matches && chef.rating >= Number(appliedFilters.rating);
+          if (appliedFilters.rating) {
+            matches = matches && chef.averageRating >= Number(appliedFilters.rating);
           }
           
           // Price range filter
@@ -113,6 +114,8 @@ function RecommendedChefs({ setRecommendedChefIds, appliedFilters, searchQuery }
             chefId={chef._id}
             chefPhotoPath={chef.img}
             chefName={chef.name}
+            averageRating={chef.averageRating}
+            reviewCount={chef.reviewCount}
             chefLocation={chef.location}
             chefSpecialty={chef.specialty}
             minimumOrder={chef.minimumOrder}

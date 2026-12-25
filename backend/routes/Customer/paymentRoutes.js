@@ -6,8 +6,7 @@ const {
   verifyPayment, 
   getPaymentDetails,
   directPayment,
-  notifyChefPayment,
-  verifyChefPayment
+  notifyChefPayment
 } = require('../../controllers/Customer/paymentController');
 
 router.post('/create_order', protect, createOrder);
@@ -17,6 +16,6 @@ router.get('/:id/payment', protect, getPaymentDetails);
 // New routes for direct payment flow
 router.post('/direct_payment', protect, directPayment);
 router.post('/notify_payment', protect, notifyChefPayment);
-router.post('/verify_chef_payment', protect, verifyChefPayment);
+
 
 module.exports = router;

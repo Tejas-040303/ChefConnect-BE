@@ -61,7 +61,7 @@ const getRecommendedChefs = async (req, res) => {
         
         // Fetch necessary data
         const customer = await Customer.findById(customerId);
-        const chefs = await Chef.find({ isVerified: true });
+        const chefs = await Chef.find({ isVerified: true, status: 'active' });
         const allOrders = await Order.find({}).populate('dishes.dish');
         const dishes = await Dish.find({});
         
@@ -121,7 +121,7 @@ const getRecommendedChefs = async (req, res) => {
             if (topChefIds.length > 0) {
                 recommendedChefs = await Chef.find({
                     _id: { $in: topChefIds },
-                    isVerified: true
+                    isVerified: true, status: 'active'
                 }).lean();
             }
             
@@ -150,6 +150,8 @@ const getRecommendedChefs = async (req, res) => {
             name: chef.name,
             location: chef.location,
             specialty: chef.specialties.join(", "),
+            averageRating: chef.averageRating ?? 0,
+            reviewCount: chef.reviewCount ?? 0,
             minimumOrder: chef.minimumOrder,
             img: chef.profileImage || '/default-chef.jpg',
             isRecommended: true

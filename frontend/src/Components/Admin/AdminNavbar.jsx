@@ -1,9 +1,10 @@
+import { logoutAdmin } from '../../adminApi';
 import React, { useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 
 function AdminNavbar() {
     const [isOpen, setIsOpen] = useState(false);
-    const navigate = useNavigate();
+
 
     // Navigation items
     const navItems = [
@@ -15,11 +16,7 @@ function AdminNavbar() {
         { to: "/admin/user-concerns", label: "Complaints & Requests" },
     ];
 
-    const handleLogout = () => {
-        // Clear admin token and redirect
-        localStorage.removeItem("adminToken");
-        navigate("/");
-    };
+    const handleLogout = logoutAdmin;
 
     return (
         <nav className="bg-gray-50 shadow w-full">

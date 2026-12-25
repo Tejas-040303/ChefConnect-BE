@@ -6,6 +6,25 @@ backend("dotenv").config = () => ({ parsed: {} });
 const mail = backend("nodemailer");
 const createTransport = mail.createTransport.bind(mail);
 mail.createTransport = () => createTransport({ jsonTransport: true });
+// Exercise the real multipart handlers with an in-memory image provider.
+const { Writable } = require("node:stream");
+const cloud = backend("cloudinary").v2.uploader;
+let id = 0;
+cloud.upload_stream = (options, callback) => {
+  const chunks = [];
+  return new Writable({
+    write(chunk, encoding, next) { chunks.push(chunk); next(); },
+    final(next) {
+      const bytes = Buffer.concat(chunks);
+      callback(null, {
+        bytes: bytes.length, public_id: options.folder + "/" + ++id,
+        secure_url: "data:image/png;base64," + bytes.toString("base64"),
+      });
+      next();
+    },
+  });
+};
+cloud.destroy = async () => ({ result: "ok" });
 const server = backend("./app");
 server.once("listening", () => process.send(server.address().port));
 process.on("disconnect", () => process.exit());

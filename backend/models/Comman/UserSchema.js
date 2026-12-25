@@ -26,7 +26,7 @@ const UserSchema = new mongoose.Schema(
       type: String,
       required: true,
       minlength: 4,
-      trim: true,
+      select: false,
     },
     role: {
       type: String,
@@ -55,13 +55,18 @@ const UserSchema = new mongoose.Schema(
     lastLogin: {
       type: Date,
     },
+    sessionHash: { type: String, select: false },
+    resetAttempts: { type: Number, select: false },
     resetPasswordToken: {
+      select: false,
       type: String,
     },
     resetPasswordOTP: {
+      select: false,
       type: String,
     },
     resetPasswordExpires: {
+      select: false,
       type: Date,
     },
   },
