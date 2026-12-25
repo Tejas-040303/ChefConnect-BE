@@ -44,7 +44,8 @@ function Access({ admin, signup, intent, message }) {
     action={action} submit={submit} message={message}
     footer={admin ? signup && <Link to="/admin-login">Go to admin sign in</Link> :
       signup ? <>Already a member? <Link to={'/login' + suffix}>Sign in</Link></>
-        : <>New to ChefConnect? <Link to={'/signup' + suffix}>Sign up</Link></>}>
+        : <>New to ChefConnect? <Link to={'/signup' + suffix}>Sign up</Link>
+          <div className="mt-3 text-sm"><Link to="/admin-login">Admin login</Link></div></>}>
     {!admin && <Role value={role} onChange={event => setRole(event.target.value)} />}
     {signup && <Field label="Full name" name="name" autoComplete="name" minLength={3} maxLength={100} required />}
     {signup && !admin && role === 'Chef' && <Field label="Location" name="location" autoComplete="address-level2" required />}

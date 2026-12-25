@@ -69,6 +69,9 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
       await customer.locator("main").getByText("Sign up", { exact: true }).click();
       await customer.waitForURL("**/signup?cuisine=Indian");
       assert.equal(await customer.locator("[name=role]").inputValue(), "Customer");
+      await customer.goto("/login");
+      await text(customer, "Admin login").click();
+      await customer.waitForURL("**/admin-login");
       await customer.goto("/signup?role=Chef");
       await customer.locator("[name=location]").waitFor();
     } finally {
@@ -108,6 +111,9 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
       const home = "/" + role.toLowerCase() + "/";
       await p.goto(role === "Chef" ? "/customer/" : "/chef/");
       await p.waitForURL("**" + home);
+      if (role === "Customer") await p.locator(".buyer-bar").waitFor();
+      if (role === "Customer" && await p.getByRole("button", { name: "Customer menu" }).isVisible())
+        await button(p, "Customer menu");
       const [response] = await Promise.all([
         p.waitForResponse(r => r.url().endsWith("/auth/logout") && r.request().method() === "POST"),
         text(p, "Logout").click(),
@@ -372,6 +378,28 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     await admin.waitForURL("**/admin-login");
     await admin.goto("/admin/track-user");
     await admin.waitForURL("**/admin-login");
+  });
+  step("Customer • mobile navigation, cuisine, search and reset", async () => {
+    const original = await customer.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    try {
+      await customer.setViewportSize({ width: 360, height: 740 });
+      await customer.goto("/customer/");
+      await button(customer, "Customer menu");
+      await customer.getByRole("link", { name: "Settings" }).click();
+      await button(customer, "Request Deletion");
+      await button(customer, "Cancel");
+      await button(customer, "Customer menu");
+      await customer.getByRole("link", { name: "Home" }).click();
+      await text(customer, "Indian").click();
+      assert.equal(await customer.getByRole("button", { name: "Indian" }).getAttribute("aria-pressed"), "true");
+      await customer.getByLabel("Search chefs").fill("unmatched-test-query");
+      await customer.getByText(/No chefs match/).waitFor();
+      await button(customer, "Clear filters");
+      await customer.getByRole("button", { name: "View Chef Demo's profile" }).waitFor();
+      assert.ok(await customer.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    } finally {
+      await customer.setViewportSize(original);
+    }
   });
   step("Customer • find verified chef and open booking", async () => {
     await customer.goto("/customer/dashboard");

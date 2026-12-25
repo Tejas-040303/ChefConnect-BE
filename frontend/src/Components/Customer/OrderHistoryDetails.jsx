@@ -194,9 +194,9 @@ const OrderHistoryDetails = () => {
   }
 
   return (
-    <div className="p-6 max-w-5xl mx-auto mb-16">
+    <div className="py-8 max-w-5xl mx-auto mb-16">
       <div className="text-center mb-8">
-        <h2 className="text-3xl font-bold mb-2">Your Order History</h2>
+        <h2 className="cc-heading mb-2">Your Order History</h2>
         <p className="text-gray-600">View and track all your past orders</p>
       </div>
       

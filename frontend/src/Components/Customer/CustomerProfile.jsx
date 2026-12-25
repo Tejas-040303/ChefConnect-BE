@@ -159,10 +159,10 @@ function CustomerProfile() {
     );
 
   return (
-    <div className="min-h-screen py-8 px-4 mb-12">
-      <div className="max-w-4xl mx-auto bg-white/50 rounded-xl shadow-xl overflow-hidden">
+    <div className="py-8 mb-12">
+      <div className="max-w-4xl mx-auto bg-surface rounded-xl shadow-sm border border-line overflow-hidden">
         <div className="bg-primary p-6">
-          <h2 className="text-3xl font-bold text-white text-center">My Profile</h2>
+          <h2 className="cc-heading text-on-brand text-center">My Profile</h2>
         </div>
 
         <div className="p-4 sm:p-8" style={{ overflowWrap: "anywhere" }}>
@@ -452,7 +452,7 @@ function CustomerProfile() {
                 {error && <p role="alert" className="text-red-600">{error}</p>}
                 <button
                   type="submit" disabled={isUploading}
-                  className="px-6 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 transition-colors"
+                  className="cc-button"
                 >
                   Save Changes
                 </button>
@@ -565,7 +565,7 @@ function CustomerProfile() {
               <div className="flex justify-end mt-8 pt-4 border-t border-gray-100">
                 <button
                   onClick={() => { setFormData(profile); setError(null); setIsEditing(true); }}
-                  className="px-6 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 transition-colors"
+                  className="cc-button"
                 >
                   Edit Profile
                 </button>

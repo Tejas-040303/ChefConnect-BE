@@ -110,7 +110,7 @@ function ChefCompleteDetails() {
   const reviewCount = chefData.reviewCount || 0;
 
   return (
-    <div className="bg-gradient-to-br from-amber-50 to-white/10 rounded-xl shadow-lg p-8 max-w-4xl mx-auto mb-16 relative">
+    <div className="cc-card max-w-5xl mx-auto my-8 relative">
       {/* Back Button */}
       <button
         onClick={handleBack}
@@ -123,7 +123,7 @@ function ChefCompleteDetails() {
       </button>
 
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 border-b border-amber-200 pb-6 pt-8">
-        <h2 className="text-3xl font-bold text-amber-800">Chef Profile</h2>
+        <h2 className="cc-heading text-primary">Chef Profile</h2>
         <button
           className="mt-4 md:mt-0 bg-amber-700 hover:bg-amber-800 transition-colors text-white px-6 py-3 rounded-lg shadow-md flex items-center justify-center font-medium"
           onClick={handleProceed}

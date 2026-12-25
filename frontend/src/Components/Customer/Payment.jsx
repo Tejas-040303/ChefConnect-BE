@@ -163,7 +163,7 @@ const Payment = () => {
         <p className="text-gray-700">{error}</p>
         <button
           onClick={() => navigate('/customer/bookings')}
-          className="mt-4 bg-amber-500 text-white px-4 py-2 rounded hover:bg-amber-600 transition-colors w-full">
+          className="mt-4 cc-button w-full">
           Back to Bookings
         </button>
       </div>
@@ -182,7 +182,7 @@ const Payment = () => {
         <p className="text-gray-700">We couldn't find the order you're trying to pay for.</p>
         <button
           onClick={() => navigate('/customer/bookings')}
-          className="mt-4 bg-amber-500 text-white px-4 py-2 rounded hover:bg-amber-600 transition-colors w-full">
+          className="mt-4 cc-button w-full">
           Back to Bookings
         </button>
       </div>
@@ -204,7 +204,7 @@ const Payment = () => {
       />
 
       <div className="text-center mb-8">
-        <h1 className="text-3xl font-bold mb-2">Complete Your Payment</h1>
+        <h1 className="cc-heading mb-2">Complete Your Payment</h1>
         <p className="text-gray-600">Booking with {chefName}</p>
         {wsConnected && (
           <p className="text-xs text-green-600 mt-1">
@@ -289,7 +289,7 @@ const Payment = () => {
               <p className="text-gray-600 mt-2">Please rate your experience with {chefName}</p>
               <button
                 onClick={() => setShowRatingModal(true)}
-                className="mt-4 bg-amber-500 text-white px-4 py-2 rounded hover:bg-amber-600 transition-colors">
+                className="mt-4 cc-button">
                 Rate Your Experience
               </button></>}
             </div>
@@ -332,7 +332,7 @@ const Payment = () => {
               <button
                 onClick={handlePayment}
                 disabled={paymentProcessing}
-                className="mt-4 bg-amber-500 text-white px-4 py-2 rounded hover:bg-amber-600 transition-colors">
+                className="mt-4 cc-button">
                 Resubmit for verification
               </button>
             </div>

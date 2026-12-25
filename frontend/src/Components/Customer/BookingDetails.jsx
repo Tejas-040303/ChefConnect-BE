@@ -432,7 +432,7 @@ const BookingDetails = () => {
                 ></path>
               </svg>
             </button>
-            <h2 className="text-3xl font-bold text-center">Booking Details</h2>
+            <h2 className="cc-heading text-center">Booking Details</h2>
             <p className="text-center mt-2 text-amber-100">Thank you for your reservation!</p>
             <div className="flex flex-wrap items-center justify-center gap-3 mt-6">
               <div className={`flex items-center rounded-full px-4 py-1.5 ${statusInfo.bg} ${statusInfo.text} font-medium text-sm`}>

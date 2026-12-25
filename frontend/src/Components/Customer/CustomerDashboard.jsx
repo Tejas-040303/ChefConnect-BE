@@ -1,143 +1,79 @@
-import { discovery } from "../../discovery";
-import { useLocation } from "react-router-dom";
-import palette from '../../../theme.json';
-import React, { useState, useEffect } from "react";
-import SidePanel from "./SidePannel";
-import SearchBar from "./SearchBar";
-import SingleChefContainer from "./SingleChefContainer";
-import MuiltChefContainer from "./MuiltChefContainer";
-import { FaPizzaSlice, FaCarrot, FaAppleAlt } from "react-icons/fa";
-import { GiCupcake, GiFrenchFries, GiNoodles } from "react-icons/gi";
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import axios from 'axios';
+import { apiOrigin } from '../../apiOrigin';
+import { cuisines } from '../../discovery';
+import { Button, Field, Heading, Notice } from '../../ui';
+import SingleChefCard from './SingleChefCard';
 
-function DashBoard() {
-  const [currentView, setCurrentView] = useState("default");
-  const [foodIcons, setFoodIcons] = useState([]);
-  const { cuisine } = discovery(useLocation().search);
-  const [appliedFilters, setAppliedFilters] = useState(() => cuisine ? { specialties: [cuisine] } : {});
-  const [searchQuery, setSearchQuery] = useState("");
+const specialties = chef => (chef.specialty || '').split(',').map(s => s.trim()).filter(Boolean);
 
+export default function CustomerDashboard() {
+  const [params, setParams] = useSearchParams();
+  const [chefs, setChefs] = useState(null);
+  const [recommended, setRecommended] = useState(new Set());
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
   useEffect(() => {
-    const icons = Array(15)
-      .fill()
-      .map((_, i) => {
-        const iconList = [
-          FaPizzaSlice,
-          FaCarrot,
-          FaAppleAlt,
-          GiCupcake,
-          GiFrenchFries,
-          GiNoodles,
-        ];
-        const RandomIcon = iconList[Math.floor(Math.random() * iconList.length)];
-        return {
-          id: i,
-          Icon: RandomIcon,
-          size: Math.random() * 2.5 + 2,
-          left: `${Math.random() * 90 + 5}%`,
-          top: `${Math.random() * 80 + 10}%`,
-          duration: 15 + Math.random() * 20,
-          delay: Math.random() * 5,
-          opacity: Math.random() * 0.35 + 0.05,
-        };
-      });
-    setFoodIcons(icons);
-  }, []);
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    setFailed(false);
+    axios.get(apiOrigin + '/customer/dashboard/chefDetails', options).then(({ data }) => {
+      if (!Array.isArray(data)) throw new Error();
+      setChefs(data);
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    // Recommendations are optional. Only show chefs from the verified directory.
+    axios.get(apiOrigin + '/customer/recommendations/recommended-chefs', options)
+      .then(({ data }) => setRecommended(new Set(data.map(chef => chef._id))))
+      .catch(() => { if (!controller.signal.aborted) setRecommended(new Set()); });
+    return () => controller.abort();
+  }, [attempt]);
 
-  const handleSearch = (term) => {
-    setSearchQuery(term);
-    if (currentView !== "singleChef") {
-      setCurrentView("singleChef");
-    }
-  };
+  const selected = params.getAll('cuisine');
+  const choices = new Set([...cuisines, ...selected, ...(chefs || []).flatMap(specialties)]);
+  const value = key => params.get(key) || '';
+  function update(key, next) {
+    const copy = new URLSearchParams(params);
+    copy.delete(key);
+    for (const item of [next].flat()) if (item) copy.append(key, item);
+    setParams(copy, { replace: true });
+  }
+  const query = value('search').trim().toLowerCase();
+  const matches = (chefs || []).filter(chef =>
+    [chef.name, chef.location, chef.specialty].some(s => (s || '').toLowerCase().includes(query)) &&
+    (!selected.length || specialties(chef).some(s => selected.includes(s))) &&
+    (!value('rating') || chef.averageRating >= Number(value('rating'))) &&
+    (!value('budget') || chef.minimumOrder <= Number(value('budget')))
+  ).sort((a, b) => Number(recommended.has(b._id)) - Number(recommended.has(a._id)));
 
-  const handleViewChange = (view) => {
-    setCurrentView(view);
-    if (searchQuery) {
-      setSearchQuery("");
-    }
-  };
-
-  return (
-    <div className="h-screen flex text-black relative overflow-y-scroll">
-  
-      {/* Food icons animation */}
-      {foodIcons.map((item) => (
-        <div
-          key={item.id}
-          className="absolute text-white animate-float -z-5"
-          style={{
-            left: item.left,
-            top: item.top,
-            opacity: item.opacity,
-            animation: `float ${item.duration}s infinite linear`,
-            animationDelay: `${item.delay}s`,
-            fontSize: `${item.size}rem`,
-            pointerEvents: "none",
-            filter: `drop-shadow(0 4px 6px ${palette.shadow}1a)`,
-          }}
-        >
-          <item.Icon />
-        </div>
-      ))}
-      
-      <div className="flex-1 relative p-6">
-        <div className="grid grid-cols-4 gap-6 h-full">
-          {/* Side Panel */}
-          <div className="col-span-1 overflow-y-auto">
-            <SidePanel initialCuisine={cuisine}
-              onFilterChange={(filters) => setAppliedFilters(filters)}
-            />
-          </div>
-          
-          {/* Main Content */}
-          <div className="col-span-3 flex flex-col h-full">
-            {/* Search Bar */}
-            <div className="mb-6">
-              <SearchBar
-                setCurrentView={handleViewChange}
-                onSearch={handleSearch}
-              />
-            </div>
-            
-            {/* Content Area with glass effect */}
-            <div className="flex-1 overflow-y-auto backdrop-blur-sm bg-white mb-32 rounded-2xl shadow-xl border border-white/20">
-              {currentView === "default" && (
-                <SingleChefContainer
-                  appliedFilters={appliedFilters}
-                  searchQuery={searchQuery}
-                  showRecommendationsFirst={true}
-                />
-              )}
-              {currentView === "singleChef" && (
-                <SingleChefContainer
-                  appliedFilters={appliedFilters}
-                  searchQuery={searchQuery}
-                  showRecommendationsFirst={false}
-                />
-              )}
-              {currentView === "chefCollaboration" && <MuiltChefContainer />}
-            </div>
-          </div>
-        </div>
-      </div>
-      
-      {/* Improved animation keyframes */}
-      <style jsx="true">{`
-        @keyframes float {
-          0% {
-            transform: translateY(0px) rotate(0deg);
-          }
-          50% {
-            transform: translateY(-120px) rotate(180deg);
-          }
-          100% {
-            transform: translateY(-240px) rotate(360deg) scale(0.8);
-            opacity: 0;
-          }
-        }
-      `}</style>
+  return <section className="buyer-directory cc-stack">
+    <p className="cc-kicker">Local kitchens</p>
+    <Heading as="h1">Find your chef</Heading>
+    <div className="buyer-filters">
+      <Field type="search" label="Search chefs" placeholder="Name, cuisine or location"
+        value={value('search')} onChange={e => update('search', e.target.value)} />
+      <Field as="select" label="Minimum rating" value={value('rating')} onChange={e => update('rating', e.target.value)}>
+        <option value="">Any rating</option>
+        {[1,2,3,4,4.5,5].map(n => <option key={n} value={n}>{n} stars &amp; up</option>)}
+      </Field>
+      <Field label="Order budget (₹)" type="number" min="0" placeholder="Any amount"
+        value={value('budget')} onChange={e => update('budget', e.target.value)} />
     </div>
-  );
+    <div className="buyer-chips" role="group" aria-label="Cuisines">
+      {[...choices].map(name => <button key={name} aria-pressed={selected.includes(name)}
+        onClick={() => update('cuisine', selected.includes(name) ? selected.filter(s => s !== name) : [...selected, name])}>{name}</button>)}
+      <Button variant="quiet" onClick={() => setParams({}, { replace: true })}>Clear filters</Button>
+    </div>
+    {failed ? <><Notice tone="danger">We couldn’t load the chef directory.</Notice>
+      <Button onClick={() => retry(attempt + 1)}>Try again</Button></> :
+      !chefs ? <Notice>Loading chefs…</Notice> :
+      !chefs.length ? <Notice>No verified chefs are available yet.</Notice> :
+      !matches.length ? <Notice>No chefs match your filters. Try a different cuisine or clear your filters.</Notice> :
+      <>
+        <p role="status">{matches.length} verified {matches.length === 1 ? 'chef' : 'chefs'}</p>
+        <div className="buyer-results">{matches.map(chef =>
+          <SingleChefCard key={chef._id} chef={chef} recommended={recommended.has(chef._id)} />)}</div>
+      </>}
+    <details><summary>Chef collaborations</summary>Group catering and cooking masterclasses are planned for a future release.</details>
+  </section>;
 }
-
-export default DashBoard;

@@ -73,7 +73,7 @@ const BookingCard = ({ order, onViewDetails }) => {
             {order.paymentStatus !== 'Completed' && (
               <button
                 onClick={() => handlePayNow(order._id)}
-                className="bg-amber-500 text-white px-4 py-2 rounded hover:bg-amber-600 transition-colors flex items-center justify-center">
+                className="cc-button flex items-center justify-center">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
                 </svg>
@@ -157,7 +157,7 @@ const Bookings = () => {
         {error.includes('login') && (
           <button
             onClick={() => navigate('/login')}
-            className="mt-4 bg-amber-500 text-white px-4 py-2 rounded hover:bg-amber-600 transition-colors w-full">
+            className="mt-4 cc-button w-full">
             Go to Login
           </button>
         )}
@@ -166,9 +166,9 @@ const Bookings = () => {
   }
 
   return (
-    <div className="p-6 max-w-4xl mx-auto mb-16">
+    <div className="py-8 max-w-4xl mx-auto mb-16">
       <div className="text-center mb-8">
-        <h1 className="text-3xl font-bold mb-2">Your Bookings</h1>
+        <h1 className="cc-heading mb-2">Your Bookings</h1>
         <p className="text-gray-600">Manage your current chef bookings</p>
       </div>
       {orders.length === 0 ? (
@@ -178,8 +178,8 @@ const Bookings = () => {
           </svg>
           <p className="text-gray-500 mb-4">You don't have any pending bookings</p>
           <button 
-            onClick={() => navigate('/chefs')}
-            className="bg-amber-500 text-white px-4 py-2 rounded hover:bg-amber-600 transition-colors">
+            onClick={() => navigate('/customer/dashboard')}
+            className="cc-button">
             Find a Chef
           </button>
         </div>

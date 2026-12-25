@@ -7,8 +7,8 @@ const ChatPage = () => {
 
   return (
     <div className="container mx-auto p-4">
-      <div className="mb-6 flex justify-between items-center">
-        <h1 className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-amber-500">
+      <div className="mb-6 flex flex-wrap gap-3 justify-between items-center">
+        <h1 className="cc-heading">
           Community
         </h1>
         <button
