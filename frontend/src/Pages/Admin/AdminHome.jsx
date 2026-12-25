@@ -44,6 +44,7 @@ function Operations() {
     return () => controller.abort();
   }, [revision]);
 
+  const { total, positive } = stats?.satisfaction ?? {};
   return <section className="ops" aria-label="Admin operations">
     <div className="ops-title">
       <h1 className="cc-heading">Operations overview</h1>
@@ -67,6 +68,14 @@ function Operations() {
         <div><dt>Active customers</dt><dd>{stats.activeCustomers}</dd></div>
         <div><dt>Active chefs</dt><dd>{stats.activeChefs}</dd></div>
         <div><dt>Confirmed orders</dt><dd>{stats.confirmedOrders}</dd></div>
+        <div><dt>Completed orders</dt><dd>{stats.completedOrders ?? '—'}</dd></div>
+        <div className="ops-satisfaction">
+          <dt>Customer satisfaction</dt>
+          <dd>{total > 0 ? <>
+            {Math.round(100 * positive / total)}%
+            <small>{positive} of {total} rated 4 or 5 stars</small>
+          </> : <small>{total === 0 ? 'No ratings yet' : 'Unavailable'}</small>}</dd>
+        </div>
       </dl>
     </>}
   </section>;

@@ -75,3 +75,5 @@ The [desktop](screens/admin-desktop.webp) and [mobile](screens/admin-mobile.webp
 User management, orders, expenses, training, enquiries and complaints share table styles. At 760px and below each record becomes a labelled card with its actions below the details. Compare the [desktop table](screens/admin-users.webp) and [mobile cards](screens/admin-users-mobile.webp) using sample accounts.
 
 On Track User, clear **Awaiting verification** to return to all users. Search applies within the selected list.
+
+Platform activity counts all orders currently marked Completed, regardless of payment. ChefConnect does not independently verify delivery. Customer satisfaction is the share of all order reviews with four or five stars, rounded to a whole percent. Unrated orders are excluded. No ratings yet means there are no reviews, while 0% means none qualified.

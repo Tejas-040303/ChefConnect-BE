@@ -29,6 +29,13 @@
 .ops-grid strong { grid-row:2; grid-column:1/3; font-size:2rem; line-height:1; }
 .ops-grid svg:last-child { grid-column:3; grid-row:1; color:var(--cc-muted); }
 .ops dl { border-radius:1rem; padding:1.2rem; background:var(--cc-primary); color:var(--cc-on-brand); }
+@media (min-width: 1050px) {
+  .ops dl { grid-template-columns: repeat(4, 1fr) 1.3fr; }
+}
+@media (min-width: 651px) and (max-width: 1049px) {
+  .ops-satisfaction { grid-column: span 2; }
+}
+.ops-satisfaction small { display: block; font-size: .82rem; font-weight: 400; }
 .ops dd { font-size:1.5rem; font-weight:700; }
 @media (max-width: 950px) {
   .cc-admin > header nav { display:grid; grid-template-columns:repeat(4,1fr); }
@@ -42,6 +49,8 @@
   .ops-grid, .ops dl { grid-template-columns:1fr; gap:.5rem; }
   .ops-grid a { grid-template-columns:auto 1fr auto auto; padding:.9rem; gap:.6rem; }
   .ops-grid strong, .ops-grid svg:last-child { grid-area:auto; font-size:1.3rem; }
+  .ops-satisfaction { flex-wrap: wrap; gap: .25rem; }
+  .ops-satisfaction dd { text-align: right; }
   .ops dl div { display:flex; align-items:center; justify-content:space-between; }
 }
 

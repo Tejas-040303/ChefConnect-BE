@@ -112,6 +112,22 @@ test('admin authorization and session lifecycle', async t => {
     assert.equal((await call(path, 'DELETE')).status, 200);
     assert.equal(await total(), 0);
   });
+  await t.test('Activity separates completed orders from positive order ratings', async () => {
+    const stats = async () => (await call('stats')).json();
+    const before = await stats();
+    assert.deepEqual(before.satisfaction, { total: 0, positive: 0 });
+    const orders = backend('./models/Chef/OrderSchema').collection;
+    const reviews = backend('./models/Chef/ReviewSchema').collection;
+    const { insertedIds } = await orders.insertMany(
+      ['Completed', 'Completed', 'Completed', 'Completed', 'Confirmed', 'Cancelled'].map(status => ({ status }))
+    );
+    await reviews.insertMany([3, 4, 5].map((rating, i) => ({ order: insertedIds[i], rating })));
+    const after = await stats();
+    assert.equal(after.completedOrders, before.completedOrders + 4);
+    assert.deepEqual(after.satisfaction, { total: 3, positive: 2 });
+    await reviews.deleteMany({ order: { $in: Object.values(insertedIds) } });
+    await orders.deleteMany({ _id: { $in: Object.values(insertedIds) } });
+  });
   await t.test('Revenue excludes unpaid, refunded and unfinished orders', async () => {
     const orders = backend('./models/Chef/OrderSchema').collection;
     const paid = { chef, orderDate: new Date(), status: 'Completed', total: 125, isPaid: true, paymentStatus: 'Completed' };
