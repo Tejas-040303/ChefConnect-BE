@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { SlidersHorizontal } from 'lucide-react';
 import axios from 'axios';
 import { apiOrigin } from '../../apiOrigin';
 import { cuisines } from '../../discovery';
@@ -9,6 +10,7 @@ import SingleChefCard from './SingleChefCard';
 const specialties = chef => (chef.specialty || '').split(',').map(s => s.trim()).filter(Boolean);
 
 export default function CustomerDashboard() {
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [params, setParams] = useSearchParams();
   const [chefs, setChefs] = useState(null);
   const [recommended, setRecommended] = useState(new Set());
@@ -39,6 +41,7 @@ export default function CustomerDashboard() {
     setParams(copy, { replace: true });
   }
   const query = value('search').trim().toLowerCase();
+  const activeCount = selected.length + [query, value('rating'), value('budget')].filter(Boolean).length;
   const matches = (chefs || []).filter(chef =>
     [chef.name, chef.location, chef.specialty].some(s => (s || '').toLowerCase().includes(query)) &&
     (!selected.length || specialties(chef).some(s => selected.includes(s))) &&
@@ -48,21 +51,32 @@ export default function CustomerDashboard() {
 
   return <section className="buyer-directory cc-stack">
     <p className="cc-kicker">Single chef</p>
-    <Heading as="h1">Find your chef</Heading>
-    <div className="buyer-filters">
-      <Field type="search" label="Search chefs" placeholder="Name, cuisine or location"
-        value={value('search')} onChange={e => update('search', e.target.value)} />
-      <Field as="select" label="Minimum rating" value={value('rating')} onChange={e => update('rating', e.target.value)}>
-        <option value="">Any rating</option>
-        {[1,2,3,4,4.5,5].map(n => <option key={n} value={n}>{n} stars &amp; up</option>)}
-      </Field>
-      <Field label="Order budget (₹)" type="number" min="0" placeholder="Any amount"
-        value={value('budget')} onChange={e => update('budget', e.target.value)} />
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <Heading as="h1">Find your chef</Heading>
+      <Button variant={filtersOpen ? 'primary' : 'secondary'} aria-expanded={filtersOpen}
+        aria-controls="chef-filters" onClick={() => setFiltersOpen(open => !open)}>
+        <SlidersHorizontal size={18} aria-hidden="true" />
+        Filters{activeCount > 0 && ' (' + activeCount + ')'}
+      </Button>
     </div>
-    <div className="buyer-chips" role="group" aria-label="Cuisines">
-      {[...choices].map(name => <button key={name} aria-pressed={selected.includes(name)}
-        onClick={() => update('cuisine', selected.includes(name) ? selected.filter(s => s !== name) : [...selected, name])}>{name}</button>)}
-      <Button variant="quiet" onClick={() => setParams({}, { replace: true })}>Clear filters</Button>
+    <div id="chef-filters" hidden={!filtersOpen}>
+      <div className="cc-stack">
+        <div className="buyer-filters">
+          <Field type="search" label="Search chefs" placeholder="Name, cuisine or location"
+            value={value('search')} onChange={e => update('search', e.target.value)} />
+          <Field as="select" label="Minimum rating" value={value('rating')} onChange={e => update('rating', e.target.value)}>
+            <option value="">Any rating</option>
+            {[1,2,3,4,4.5,5].map(n => <option key={n} value={n}>{n} stars &amp; up</option>)}
+          </Field>
+          <Field label="Order budget (₹)" type="number" min="0" placeholder="Any amount"
+            value={value('budget')} onChange={e => update('budget', e.target.value)} />
+        </div>
+        <div className="buyer-chips" role="group" aria-label="Cuisines">
+          {[...choices].map(name => <button key={name} aria-pressed={selected.includes(name)}
+            onClick={() => update('cuisine', selected.includes(name) ? selected.filter(s => s !== name) : [...selected, name])}>{name}</button>)}
+          <Button variant="quiet" onClick={() => setParams({}, { replace: true })}>Clear filters</Button>
+        </div>
+      </div>
     </div>
     {failed ? <><Notice tone="danger">We couldn’t load the chef directory.</Notice>
       <Button onClick={() => retry(attempt + 1)}>Try again</Button></> :
