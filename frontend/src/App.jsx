@@ -12,6 +12,12 @@ import { ChatProvider } from './contexts/ChatContext';
 function MainApp() {
   return (
     <Router className="">
+      <a className="cc-skip" href="#main-content" onClick={event => {
+        event.preventDefault();
+        const main = document.getElementById("main-content");
+        main?.focus({ preventScroll: true });
+        main?.scrollIntoView({ block: "start" });
+      }}>Skip to main content</a>
       <AuthProvider>
         <ChatProvider>
           <OrderProvider>

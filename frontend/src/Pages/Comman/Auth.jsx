@@ -27,7 +27,7 @@ export function AuthForm({ section, title, intro, action, submit, children, foot
       setBusy(false);
     }
   }
-  return <main className="cc-auth">
+  return <main id="main-content" tabIndex={-1} className="cc-auth">
     <Card className="auth-panel">
       <img src={kitchen} alt="" />
       <div className="auth-content cc-stack">

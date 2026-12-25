@@ -14,7 +14,7 @@ const steps = [
 export default function Home() {
   const { user } = useAuth();
   const browse = user?.role === 'Customer' ? '/customer/dashboard' : '/login';
-  return <main className="cc-public">
+  return <main id="main-content" tabIndex={-1} className="cc-public">
     <section className="cc-shell cc-hero">
       <div>
         <p className="cc-kicker">Local kitchens</p>

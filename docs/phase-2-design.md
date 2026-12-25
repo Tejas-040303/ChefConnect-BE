@@ -77,3 +77,11 @@ User management, orders, expenses, training, enquiries and complaints share tabl
 On Track User, clear **Awaiting verification** to return to all users. Search applies within the selected list.
 
 Platform activity counts all orders currently marked Completed, regardless of payment. ChefConnect does not independently verify delivery. Customer satisfaction is the share of all order reviews with four or five stars, rounded to a whole percent. Unrated orders are excluded. No ratings yet means there are no reviews, while 0% means none qualified.
+
+## Phase 2.8 keyboard navigation and responsive checks
+
+Press Tab on a freshly loaded page and Enter on **Skip to main content** to bypass navigation. The next Tab reaches the first interactive element after the start of the main region. System reduced-motion preferences apply to transitions, animations and chat scrolling.
+
+Run `node e2e/check.mjs` to include these checks in `e2e/reports/latest.txt`. Chromium checks the public home, About, Premium, Contact, login, signup, admin login, password recovery and the three signed-in home screens. Each is checked for horizontal page overflow at 320, 820 and 1366 CSS pixels, keyboard access to main and missing image alt attributes. Public and account screens also check primary headings with reduced motion enabled.
+
+These checks do not judge the quality of image descriptions or replace screen reader and physical device testing.

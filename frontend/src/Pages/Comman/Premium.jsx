@@ -6,7 +6,7 @@ const plans = [
   ['Gold', 'Preview', 'Planned benefits include individual mentoring sessions and priority support.'],
 ];
 export default function Premium() {
-  return <main className="cc-public cc-shell cc-plans">
+  return <main id="main-content" tabIndex={-1} className="cc-public cc-shell cc-plans">
     <p className="cc-kicker">Membership</p><h1>Choose your <em>plan.</em></h1>
     <p className="cc-lead">Start with a free account. Meals are priced separately by each chef. Paid memberships are still in development.</p>
     <div className="cc-three">{plans.map(([name, status, body], i) =>

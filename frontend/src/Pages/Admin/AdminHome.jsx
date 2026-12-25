@@ -83,6 +83,11 @@ function Operations() {
 
 export default function AdminHome() {
   const { pathname } = useLocation();
+  React.useEffect(() => {
+    const section = sections.find(([path]) => pathname === '/admin/' + path);
+    document.title = (section?.[1] ?? 'Overview') + ' | Admin | ChefConnect';
+    window.scrollTo(0, 0);
+  }, [pathname]);
   return <div className="cc-admin">
     <header>
       <div>
@@ -95,7 +100,7 @@ export default function AdminHome() {
         {sections.map(([path, label]) => <NavLink key={path} to={'/admin/' + path}>{label}</NavLink>)}
       </nav>
     </header>
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <Routes>
         <Route index element={<Operations/>}/>
         {sections.map(([path, , Page]) => <Route key={path} path={path} element={<Page/>}/>)}

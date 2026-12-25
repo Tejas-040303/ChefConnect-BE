@@ -26,7 +26,7 @@ export default function CustomerHome() {
 
   return <div className="cc-customer">
     <AccountNav />
-    <main className="cc-shell">
+    <main id="main-content" tabIndex={-1} className="cc-shell">
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/dashboard" element={<CustomerDashboard />} />

@@ -18,3 +18,30 @@ code {
     monospace;
 }
 
+
+.cc-skip {
+  position: fixed;
+  z-index: 1000;
+  top: 1rem;
+  left: 1rem;
+  padding: .8rem 1rem;
+  background: var(--cc-primary);
+  color: var(--cc-on-brand);
+  border-radius: var(--cc-radius);
+  transform: translateY(calc(-100% - 2rem));
+}
+.cc-skip:focus { transform: none; }
+:where(#root) :focus-visible {
+  outline: 2px solid var(--cc-accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--cc-surface);
+}
+#root main:focus-visible { outline-offset: -2px; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  html, *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

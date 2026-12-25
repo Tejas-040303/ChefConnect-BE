@@ -33,7 +33,7 @@ export default function ChefHome() {
 
   return <div className="cc-customer cc-chef">
     <LeftNavBar />
-    <main className="cc-shell">
+    <main id="main-content" tabIndex={-1} className="cc-shell">
       <Routes>
         <Route path="/chef-profile" element={<ChefProfile />} />
         <Route path="/dashboard" element={<DashBoard />} />

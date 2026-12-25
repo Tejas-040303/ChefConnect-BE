@@ -21,6 +21,32 @@ async function save(p, path, action = () => submit(p)) {
   if (!path.startsWith("/auth/")) return r.json();
 }
 
+async function checkLayout(page, path) {
+  const original = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  try {
+    await page.goto(path);
+    const main = page.getByRole("main");
+    await main.waitFor();
+    assert.equal(await main.locator("img:not([alt])").count(), 0, path + " has an image without alt");
+    await page.keyboard.press("Tab");
+    const skip = page.getByRole("link", { name: "Skip to main content" });
+    assert.ok(await skip.evaluate(el => el === document.activeElement && el.getBoundingClientRect().top >= 0));
+    await page.keyboard.press("Enter");
+    assert.ok(await main.evaluate(el => el === document.activeElement));
+    for (const width of [320, 820, 1366]) {
+      await page.setViewportSize({ width, height: 768 });
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        path + " overflows at " + width);
+    }
+  } finally {
+    await page.setViewportSize(original);
+  }
+}
+
 export function journey(customer, chef, admin, accounts, db, { api, bootstrap, nextRecovery }) {
   const plan = [];
   const step = (title, action) => plan.push({ title, action });
@@ -50,6 +76,18 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
   }
   const users = db.collection("users");
   const orders = db.collection("orders");
+  step("Public • keyboard skip and responsive layouts", async () => {
+    await customer.emulateMedia({ reducedMotion: "reduce" });
+    try {
+      for (const path of ["/", "/about", "/premium", "/contact", "/login", "/signup", "/admin-login", "/forgot-password"]) {
+        await checkLayout(customer, path);
+        assert.equal(await customer.locator("main h1").count(), 1, path + " needs a primary heading");
+        assert.equal(await customer.locator("main").evaluate(el => getComputedStyle(el).transitionDuration), "0s");
+      }
+    } finally {
+      await customer.emulateMedia({ reducedMotion: null });
+    }
+  });
   step("Public • mobile navigation and chef discovery handoff", async () => {
     const original = await customer.evaluate(() => ({ width: innerWidth, height: innerHeight }));
     try {
@@ -162,6 +200,8 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
       assert.equal(user.role, role);
       await p.waitForURL("**/" + role.toLowerCase() + "/**");
     });
+    step(role + " • keyboard skip and responsive home", () =>
+      checkLayout(p, "/" + role.toLowerCase() + "/"));
   }
   let buyer, cook;
   step("Admin • create a disposable admin and sign in", async () => {
@@ -188,6 +228,7 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     assert.ok(await pending.isChecked());
     await pending.uncheck();
   });
+  step("Admin • keyboard skip and responsive overview", () => checkLayout(admin, "/admin/"));
   step("Admin • keyboard access, validation and mobile expense dialog", async () => {
     await text(admin, "Expense Sheet").click();
     const original = await admin.evaluate(() => ({ width: innerWidth, height: innerHeight }));
