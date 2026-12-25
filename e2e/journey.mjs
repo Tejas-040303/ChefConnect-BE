@@ -80,7 +80,9 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap })
     });
     step(role + " • sign in from a clean session", async () => {
       await p.goto("/login");
-      await p.selectOption("select", role);
+      await p.getByLabel("Account type").selectOption(role);
+      await p.getByLabel("Email", { exact: true }).waitFor();
+      await p.getByLabel("Password", { exact: true }).waitFor();
       await fields(p, credentials);
       const [session] = await Promise.all([
         p.waitForResponse(r => r.url().endsWith("/auth/me") && r.request().method() === "GET"),
@@ -108,8 +110,31 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap })
     await admin.waitForURL("**/admin/");
     await admin.getByText(/^awaiting verification$/i).waitFor();
   });
-  step("Admin • create, edit and approve an expense", async () => {
+  step("Admin • keyboard access, validation and mobile expense dialog", async () => {
     await text(admin, "Expense Sheet").click();
+    const original = await admin.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    const trigger = admin.getByRole("button", { name: "Add New Expense" });
+    try {
+      await admin.setViewportSize({ width: 360, height: 640 });
+      await trigger.focus();
+      await admin.keyboard.press("Enter");
+      const dialog = admin.getByRole("dialog", { name: "Add New Expense" });
+      await dialog.waitFor();
+      assert.ok(await dialog.evaluate(el => el.contains(document.activeElement) &&
+        el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth));
+      await admin.keyboard.press("Tab");
+      assert.ok(await dialog.getByLabel("Expense Type").evaluate(el => el === document.activeElement));
+      const amount = dialog.getByLabel("Total Amount", { exact: false });
+      await amount.fill("-1");
+      assert.ok(await amount.evaluate(el => el.validity.rangeUnderflow && !!el.getAttribute("aria-describedby")));
+      await admin.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      assert.ok(await trigger.evaluate(el => el === document.activeElement));
+    } finally {
+      await admin.setViewportSize(original);
+    }
+  });
+  step("Admin • create, edit and approve an expense", async () => {
     await button(admin, "Add New Expense");
     await fields(admin, { totalAmount: "125", notes: "Demo supplies" });
     const { expense } = await save(admin, "/admin/expense-sheet", () => button(admin, "Add Expense"));

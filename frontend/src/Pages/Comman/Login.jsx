@@ -1,3 +1,4 @@
+import { Button, Card, Field, Heading, Notice } from '../../ui';
 import { apiOrigin } from '../../apiOrigin';
 import { startSession } from '../../contexts/AuthContext';
 import React, { useState, useEffect } from "react";
@@ -52,101 +53,34 @@ const Login = () => {
   };
 
   return (
-    <div className="login-container flex items-center justify-center bg-gradient-to-b from-orange-100 via-amber-50 to-orange-100 sm:p-4 lg:p-6 overflow-hidden">
-      <div className="flex flex-col lg:flex-row items-center max-w-3xl w-full bg-white rounded-xl shadow-lg overflow-hidden">
-        <div className="hidden lg:block w-1/2">
-          <img
-            src={veganImage}
-            alt="Vegan"
-            className="w-full h-full object-cover"
-          />
+    <main className="px-4 py-8 md:py-14">
+      <Card className="mx-auto grid max-w-4xl overflow-hidden p-0 lg:grid-cols-2">
+        <div className="relative hidden lg:block">
+          <img src={veganImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
         </div>
-        <div className="w-full lg:w-1/2 p-5 flex flex-col justify-center">
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-center text-orange-600 mb-4 -mt-8">
-            Login
-          </h2>
-          
-          {error && <p className="text-red-500 text-center mb-4">{error}</p>}
-          {successMessage && (
-            <p className="text-green-500 text-center mb-4 bg-green-50 p-2 rounded-lg">
-              {successMessage}
-            </p>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              required
-              className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-orange-500"
-            >
+        <div className="cc-stack p-[var(--cc-inset)]">
+          <Heading as="h1">Welcome back</Heading>
+          {error && <Notice tone="danger">{error}</Notice>}
+          {successMessage && <Notice tone="success">{successMessage}</Notice>}
+          <form onSubmit={handleSubmit} className="cc-stack">
+            <Field as="select" label="Account type" value={role}
+              onChange={event => setRole(event.target.value)} required>
               <option value="">Select Role</option>
               <option value="Chef">Chef</option>
               <option value="Customer">Customer</option>
-            </select>
-
-            <input
-              type="email"
-              name="email"
-              placeholder="Email"
-              value={formData.email}
-              onChange={handleChange}
-              required
-              className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-orange-500"
-            />
-
-            <input
-              type="password"
-              name="password"
-              placeholder="Password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-              className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-orange-500"
-            />
-
-            <button
-              type="submit"
-              className="w-full bg-primary hover:bg-primary-hover text-on-brand py-2 rounded-full font-semibold"
-              disabled={isLoading}
-            >
-              {isLoading ? "Logging in..." : "Login"}
-            </button>
-
-            {/* Additional Links */}
-            <div className="text-center space-y-2 mt-4">
-              <p className="text-sm text-gray-600">
-                Don't have an account?{' '}
-                <Link
-                  to="/signup"
-                  className="text-orange-500 hover:text-orange-700 font-medium"
-                >
-                  Signup!
-                </Link>
-              </p>
-              <p className="text-sm text-gray-600">
-                <Link
-                  to="/forgot-password"
-                  className="text-orange-500 hover:text-orange-700 font-medium"
-                >
-                  Forgot Password?
-                </Link>
-              </p>
-            </div>
-            <div className="text-center space-y-2 mt-4">
-              <p className="text-sm text-gray-600">
-                <Link
-                  to="/admin-login"
-                  className="text-orange-500 hover:text-orange-700 font-medium"
-                >
-                  Login as Admin!
-                </Link>
-              </p>
-            </div>
+            </Field>
+            <Field label="Email" type="email" name="email" autoComplete="username"
+              value={formData.email} onChange={handleChange} required />
+            <Field label="Password" type="password" name="password" autoComplete="current-password"
+              value={formData.password} onChange={handleChange} required />
+            <Link className="justify-self-end text-sm text-accent underline" to="/forgot-password">Forgot password?</Link>
+            <Button type="submit" busy={isLoading}>{isLoading ? "Logging in…" : "Login"}</Button>
           </form>
+          <p className="text-sm text-muted">New to ChefConnect? <Link to="/signup" className="text-accent underline">Sign up</Link></p>
+          <Link to="/admin-login" className="justify-self-start text-sm text-primary underline">Admin login</Link>
         </div>
-      </div>
-    </div>
+      </Card>
+    </main>
   );
 };
 

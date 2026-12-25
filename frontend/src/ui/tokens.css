@@ -1,0 +1,20 @@
+:root {
+  /* Colours come from frontend/theme.json via Tailwind. */
+  --cc-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --cc-display: Georgia, "Times New Roman", serif;
+  --cc-small: .875rem;
+  --cc-normal: 1rem;
+  --cc-title: clamp(1.625rem, 1.25rem + 1.5vw, 2.25rem);
+  --cc-unit: .25rem;
+  --cc-gap: calc(4 * var(--cc-unit));
+  --cc-inset: clamp(var(--cc-gap), 4vw, calc(8 * var(--cc-unit)));
+  --cc-control-height: 2.875rem;
+  --cc-radius: .625rem;
+  --cc-panel-radius: calc(2 * var(--cc-radius));
+  --cc-elevation: 0 8px 32px color-mix(in srgb, var(--cc-shadow) 8%, transparent);
+  --cc-overlay: color-mix(in srgb, var(--cc-shadow) 50%, transparent);
+  --cc-speed: 150ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --cc-speed: 0ms; }
+}

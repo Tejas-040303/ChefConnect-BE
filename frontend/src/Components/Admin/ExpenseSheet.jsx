@@ -1,3 +1,4 @@
+import { Button, Field, Modal, Notice } from '../../ui';
 import palette from '../../../theme.json';
 import React, { useState, useEffect } from 'react';
 import adminApi from '../../adminApi';
@@ -8,36 +9,6 @@ import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Toolti
 
 // Register Chart.js components
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
-
-// Modal component
-const Modal = ({ show, onClose, title, children, footer }) => {
-  if (!show) return null;
-
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg shadow-lg w-full max-w-md mx-4">
-        <div className="flex justify-between items-center border-b px-6 py-3">
-          <h3 className="text-lg font-medium">{title}</h3>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-500"
-          >
-            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-        <div className="px-6 py-4">
-          {children}
-        </div>
-        <div className="px-6 py-3 border-t flex justify-end space-x-2">
-          {footer}
-        </div>
-      </div>
-    </div>
-  );
-};
-
 
 function ExpenseSheet() {
   // State variables
@@ -174,6 +145,12 @@ function ExpenseSheet() {
     });
   };
 
+  const closeEditor = () => {
+    setShowAddModal(false);
+    setShowEditModal(false);
+    setError(null);
+  };
+
   // Create expense
   const createExpense = async () => {
     try {
@@ -248,6 +225,7 @@ function ExpenseSheet() {
 
   // Handle edit button click
   const handleEditClick = (expense) => {
+    setError(null);
     setSelectedExpense(expense);
     setFormData({
       expenseType: expense.expenseType,
@@ -455,19 +433,18 @@ function ExpenseSheet() {
 
       {/* Add New Expense Button */}
       <div className="flex flex-col md:flex-row justify-end items-start md:items-center mb-8">
-        <button
+        <Button
           onClick={() => {
             setError(null);
             setFormData({ expenseType: 'Platform Fee', totalAmount: '', notes: '', approvalStatus: 'Pending' });
             setShowAddModal(true);
           }}
-          className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded"
         >
           Add New Expense
-        </button>
+        </Button>
       </div>
 
-      {error && (
+      {error && !showEditModal && !showAddModal && (
         <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 relative">
           {error}
           <button
@@ -744,182 +721,35 @@ function ExpenseSheet() {
         </div>
       </div>
 
-      {/* Add Expense Modal */}
-      <Modal
-        show={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        title="Add New Expense"
-        footer={
-          <>
-            <button
-              onClick={() => setShowAddModal(false)}
-              className="bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded"
-            >
-              Cancel
-            </button>
-            <button
-              disabled={loading} onClick={createExpense}
-              className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded"
-            >
-              Add Expense
-            </button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          {error && <p role="alert" className="text-red-700">{error}</p>}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Expense Type
-            </label>
-            <select
-              name="expenseType"
-              value={formData.expenseType}
-              onChange={handleInputChange}
-              className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="Chef Payment">Chef Payment</option>
-              <option value="Platform Fee">Platform Fee</option>
-              <option value="Delivery Charges">Delivery Charges</option>
-              <option value="Marketing">Marketing</option>
-              <option value="Payment Processing">Payment Processing</option>
-              <option value="Other">Other</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Total Amount
-            </label>
-            <input
-              type="number"
-              name="totalAmount"
-              value={formData.totalAmount}
-              onChange={handleInputChange}
-              step="0.01"
-              min="0.01"
-              className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Approval Status
-            </label>
-            <select
-              name="approvalStatus"
-              value={formData.approvalStatus}
-              onChange={handleInputChange}
-              className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="Approved">Approved</option>
-              <option value="Pending">Pending</option>
-              <option value="Rejected">Rejected</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Notes
-            </label>
-            <textarea
-              name="notes"
-              value={formData.notes}
-              onChange={handleInputChange}
-              rows={3}
-              className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            ></textarea>
-          </div>
-        </div>
+      <Modal open={showAddModal || showEditModal} onClose={closeEditor}
+        title={showEditModal ? 'Edit Expense' : 'Add New Expense'}
+        footer={<>
+          <Button variant="secondary" onClick={closeEditor}>Cancel</Button>
+          <Button form="expense-editor" type="submit" busy={loading}>
+            {showEditModal ? 'Update Expense' : 'Add Expense'}
+          </Button>
+        </>}>
+        <form id="expense-editor" className="cc-stack" onSubmit={event => {
+          event.preventDefault();
+          if (!loading) (showEditModal ? updateExpense : createExpense)();
+        }}>
+          {error && <Notice tone="danger">{error}</Notice>}
+          <Field as="select" label="Expense Type" name="expenseType"
+            value={formData.expenseType} onChange={handleInputChange}>
+            {['Chef Payment', 'Platform Fee', 'Delivery Charges', 'Marketing', 'Payment Processing', 'Other']
+              .map(type => <option key={type}>{type}</option>)}
+          </Field>
+          <Field label="Total Amount (₹)" name="totalAmount" type="number" required
+            min="0.01" step="0.01" value={formData.totalAmount} onChange={handleInputChange}
+            hint="Enter a positive amount with up to two decimal places." />
+          <Field as="select" label="Approval Status" name="approvalStatus"
+            value={formData.approvalStatus} onChange={handleInputChange}>
+            {['Approved', 'Pending', 'Rejected'].map(status => <option key={status}>{status}</option>)}
+          </Field>
+          <Field as="textarea" label="Notes" name="notes" rows={3} maxLength={2000}
+            value={formData.notes} onChange={handleInputChange} />
+        </form>
       </Modal>
-
-      {/* Edit Expense Modal */}
-      <Modal
-        show={showEditModal}
-        onClose={() => setShowEditModal(false)}
-        title="Edit Expense"
-        footer={
-          <>
-            <button
-              onClick={() => setShowEditModal(false)}
-              className="bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded"
-            >
-              Cancel
-            </button>
-            <button
-              disabled={loading} onClick={updateExpense}
-              className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded"
-            >
-              Update Expense
-            </button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          {error && <p role="alert" className="text-red-700">{error}</p>}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Expense Type
-            </label>
-            <select
-              name="expenseType"
-              value={formData.expenseType}
-              onChange={handleInputChange}
-              className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="Chef Payment">Chef Payment</option>
-              <option value="Platform Fee">Platform Fee</option>
-              <option value="Delivery Charges">Delivery Charges</option>
-              <option value="Marketing">Marketing</option>
-              <option value="Payment Processing">Payment Processing</option>
-              <option value="Other">Other</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Total Amount
-            </label>
-            <input
-              type="number"
-              name="totalAmount"
-              value={formData.totalAmount}
-              onChange={handleInputChange}
-              step="0.01"
-              min="0.01"
-              className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Approval Status
-            </label>
-            <select
-              name="approvalStatus"
-              value={formData.approvalStatus}
-              onChange={handleInputChange}
-              className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="Approved">Approved</option>
-              <option value="Pending">Pending</option>
-              <option value="Rejected">Rejected</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
-            <textarea
-              name="notes"
-              value={formData.notes}
-              onChange={handleInputChange}
-              rows={3}
-              className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            ></textarea>
-          </div>
-        </div>
-      </Modal>
-
     </div>
   );
 };
