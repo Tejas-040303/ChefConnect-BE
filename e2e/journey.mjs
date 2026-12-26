@@ -27,6 +27,16 @@ async function checkLayout(page, path) {
     await page.goto(path);
     const main = page.getByRole("main");
     await main.waitFor();
+    const metrics = await page.evaluate(() => {
+      const scripts = performance.getEntriesByType("resource").filter(item =>
+        new URL(item.name).pathname.endsWith(".js"));
+      return {
+        mainVisibleMs: Math.round(performance.now()),
+        scripts: scripts.length,
+        decodedKiB: Math.round(scripts.reduce((sum, item) => sum + item.decodedBodySize, 0) / 1024),
+      };
+    });
+    console.log("Local page timing", path, metrics);
     assert.equal(await main.locator("img:not([alt])").count(), 0, path + " has an image without alt");
     await page.keyboard.press("Tab");
     const skip = page.getByRole("link", { name: "Skip to main content" });

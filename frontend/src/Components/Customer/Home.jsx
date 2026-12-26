@@ -18,7 +18,7 @@ export default function Home() {
           <Link className="cc-under" to="/customer/bookings"><CalendarDays size={18} />My bookings</Link>
         </div>
       </div>
-      <img src={table} alt="" />
+      <img fetchPriority="high" src={table} alt="" />
     </section>
     <section className="cc-section">
       <h2>Browse by cuisine</h2>

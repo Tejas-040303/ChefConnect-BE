@@ -3,12 +3,14 @@ import React from "react";
 import { Routes, Route, Link, NavLink, useLocation } from "react-router-dom";
 import { ChefHat, ArrowUpRight, RefreshCw, LogOut, BadgeCheck, Inbox, MessagesSquare, Mail, GraduationCap, Receipt } from "lucide-react";
 import "./admin.css";
-import ExpenseSheet from "../../Components/Admin/ExpenseSheet";
-import Queries from "../../Components/Admin/Queries";
-import TrackOrder from "../../Components/Admin/TrackOrder";
-import TrackUser from "../../Components/Admin/TrackUser";
-import ChefTrainingRequest from "../../Components/Admin/ChefTrainingRequest";
-import UserConcerns from "../../Components/Admin/UserConcerns";
+import { lazy, Suspense } from "react";
+
+const ExpenseSheet = lazy(() => import("../../Components/Admin/ExpenseSheet"));
+const Queries = lazy(() => import("../../Components/Admin/Queries"));
+const TrackOrder = lazy(() => import("../../Components/Admin/TrackOrder"));
+const TrackUser = lazy(() => import("../../Components/Admin/TrackUser"));
+const ChefTrainingRequest = lazy(() => import("../../Components/Admin/ChefTrainingRequest"));
+const UserConcerns = lazy(() => import("../../Components/Admin/UserConcerns"));
 
 const sections = [
   ['track-user', 'Track User', TrackUser],
@@ -101,10 +103,12 @@ export default function AdminHome() {
       </nav>
     </header>
     <main id="main-content" tabIndex={-1}>
-      <Routes>
-        <Route index element={<Operations/>}/>
-        {sections.map(([path, , Page]) => <Route key={path} path={path} element={<Page/>}/>)}
-      </Routes>
+      <Suspense fallback={<p role="status" className="cc-shell py-6">Loading page…</p>}>
+        <Routes>
+          <Route index element={<Operations/>}/>
+          {sections.map(([path, , Page]) => <Route key={path} path={path} element={<Page/>}/>)}
+        </Routes>
+      </Suspense>
     </main>
   </div>;
 }

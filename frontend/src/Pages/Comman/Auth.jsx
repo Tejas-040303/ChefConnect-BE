@@ -29,7 +29,7 @@ export function AuthForm({ section, title, intro, action, submit, children, foot
   }
   return <main id="main-content" tabIndex={-1} className="cc-auth">
     <Card className="auth-panel">
-      <img src={kitchen} alt="" />
+      <img loading="lazy" decoding="async" src={kitchen} alt="" />
       <div className="auth-content cc-stack">
         <header>
           <p>{section}</p>

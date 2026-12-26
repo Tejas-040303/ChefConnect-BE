@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -54,6 +55,17 @@ function browser() {
   record("Build", "React production build", built ? "PASS" : "FAIL", start,
     built ? "" : "Check frontend dependencies and compiler output.");
   if (!built) return record(group, "Full journey", "SKIPPED", Date.now(), "Build failed");
+  // Include Vite's module preloads as well as the entry script.
+  const html = readFileSync(join(build, "index.html"), "utf8");
+  const entry = new Set(Array.from(html.matchAll(/(?:src|href)="\/static\/js\/([\w.-]+\.js)"/g), m => m[1]));
+  const scripts = readdirSync(join(build, "static/js")).filter(name => name.endsWith(".js"));
+  const gzipKiB = names => Math.round([...names].reduce((bytes, name) =>
+    bytes + gzipSync(readFileSync(join(build, "static/js", name))).length, 0) / 1024);
+  const deferred = scripts.length - entry.size;
+  record("Performance", "Initial JS " + gzipKiB(entry) + " KiB gzip, all JS " +
+    gzipKiB(scripts) + " KiB gzip, " + deferred + " deferred files",
+    entry.size && deferred > 0 ? "PASS" : "FAIL", Date.now(),
+    entry.size && deferred > 0 ? "" : "Check Vite entry paths and route splitting.");
   const chromium = process.env.E2E_CHROMIUM || run(["-p", "require('playwright').chromium.executablePath()"]).stdout?.trim();
   if (!chromium || !existsSync(chromium)) {
     if (process.env.E2E_CHROMIUM || run(["node_modules/playwright/cli.js", "install", "chromium"], { stdio: "inherit" }).status !== 0) {

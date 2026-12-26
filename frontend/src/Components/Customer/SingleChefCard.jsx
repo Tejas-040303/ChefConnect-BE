@@ -10,7 +10,7 @@ export default function SingleChefCard({ chef, recommended }) {
   return <Card as="article" className="buyer-chef">
     <div className="buyer-portrait">
       {img && img !== '/default-chef.jpg' && !missing
-        ? <img src={img} alt="" onError={() => setMissing(true)} /> : <ChefHat size={52} />}
+        ? <img loading="lazy" decoding="async" src={img} alt="" onError={() => setMissing(true)} /> : <ChefHat size={52} />}
       {recommended && <span>Recommended</span>}
     </div>
     <div className="cc-stack">
