@@ -145,3 +145,6 @@ frontend/.env
 
 # Local audit reports
 audit-reports/
+
+# Local admin password reset script
+/backend/reset-admin.cjs
