@@ -133,7 +133,7 @@ The four visits cost ₹1,010 each. If one is cancelled before procurement witho
 
 ## Handoff to Phase 3.2
 
-The service mix, ingredient choice and two-sided fees are decided. Draw separate customer, chef, kitchen, courier, dispatch, support and finance journeys. For each handoff specify actor, data visible, deadline, failure owner, notification and reversal. Resolve the following before the relevant service opens.
+The service mix, ingredient choice and two-sided fees are decided. The [Phase 3.2 journeys](phase-3-2-operational-journeys.md) map roles, information access, deadlines, notifications, recovery and reversals. Resolve the following before the relevant service opens.
 
 | Owner | Decision still needed |
 | --- | --- |
