@@ -8,11 +8,6 @@ const orderDetail = async (req, res) => {
       .populate("dishes.dish", "name price");
       
     if (!order) return res.status(404).json({ message: "Order not found" });
-        // For debugging
-        console.log('Order:', order._id);
-        console.log('Customer ID from order:', order.customer._id.toString());
-        console.log('Authenticated user ID:', req.user._id.toString());
-        console.log('Chef ID from order:', order.chef._id.toString());
         
     // Check if the user requesting is either the customer or chef for this order
     if (order.customer._id.toString() !== req.user._id && 

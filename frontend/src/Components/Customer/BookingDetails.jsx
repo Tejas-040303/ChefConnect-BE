@@ -20,54 +20,9 @@ const BookingDetails = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [timeLeft, setTimeLeft] = useState(5 * 60);
-  const [chefDetails, setChefDetails] = useState(null);
-  const [qrCodeUrl, setQrCodeUrl] = useState(null);
-  const [qrCodeLoading, setQrCodeLoading] = useState(false);
+  const chefDetails = order?.paymentInstructions;
+  const qrCodeUrl = chefDetails?.qrCodeUrl;
   const [qrCodeError, setQrCodeError] = useState(null);
-
-
-
-  const fetchQRCode = async (chefId) => {
-    try {
-      if (!chefId) {
-        return;
-      }
-
-      setQrCodeLoading(true);
-      setQrCodeError(null);
-
-      const token = sessionStorage.getItem("token");
-
-      const response = await axios.get(
-        `${apiOrigin}/customer/chefdetails/${chefId}/qrcode`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        }
-      );
-
-
-      if (response.data && response.data.qrCodeUrl) {
-        setQrCodeUrl(response.data.qrCodeUrl);
-
-        // Update chef details with payment info if available
-        setChefDetails(prevDetails => ({
-          ...prevDetails,
-          upiId: response.data.upiId || prevDetails?.upiId,
-          paymentPhoneNumber: response.data.paymentPhoneNumber || prevDetails?.paymentPhoneNumber
-        }));
-      } else {
-        console.error("QR code URL not found in response");
-        setQrCodeError("QR code not available");
-      }
-    } catch (error) {
-      console.error("Error fetching QR code");
-      setQrCodeError("Failed to load QR code");
-    } finally {
-      setQrCodeLoading(false);
-    }
-  };
 
   useEffect(() => {
     const token = sessionStorage.getItem("token");
@@ -86,17 +41,7 @@ const BookingDetails = () => {
         setError(null);
         setOrder(response.data);
 
-        // Change from /customer/chef/ to /customer/chefdetails/
-        const chefResponse = await axios.get(`${apiOrigin}/customer/chefdetails/${response.data.chef._id}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        setChefDetails(chefResponse.data);
-
-        // Call fetchQRCode after getting chef details
-        if (response.data.availableMethods?.includes("QR Code")) {
-          fetchQRCode(response.data.chef._id);
-        }
-
+        setQrCodeError(null);
         setLoading(false);
       } catch (error) {
         setError("Failed to load order details.");
@@ -300,57 +245,14 @@ const BookingDetails = () => {
           <div className="mt-4 p-4 bg-gray-50 rounded-lg text-center">
             <p className="text-gray-700 mb-2">Scan QR Code to Pay</p>
             <div className="flex justify-center">
-              {qrCodeLoading ? (
-                <div className="w-64 h-64 flex items-center justify-center bg-gray-100 rounded-lg">
-                  <div className="animate-spin rounded-full h-12 w-12 border-t-4 border-b-4 border-amber-600"></div>
-                </div>
-              ) : qrCodeUrl ? (
-                <div className="relative">
-                  <img
-                    src={qrCodeUrl}
-                    alt="Payment QR Code"
-                    className="w-64 h-64 object-contain"
-                    onError={(e) => {
-                      console.error("QR code image failed to load");
-                      setQrCodeError("Could not load QR code image");
-                      e.target.style.display = 'none';
-                    }}
-                  />
-                  {qrCodeError && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-gray-100 bg-opacity-75 rounded-lg">
-                      <div className="text-red-500 text-center p-4">
-                        <svg className="w-12 h-12 mx-auto mb-2" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd"></path>
-                        </svg>
-                        <p>{qrCodeError}</p>
-                        <button
-                          className="mt-2 px-4 py-2 bg-amber-500 text-white rounded hover:bg-amber-600"
-                          onClick={() => fetchQRCode(order.chef._id)}
-                        >
-                          Try Again
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : qrCodeError ? (
-                <div className="w-64 h-64 flex flex-col items-center justify-center bg-gray-100 rounded-lg p-4">
-                  <svg className="w-12 h-12 text-red-500 mb-2" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd"></path>
-                  </svg>
-                  <p className="text-red-500 mb-2">{qrCodeError}</p>
-                  <button
-                    className="px-4 py-2 bg-amber-500 text-white rounded hover:bg-amber-600"
-                    onClick={() => fetchQRCode(order.chef._id)}
-                  >
-                    Try Again
-                  </button>
-                </div>
+              {qrCodeUrl && !qrCodeError ? (
+                <img src={qrCodeUrl} alt="Payment QR Code" referrerPolicy="no-referrer"
+                  className="w-64 h-64 object-contain"
+                  onError={() => setQrCodeError("Could not load QR code image")} />
               ) : (
-                <div className="w-64 h-64 flex items-center justify-center bg-gray-100 rounded-lg">
-                  <svg className="w-12 h-12 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm0-2a6 6 0 100-12 6 6 0 000 12z" clipRule="evenodd"></path>
-                  </svg>
+                <div role="alert">
+                  <p>{qrCodeError || "QR code unavailable"}</p>
+                  <button type="button" onClick={() => window.location.reload()}>Try Again</button>
                 </div>
               )}
             </div>
@@ -566,7 +468,7 @@ const BookingDetails = () => {
                     Payment Method {order.isPaid && <span className="text-green-600 ml-2">(Finalized)</span>}
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {(order.isPaid ? [order.paymentMethod] : order.availableMethods || []).map((method) => (
+                    {((order.isPaid || order.paymentStatus === "Awaiting Verification") ? [order.paymentMethod] : order.availableMethods || []).map((method) => (
                       <label
                         key={method}
                         className={`flex items-center justify-center p-3 rounded-lg border-2 transition-all ${order.paymentMethod === method
@@ -654,8 +556,8 @@ const BookingDetails = () => {
                   </div>
                 </div>
 
-                {!order.isPaid && order.status === "Completed" && !order.availableMethods?.length && (
-                  <p role="alert">No payment method is available. Contact the chef before paying.</p>
+                {!order.isPaid && order.status === "Completed" && ["Pending", "Failed"].includes(order.paymentStatus) && !order.availableMethods?.length && (
+                  <p role="alert">Payment is unavailable. Contact support before sending money.</p>
                 )}
                 {!order.isPaid && order.availableMethods?.includes(order.paymentMethod) && renderPaymentMethodDetails()}
                 {order.paymentHistory?.length > 0 && <section className="my-4">

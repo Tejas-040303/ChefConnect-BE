@@ -169,9 +169,30 @@ test('booking lifecycle on transactional MongoDB', async t => {
 
   await t.test('UPI rejection, QR retry, stale decisions and private receipt history', async () => {
     await Chef.updateOne({ _id: chef._id }, { upiId: 'test@example', qrCodeImage: 'https://images.example/qr' });
+    const profile = '/customer/chefdetails/' + chef._id;
+    const publicChef = await call(profile, second);
+    assert.equal(publicChef.name, 'Cook');
+    for (const key of ['phone', 'address', 'email', 'lastLogin', 'upiId', 'qrCodeImage', 'paymentPhoneNumber']) {
+      assert.ok(!(key in publicChef), key);
+    }
+    await call(profile + '/qrcode', second, undefined, 404);
+    const future = new Date(monday);
+    future.setUTCDate(future.getUTCDate() + 84);
+    const pending = await create({ selectedDate: future.toISOString().slice(0, 10) });
+    assert.equal((await call(path + '/' + pending._id, buyer)).paymentInstructions, undefined);
+    const list = await call(path + '/bookings', buyer);
+    assert.ok(list.some(item => item._id === pending._id));
+    assert.ok(list.every(item => !('email' in item.chef)));
+    await cancel(pending._id);
     const orderId = await completed(2);
+    const booking = path + '/' + orderId;
+    await call(booking, second, undefined, 403);
+    const instructions = (await call(booking, buyer)).paymentInstructions;
+    assert.equal(instructions.upiId, 'test@example');
+    assert.equal(instructions.qrCodeUrl, 'https://images.example/qr');
     const submit = (paymentMethod, status = 200) => call(paymentPath, buyer, { orderId, paymentMethod }, status, 'POST');
     const first = await submit('UPI');
+    assert.equal((await call(booking, buyer)).paymentInstructions, undefined);
     const reject = { orderId, verified: false, paymentAttempt: first.paymentAttempt };
     await call(decisionPath, other, reject, 409, 'POST');
     await call(decisionPath, cook, reject, 200, 'POST');
@@ -183,6 +204,7 @@ test('booking lifecycle on transactional MongoDB', async t => {
     await call(receipt, cook, { paymentMethod: 'Cash', paymentAttempt: retry.paymentAttempt }, 404, 'PUT');
     await call(decisionPath, cook, { orderId, verified: true, paymentAttempt: retry.paymentAttempt }, 200, 'POST');
     await submit('QR Code', 409);
+    assert.equal((await call(path + '/' + orderId, buyer)).paymentInstructions, undefined);
     const details = '/customer/payment/' + orderId + '/payment';
     await call(details, second, undefined, 403);
     const { payment } = await call(details, buyer);

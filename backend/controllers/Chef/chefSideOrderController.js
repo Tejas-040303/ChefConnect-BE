@@ -7,7 +7,6 @@ const chefSideOrderController = {
   getChefOrders: async (req, res) => {
     try {
       const chefId = req.user.id || req.user.user_id;
-      console.log("Chef ID from token:", chefId);
       
       await expireDue({ chef: chefId });
       const orders = await Order.find({
@@ -109,7 +108,6 @@ const chefSideOrderController = {
           emailContent
         );
         
-        console.log(`Payment confirmation email sent to ${order.customer.email}`);
       } catch (emailError) {
         console.error("Error sending payment confirmation email:", emailError);
       }
@@ -176,7 +174,6 @@ const chefSideOrderController = {
           emailContent
         );
         
-        console.log(`Completion email sent to ${populatedOrder.customer.email}`);
       } catch (emailError) {
         console.error("Error sending completion email:", emailError);
       }

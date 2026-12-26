@@ -169,14 +169,6 @@ function ChefCompleteDetails() {
               <p className="font-medium">{chefData.location}</p>
             </div>
             <div>
-              <p className="text-gray-500 text-sm">Phone</p>
-              <p className="font-medium">{chefData.phone || 'Not provided'}</p>
-            </div>
-            <div>
-              <p className="text-gray-500 text-sm">Address</p>
-              <p className="font-medium">{chefData.address || 'Not provided'}</p>
-            </div>
-            <div>
               <p className="text-gray-500 text-sm">Experience</p>
               <p className="font-medium">{chefData.experience || 0} years</p>
             </div>

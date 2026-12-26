@@ -39,7 +39,7 @@ const customerBooking = async (req, res) => {
         { status: "Completed", paymentStatus: { $ne: "Completed" } }
       ]
     })
-      .populate("chef", "name email")
+      .populate("chef", "name")
       .populate("dishes.dish", "name price")
       .sort({ createdAt: -1 });
       
@@ -89,13 +89,16 @@ const getOrderDetails = async (req, res) => {
       return res.status(404).json({ message: "Order not found" });
     }
 
-    // Important: Check if the logged-in user is either the customer or chef for this order
-    if (order.customer._id.toString() !== req.user._id.toString() && order.chef._id.toString() !== req.user._id.toString()) {
+    if (!order.customer?._id.equals(req.user._id)) {
       return res.status(403).json({ message: "Not authorized to view this order" });
     }
 
     const myReview = await Review.findOne({ order: order._id, customer: req.user._id }).select('rating review');
-    res.json({ ...order.toObject(), myReview, availableMethods: await payments.methods(order.chef._id) });
+    const payable = order.status === 'Completed' && !order.isPaid &&
+      ['Pending', 'Failed'].includes(order.paymentStatus);
+    const options = payable && order.chef ? await payments.options(order.chef._id) : { availableMethods: [] };
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ ...order.toObject(), myReview, ...options });
   } catch (error) {
     console.error("Error in order detail route:", error);
     res.status(500).json({ message: error.message });

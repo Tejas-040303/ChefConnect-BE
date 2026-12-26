@@ -2,13 +2,24 @@ const Chef = require('../models/Chef/ChefSchema');
 const Order = require('../models/Chef/OrderSchema');
 const { randomUUID } = require('node:crypto');
 
-async function methods(chefId) {
-  const chef = await Chef.findById(chefId).select('paymentMethods qrCodeImage upiId paymentPhoneNumber');
-  if (!chef) return [];
+async function options(chefId) {
+  const chef = await Chef.findOne({ _id: chefId, status: 'active', isVerified: true }).select('paymentMethods qrCodeImage upiId paymentPhoneNumber');
+  if (!chef) return { availableMethods: [], paymentInstructions: {} };
   const enabled = chef.paymentMethods.length ? chef.paymentMethods : ['Cash'];
-  return enabled.filter(method => method === 'Cash' ||
+  const availableMethods = enabled.filter(method => method === 'Cash' ||
     (method === 'QR Code' && chef.qrCodeImage) ||
     (method === 'UPI' && (chef.upiId || chef.paymentPhoneNumber)));
+  const paymentInstructions = {};
+  if (availableMethods.includes('QR Code')) paymentInstructions.qrCodeUrl = chef.qrCodeImage;
+  if (availableMethods.includes('UPI')) {
+    paymentInstructions.upiId = chef.upiId;
+    paymentInstructions.paymentPhoneNumber = chef.paymentPhoneNumber;
+  }
+  return { availableMethods, paymentInstructions };
+}
+
+async function methods(chefId) {
+  return (await options(chefId)).availableMethods;
 }
 
 function submit(order, method) {
@@ -40,4 +51,4 @@ async function decide(orderId, chef, attempt, verified, method) {
     .populate('customer', 'name email').populate('chef', 'name').populate('dishes.dish', 'name price');
 }
 
-module.exports = { methods, submit, decide };
+module.exports = { options, methods, submit, decide };

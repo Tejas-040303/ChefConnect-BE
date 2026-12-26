@@ -24,10 +24,33 @@ Run `node e2e/check.mjs` from the repository root and share `e2e/reports/latest.
 | 1.8 | Admin operations, complaints, enquiries, training and expenses | Complete · 83 of 83 checks passed on Windows at `52d2cc0`. Covers account suspension, order filters, support delivery, training transitions, approved expenses and dashboard counts. |
 | 1.9 | Dependencies, configuration and security review | Complete · 83 of 83 checks passed on Windows at `52d2cc0`. See [audit scope and remaining risks](SECURITY-REVIEW.md). |
 | 2 | Full frontend redesign | Implemented. See [design and regression coverage](docs/phase-2-design.md). Check the production build and full journey with `node e2e/check.mjs` before merging. |
-| 3 | Discovery and recommendations | Check search, filters, availability and the recommendation model against real use cases. Keep useful results for new users and model outages. |
-| 4 | Live integrations and staging | Verify Cloudinary and email with dedicated accounts. Decide whether to retain direct settlement or add a gateway before testing any gateway integration. |
-| 5 | Release testing | Expand browser coverage, exercise concurrency and performance, test accessibility and complete a staging acceptance run. |
-| 6 | Deployment and operations | Verify backups and restore, monitoring, HTTPS, secrets and rollback. Release after explicit approval. |
+| 3 | Operating model and serviceability | Agree service scope, identity, time, pricing, safety, privacy and exceptions. Model calendars and quote versions before ranking. |
+| 4 | Discovery and recommendations | Filter for safe, reachable, available supply first. Validate ranking, fallback and fair exposure. |
+| 5 | Booking and field operations | Reserve real people atomically. Verify arrival, completion, disruption and recovery. |
+| 6 | Money and sustainability | Price travel and labour. Reconcile payments, refunds, commissions, tax and chef earnings. |
+| 7 | Trust, safety and privacy | Verify identities, manage incidents and prove data access and deletion controls. Start critical safeguards in Phase 3. |
+| 8 | Administration and support | Staff escalation, audit sensitive actions and rehearse replacements and disputes. |
+| 9 | Live integrations and infrastructure | Exercise provider outages, credentials, backups, monitoring and rollback in staging. |
+| 10 | Release testing | Run the full suite and operational drills with evidence against every pilot blocker. |
+| 11 | Controlled Pune pilot | Open one bounded service area with staffed hours and booking caps. Measure outcomes by zone and shift. |
+| 12 | Expansion and operations | Require sign-off per area and service. Re-check economics, safety and capacity before each expansion. |
+
+## Marketplace readiness
+
+**Pilot on hold.** The [operational risk register and launch checks](docs/marketplace-readiness.md) define the work behind phases 3–12. Phase numbers organize delivery. Safety, privacy and financial requirements apply throughout.
+
+### Phase 3 sequence
+
+1. **3.1** Define the service contract, responsibilities and excluded products.
+2. **3.2** Map customer, chef, dispatcher and support journeys, including failed handoffs.
+3. **3.3** Validate address quality, location privacy, zones and routing.
+4. **3.4** Measure scheduled travel time, travel pay and minimum lead time.
+5. **3.5** Design one verified professional identity and calendar per person.
+6. **3.6** Model effort, equipment, capacity, rest, holds and schedule changes.
+7. **3.7** Agree pricing, minimums, costs, payout timing and unit economics.
+8. **3.8** Assign cancellation, replacement, dispute and refund responsibilities.
+9. **3.9** Review safety, privacy, applicable Indian requirements and insurance with qualified advisers.
+10. **3.10** Approve the data model, migrations, test fixtures and rollback plan. Run the feasibility scenarios before enabling recommendations.
 
 ## Phase 1.6 decisions
 
