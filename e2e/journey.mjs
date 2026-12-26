@@ -496,28 +496,44 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
         await customer.setViewportSize({ width, height: 740 });
         const menu = customer.getByRole("button", { name: "Customer menu" });
         const account = customer.getByRole("navigation", { name: "Account" });
-        assert.equal(await menu.isVisible(), width <= 1088);
-        assert.equal(await account.isVisible(), width > 1088);
+        await menu.waitFor({ state: width <= 1088 ? "visible" : "hidden" });
+        await account.waitFor({ state: width > 1088 ? "visible" : "hidden" });
         if (width <= 1088) await menu.click();
-        assert.ok(await account.getByRole("link", { name: "Settings" }).isVisible());
-        assert.ok(await account.getByRole("button", { name: "Logout" }).isVisible());
-        if (width <= 1088) await menu.press("Escape");
-        await customer.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+        await account.getByRole("link", { name: "Settings" }).waitFor();
+        await account.getByRole("button", { name: "Logout" }).waitFor();
+        if (width <= 1088) {
+          await menu.press("Escape");
+          await account.waitFor({ state: "hidden" });
+        }
+        await customer.evaluate(async () => {
+          await document.fonts.ready;
+          window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" });
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        });
         assert.ok(await customer.locator(".buyer-header").evaluate(header =>
           Math.abs(header.getBoundingClientRect().top) < 1));
-        assert.ok(await dock.evaluate(el => getComputedStyle(el).position === "fixed" &&
-          Math.abs(el.getBoundingClientRect().bottom - innerHeight) < 1 &&
-          document.documentElement.scrollWidth <= innerWidth &&
-          document.querySelector("main").getBoundingClientRect().bottom <= el.getBoundingClientRect().top + 1));
+        const layout = await dock.evaluate(el => ({
+          position: getComputedStyle(el).position,
+          bottomGap: Math.abs(el.getBoundingClientRect().bottom - innerHeight),
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          overlap: document.querySelector("main").getBoundingClientRect().bottom - el.getBoundingClientRect().top,
+        }));
+        assert.equal(layout.position, "fixed");
+        assert.ok(layout.bottomGap < 1);
+        assert.ok(layout.overflow <= 0);
+        assert.ok(layout.overlap <= 1);
       }
       await dock.getByRole("link", { name: "Teams" }).click();
       await customer.waitForURL("**/customer/collaborations");
       await customer.getByRole("heading", { name: "Chef collaborations" }).waitFor();
       await dock.getByRole("link", { name: "Chefs" }).click();
       await customer.waitForURL("**/customer/dashboard");
+      // Lazy pages may render after the browser URL changes.
+      await customer.getByRole("heading", { name: "Find your chef", exact: true }).waitFor();
       const history = dock.getByRole("link", { name: "History" });
       await history.click();
       await customer.waitForURL("**/customer/order-history");
+      await customer.getByRole("heading", { name: "Your Order History", exact: true }).waitFor();
       assert.equal(await history.getAttribute("aria-current"), "page");
     } finally {
       await customer.setViewportSize(original);
