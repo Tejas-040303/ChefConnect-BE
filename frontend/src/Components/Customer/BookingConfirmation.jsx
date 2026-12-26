@@ -3,7 +3,6 @@ import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { jwtDecode } from "jwt-decode";
 import { FaRupeeSign } from "react-icons/fa";
 
 const BookingConfirmation = () => {
@@ -39,7 +38,6 @@ const BookingConfirmation = () => {
     const fetchOrder = async () => {
       try {
         const token = sessionStorage.getItem("token");
-        const decoded = jwtDecode(token);
         const response = await axios.get(`${apiOrigin}/customer/cheforder/${id}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -49,9 +47,6 @@ const BookingConfirmation = () => {
         } else if (response.data.timerExpiry) {
           const expiry = new Date(response.data.timerExpiry);
           const now = new Date();
-          console.log("Order timer expiry:", expiry);
-          console.log("Current time:", now);
-          console.log("Difference (ms):", expiry - now);
           if (now > expiry) {
             setIsExpired(true);
             if (!expirationAttempted) {
@@ -63,7 +58,7 @@ const BookingConfirmation = () => {
         setError(null);
         setLoading(false);
       } catch (error) {
-        console.error("Error fetching order:", error);
+        console.error("Error fetching order");
         setError(error.response?.status === 404 ? "Order not found." : "Failed to load order details.");
         setLoading(false);
       }
@@ -78,34 +73,23 @@ const BookingConfirmation = () => {
 
   const handleOrderExpiration = async (orderId, token) => {
     if (expirationAttempted) {
-      console.log("Expiration already attempted, skipping");
       return;
     }
     try {
-      console.log("Waiting 1 second before sending expire request...");
       await new Promise(resolve => setTimeout(resolve, 1000));
-      console.log("Sending expire request for order:", orderId);
-      const decoded = jwtDecode(token);
-      console.log("User ID sending request:", decoded.id || decoded._id);
       const response = await axios.put(`${apiOrigin}/customer/cheforder/${orderId}/expire`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      console.log("Order expiration successful:", response.data);
       setOrder(response.data);
       setIsExpired(true);
     } catch (error) {
-      console.error("Error updating expired order:", error);
+      console.error("Error updating expired order");
       if (error.response) {
-        console.log("Error status:", error.response.status);
-        console.log("Error data:", error.response.data);
         if (error.response.status === 409) return fetchLatestOrder(token);
         if (error.response.status === 400) {
           const errorMsg = error.response.data.message;
           if (errorMsg === "Only pending orders can be expired") {
-            console.log("Order is no longer in pending state, may have been updated by another client");
             fetchLatestOrder(token);
-          } else if (errorMsg === "Order timer has not expired yet") {
-            console.log("Server clock and client clock may be out of sync");
           }
         }
       }
@@ -117,13 +101,12 @@ const BookingConfirmation = () => {
       const response = await axios.get(`${apiOrigin}/customer/cheforder/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      console.log("Refreshed order data:", response.data);
       setOrder(response.data);
       if (response.data.status !== "Pending") {
         setIsExpired(response.data.status === "Expired" || response.data.status === "Rejected");
       }
     } catch (error) {
-      console.error("Error refreshing order:", error);
+      console.error("Error refreshing order");
     }
   };
 

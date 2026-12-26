@@ -1,6 +1,6 @@
 # ChefConnect roadmap
 
-Continue in the existing repository. Keep Phase 1 on `feature/phase1-stabilization` until a separate merge decision. Work through one module at a time and extend regression coverage with each change.
+Continue in the existing repository. Phase 1 landed in `main` through PR #5. Phase 2 is on `feature/phase2-frontend-redesign` pending merge approval. Work through one module at a time and extend regression coverage with each change.
 
 ## Recovery and stabilization
 
@@ -16,14 +16,14 @@ Continue in the existing repository. Keep Phase 1 on `feature/phase1-stabilizati
 
 Run `node e2e/check.mjs` from the repository root and share `e2e/reports/latest.txt`. A passing report covers the automated cases with temporary MongoDB and simulated external services. It cannot certify live delivery, uploads or bank settlement.
 
-## Next modules
+## Stabilization and next phases
 
 | Step | Work | Completion check |
 | --- | --- | --- |
 | 1.7 | Chat and order notifications | Complete · 76 of 76 checks passed on Windows at `3e6a4d6`. |
 | 1.8 | Admin operations, complaints, enquiries, training and expenses | Complete · 83 of 83 checks passed on Windows at `52d2cc0`. Covers account suspension, order filters, support delivery, training transitions, approved expenses and dashboard counts. |
 | 1.9 | Dependencies, configuration and security review | Complete · 83 of 83 checks passed on Windows at `52d2cc0`. See [audit scope and remaining risks](SECURITY-REVIEW.md). |
-| 2 | Full frontend redesign | Agree on a visual direction, then rebuild customer, chef and admin screens incrementally. Verify mobile layouts, keyboard use and error states. |
+| 2 | Full frontend redesign | Implemented. See [design and regression coverage](docs/phase-2-design.md). Check the production build and full journey with `node e2e/check.mjs` before merging. |
 | 3 | Discovery and recommendations | Check search, filters, availability and the recommendation model against real use cases. Keep useful results for new users and model outages. |
 | 4 | Live integrations and staging | Verify Cloudinary and email with dedicated accounts. Decide whether to retain direct settlement or add a gateway before testing any gateway integration. |
 | 5 | Release testing | Expand browser coverage, exercise concurrency and performance, test accessibility and complete a staging acceptance run. |

@@ -30,7 +30,7 @@ const ChefTraining = () => {
             setTrainingRequests(response.data.data);
             setLoading(false);
         } catch (error) {
-            console.error('Error fetching training requests:', error);
+            console.error('Error fetching training requests');
             toast.error('Failed to load training requests');
             setLoading(false);
         }
@@ -42,7 +42,7 @@ const ChefTraining = () => {
             const response = await axios.get(apiOrigin + '/chef/training/available');
             setAvailableTrainings(response.data.data);
         } catch (error) {
-            console.error('Error fetching available trainings:', error);
+            console.error('Error fetching available trainings');
             toast.error('Failed to load training options');
         }
     };
@@ -97,7 +97,6 @@ const ChefTraining = () => {
         try {
             setLoading(true);
             const response = await axios.post(apiOrigin + '/chef/training/request', formData);
-            console.log('Response:', response.data);
             if (response.data.success) {
                 toast.success('Training request submitted successfully');
                 setShowModal(false);
@@ -112,7 +111,7 @@ const ChefTraining = () => {
             }
             setLoading(false);
         } catch (error) {
-            console.error('Error submitting training request:', error);
+            console.error('Error submitting training request');
             toast.error(error.response?.data?.message || 'Failed to submit training request');
             setLoading(false);
         }
@@ -131,7 +130,7 @@ const ChefTraining = () => {
                 }
                 setLoading(false);
             } catch (error) {
-                console.error('Error cancelling training request:', error);
+                console.error('Error cancelling training request');
                 toast.error(error.response?.data?.message || 'Failed to cancel training request');
                 setLoading(false);
             }

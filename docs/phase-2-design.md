@@ -85,3 +85,16 @@ Press Tab on a freshly loaded page and Enter on **Skip to main content** to bypa
 Run `node e2e/check.mjs` to include these checks in `e2e/reports/latest.txt`. Chromium checks the public home, About, Premium, Contact, login, signup, admin login, password recovery and the three signed-in home screens. Each is checked for horizontal page overflow at 320, 820 and 1366 CSS pixels, keyboard access to main and missing image alt attributes. Public and account screens also check primary headings with reduced motion enabled.
 
 These checks do not judge the quality of image descriptions or replace screen reader and physical device testing.
+
+## Phase 2.9 loading and performance
+
+The public homepage loads immediately. React loads workspace and secondary page modules on demand. Deploy the HTML and hashed assets together, and retain the previous assets while existing tabs finish their sessions. A failed chunk load offers a page reload.
+
+The regression report estimates compressed JavaScript size by gzipping the entry and module preloads referenced by the built HTML, then all emitted JavaScript files. These totals exclude CSS and images. The browser journey prints per-route script counts, decoded size and elapsed time until the main landmark appears. These local timings are not production Core Web Vitals.
+
+## Phase 2.10 merge review
+
+- Compare the feature branch against current main and run `node e2e/check.mjs` from the repository root. Check that the journey reaches chat history after the payment and review steps.
+- Run npm audit in backend, frontend and e2e. Keep local reset scripts, credentials and generated reports out of the diff.
+- Deploy the API and frontend together for the new operations counts. Confirm the new frontend gets the completed order count and ratings from the same API environment.
+- Before a live release, check real mail, image storage, payment confirmation, physical devices and screen readers separately. See [remaining deployment checks](../SECURITY-REVIEW.md).

@@ -115,12 +115,11 @@ const OrderHistoryDetails = () => {
         const response = await axios.get(apiOrigin + '/customer/cheforder/history', {
           headers: { Authorization: `Bearer ${token}` }
         });
-        console.log("Order history response:", response.data);
         // Backend already filters for completed+paid, rejected, or expired
         setOrders(response.data);
         setLoading(false);
       } catch (error) {
-        console.error("Error fetching order history:", error);
+        console.error("Error fetching order history");
         const errorMessage = error.response?.data?.message || 
           "Failed to load order history. Please check your connection and try again.";
         setError(errorMessage);

@@ -30,7 +30,6 @@ const BookingDetails = () => {
   const fetchQRCode = async (chefId) => {
     try {
       if (!chefId) {
-        console.log("No chef ID provided for QR code");
         return;
       }
 
@@ -38,7 +37,6 @@ const BookingDetails = () => {
       setQrCodeError(null);
 
       const token = sessionStorage.getItem("token");
-      console.log(`Fetching QR code for chef: ${chefId}`);
 
       const response = await axios.get(
         `${apiOrigin}/customer/chefdetails/${chefId}/qrcode`,
@@ -49,10 +47,8 @@ const BookingDetails = () => {
         }
       );
 
-      console.log("QR code API response:", response.data);
 
       if (response.data && response.data.qrCodeUrl) {
-        console.log("Setting QR code URL:", response.data.qrCodeUrl);
         setQrCodeUrl(response.data.qrCodeUrl);
 
         // Update chef details with payment info if available
@@ -66,7 +62,7 @@ const BookingDetails = () => {
         setQrCodeError("QR code not available");
       }
     } catch (error) {
-      console.error("Error fetching QR code:", error.response?.data || error.message);
+      console.error("Error fetching QR code");
       setQrCodeError("Failed to load QR code");
     } finally {
       setQrCodeLoading(false);
@@ -314,9 +310,8 @@ const BookingDetails = () => {
                     src={qrCodeUrl}
                     alt="Payment QR Code"
                     className="w-64 h-64 object-contain"
-                    onLoad={() => console.log("QR code image loaded successfully")}
                     onError={(e) => {
-                      console.error("QR code image failed to load:", qrCodeUrl);
+                      console.error("QR code image failed to load");
                       setQrCodeError("Could not load QR code image");
                       e.target.style.display = 'none';
                     }}

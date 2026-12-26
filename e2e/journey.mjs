@@ -136,7 +136,14 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     await button(customer, "Leave a review");
     await fields(customer, { ...identity, review: "The booking process was clear." });
     await customer.getByLabel("Rating", { exact: true }).selectOption("5");
-    await save(customer, "/comman/userreviews");
+    const saved = await save(customer, "/comman/userreviews");
+    assert.equal(saved.review.rating, 5);
+    assert.ok(!("email" in saved.review));
+    const invalid = await customer.request.post(api + "/comman/userreviews", {
+      data: { ...identity, rating: 6, review: "Invalid rating example" },
+    });
+    assert.equal(invalid.status(), 400);
+    assert.deepEqual(Object.keys(await invalid.json()), ["error"]);
     await customer.getByText(/Thank you for reviewing/).waitFor();
     const publicReviews = await customer.request.get(api + "/comman/userreviews");
     assert.ok((await publicReviews.json()).every(entry => !("email" in entry)));
