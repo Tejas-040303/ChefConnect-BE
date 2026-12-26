@@ -41,8 +41,8 @@ Run `node e2e/check.mjs` from the repository root and share `e2e/reports/latest.
 
 ### Phase 3 sequence
 
-1. **3.1** Define the service contract, responsibilities and excluded products.
-2. **3.2** Map customer, chef, dispatcher and support journeys, including failed handoffs.
+1. **3.1** [Business model and operating boundaries](docs/phase-3-1-business-model.md) — service scope decided. Single and recurring home cooking plus prepared-meal delivery, customer choice of grocery supplier and two-sided fees. Rates and operational approvals remain open.
+2. **3.2** Map customer, chef, kitchen, courier, dispatcher, support and finance journeys, including failed handoffs.
 3. **3.3** Validate address quality, location privacy, zones and routing.
 4. **3.4** Measure scheduled travel time, travel pay and minimum lead time.
 5. **3.5** Design one verified professional identity and calendar per person.

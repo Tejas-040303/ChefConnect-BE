@@ -1,6 +1,6 @@
 # ChefConnect operational readiness
 
-**Decision — hold real bookings.** The proposed first service is scheduled cooking by one verified chef in a customer's home in one Pune zone. Teams, recurring slots, deliveries, subscriptions, catering and classes stay unavailable until separately tested. This scope, all suggested thresholds and owner roles need business approval. The register records work to do, not functionality already shipped.
+**Decision — hold real bookings.** The [Phase 3.1 service decision](phase-3-1-business-model.md) includes single home visits, recurring household cooking and scheduled prepared-meal delivery in Pune. Customers choose who supplies ingredients. Fees are shared between customer and chef. Teams, catering, classes and paid memberships remain deferred. Each service needs its own clearance. No service is enabled by this document.
 
 ## Evidence and immediate actions
 
@@ -19,7 +19,7 @@ Reviewed the redesign branch at `f56afd0` and its local regression journey. Path
 
 ## Risk register
 
-Every row is open until the named role records a passing test or drill, date, version and evidence without personal data. P0 blocks the first real booking. P1 blocks expansion. A deferred feature must stay disabled server-side and in marketing until its own checks pass. Assign a person and backup to each role before launch.
+Every row is open until the named role records a passing test or drill, date, version and evidence without personal data. A and B are shared P0 controls. Apply each to the relevant operating context and record signed justification for any inapplicable scenario. C controls block the corresponding service or option. P1 blocks expansion. A deferred feature must stay disabled server-side and in marketing until its own checks pass. Assign a person and backup to each role before launch.
 
 ### P0 — feasible supply and a safe home visit
 
@@ -57,6 +57,18 @@ Every row is open until the named role records a passing test or drill, date, ve
 | B13 · Security | Secret or provider misuse | Separate development, staging and production identities. Use least privilege and redacted alerts. Complete repository history, CI log and provider access review. Rehearse rotation and token invalidation. Confirm no real delivery to test recipients. |
 | B14 · QA | A user cannot access critical actions | Test phone, tablet, laptop, low bandwidth, keyboard, screen reader, large text, location permission denied and regional address input. Both parties must be able to cancel, request help and retrieve receipts without live location. |
 
+### P0 — product-specific pilot checks
+
+| ID · owner | Exposure | Acceptance drill |
+| --- | --- | --- |
+| C1 · Scheduling | Recurring visits collide with accepted jobs | Race a series and a one-time booking. Commit only explicitly accepted dates. Pause, replace and resume one occurrence across a holiday without changing the others. |
+| C2 · Finance | Recurring overbilling | Cancel one occurrence, dispute another and end the series. Reconcile each visit. No charge for unused dates without explicit policy and no silent renewal. |
+| C3 · Kitchen | Batch oversell or unsafe handling | Race the last portion, check equipment and safe holding time. Simulate an ingredient recall. Identify and contact affected households only. |
+| C4 · Delivery | No courier, unsafe transit or missing recipient | Reserve delivery with the batch. Test self-delivery against the chef calendar. Reject an unsafe retry and assign responsibility for refunds and losses. |
+| C5 · Safety | Customer-provided food for delivery | Test intake refusal, late supplies, segregated custody, loss and return. Block unsafe combinations before sale. Never pool customer stock. |
+| C6 · Procurement | Unapproved ingredient spending | Test price cap, rejected substitution, spending proof, unused funds, procurement cancellation and reimbursement without duplicate charges. |
+| C7 · Finance | Uncollected chef commission or double deduction | Reconcile buyer fee, chef fee, third-party pay, failed collection and reversals separately. Do not rely on the legacy 80/20 estimate. |
+
 ### P1 and deferred services
 
 | Owner | Expansion check |
@@ -65,8 +77,8 @@ Every row is open until the named role records a passing test or drill, date, ve
 | Trust | Keep paid reviews separate from testimonials. Review coordinated ratings, retaliatory reviews and repeat complaint patterns. Report sample sizes, verified completion rate and review coverage alongside satisfaction. |
 | Finance | Track promo misuse, referral loops, off-platform leakage, chef retention, repeat orders, acquisition cost and payback by cohort. Compare recurring value against support and replacement costs. |
 | Dispatch | Load-test peak shifts, transit disruptions, mass cancellations and standby roster exhaustion. Require a fresh staffed capacity and economics review for each new locality. |
-| Teams and recurring | Reserve every named member atomically across solo and group jobs. One unavailable member must prevent partial confirmation. Test substitutes, member payout splits, recurring exceptions, pauses and holiday collisions. |
-| Delivery, catering and classes | Define separate kitchen throughput, participant limits, batch traceability, storage, packaging, courier custody, delivery proof and refund rules before advertising. Never reuse the at-home concurrency rule blindly. |
+| Team services | Reserve every named member atomically across solo and group jobs. One unavailable member must prevent partial confirmation. Test substitutes, member payout splits, team exceptions and individual conflicts. |
+| Catering and classes | Define separate kitchen throughput, participant limits, batch traceability, storage, packaging, courier custody, delivery proof and refund rules before advertising. Never reuse the at-home concurrency rule blindly. |
 | Product and finance | Keep any paid plan disabled until entitlement, renewal consent, cancellation, proration, failed collection and refunds have been exercised end to end. |
 
 ## Pune dispatch acceptance drill
@@ -84,11 +96,13 @@ Use synthetic locations and example timings. A booking interval includes setup a
 
 ## Pilot economics and stop rules
 
+The examples below illustrate a hypothetical alternative rate structure. Use the Phase 3.1 examples for the proposed fee base. Neither set of rates is approved.
+
 For each booking calculate chef net hourly earnings as service pay plus travel pay and incentives, less commission and actual unreimbursed costs including travel, divided by all working hours including shopping, waiting, travel and cleanup. Count the travel allowance once and deduct the actual travel cost once. Example before taxes: ₹600 service less ₹90 commission plus ₹80 travel allowance less ₹110 actual travel cost leaves ₹480. With three hours committed this is ₹160/hour. Ask chefs whether the result clears an agreed floor.
 
 Platform contribution equals collected commission plus retained fees less variable processing, support, incentives, insurance allocation, replacement, refund losses and any travel subsidy. In the same example a ₹30 platform fee plus ₹90 commission gives ₹120 before costs. At ₹135 variable cost the booking loses ₹15. Test peak travel, no-shows and discounts. Gross booking value is not revenue. Confirm who actually collects the fee in a direct-payment flow.
 
-For the pilot, propose one staffed area, scheduled home visits only and a daily cap derived from verified calendars and backup coverage. Record the following by zone, day and shift. Agree denominators, thresholds, sample size and review window before admitting customers.
+For the pilot, propose one staffed area, separate caps for single visits, recurring commitments and deliveries based on people, kitchens, courier availability and backup coverage. Record the following by zone, day and shift. Agree denominators, thresholds, sample size and review window before admitting customers.
 
 - Eligible requests, no-match rate, acceptance and confirmed visits fulfilled. Keep customer and chef cancellations visible separately.
 - Arrival versus promised window, p50 and p90 travel time, paid and unpaid kilometres, actual work time, disputes and time to resolution.
