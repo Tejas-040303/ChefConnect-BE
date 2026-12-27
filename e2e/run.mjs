@@ -114,6 +114,7 @@ try {
       FRONTEND_URL: "http://127.0.0.1:" + web.address().port,
       ADMIN_PASSKEY: bootstrap,
       PROFESSIONAL_IDENTITY: "enforce",
+      PRIVATE_LOCATIONS: "true",
       CHEF_BIND_HOST: "127.0.0.1",
       PORT: "0",
       MONGO_CONN: uri,

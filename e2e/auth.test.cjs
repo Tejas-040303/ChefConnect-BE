@@ -16,6 +16,7 @@ test('customer and chef access on the running API', async t => {
     async sendMail(mail) { inbox.push(mail.html); },
   });
   Object.assign(process.env, {
+    PRIVATE_LOCATIONS: 'true', PHOTON_SEARCH_URL: '',
     MARKETPLACE_PREVIEW: 'true',
     MARKETPLACE_REGIONS: JSON.stringify([{ region: 'fixture', services: ['home_visit'] }]),
     NODE_ENV: 'test', FRONTEND_URL: 'http://localhost:3000', PORT: '0', CHEF_BIND_HOST: '127.0.0.1',
@@ -79,6 +80,37 @@ test('customer and chef access on the running API', async t => {
     assert.equal(result.bookingEnabled, false);
     assert.deepEqual(result.services.map(s => s.id), ['home_visit']);
     assert.deepEqual(result.services[0].ingredientSources, ['customer', 'chef']);
+  });
+
+  await t.test('private locations require consent, isolate owners and reject stale writes', async () => {
+    const path = '/customer/locations';
+    const data = { revision: 0, source: 'manual', confirmed: true,
+      address: '北口', country: '日本', latitude: 35.6, longitude: 139.7, entrance: 'Gate B' };
+    await expect(request(path), 401);
+    await expect(request(path, cook), 403);
+    await expect(request(path + '/search', buyer, { query: 'Tokyo' }, 'POST'), 503);
+    for (const change of [{ confirmed: false }, { longitude: 181 }, { latitude: '35' },
+      { latitude: null }, { owner: 'other' }, { source: 'device' }, { address: ' ' }]) {
+      await expect(request(path, buyer, { ...data, ...change }, 'PUT'), 400);
+    }
+    const saved = await expect(request(path, buyer, data, 'PUT'), 200);
+    assert.deepEqual(saved.location.point.coordinates, [139.7, 35.6]);
+    assert.equal(saved.location.address, '北口');
+    assert.equal(saved.revision, 1);
+    const other = await expect(post('signup', { ...customer, email: 'another@example.test' }), 201);
+    assert.equal((await expect(request(path, other.jwtToken), 200)).location, null);
+    await expect(request(path, other.jwtToken, { revision: 1 }, 'DELETE'), 409);
+    const chefPath = '/chef/locations';
+    const chefBase = await expect(request(chefPath, cook, { ...data, source: 'device',
+      latitude: -33.9, longitude: -70.7, country: 'Chile', accuracyMeters: 18 }, 'PUT'), 200);
+    assert.equal(chefBase.location.purpose, 'operating_base');
+    const race = await Promise.all([0, 1].map(latitude => request(path, buyer, { ...data, revision: 1, latitude }, 'PUT')));
+    assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
+    const cleared = await expect(request(path, buyer, { revision: 2 }, 'DELETE'), 200);
+    assert.equal(cleared.location, null);
+    assert.equal(cleared.revision, 3);
+    await expect(request(path, buyer, data, 'PUT'), 409);
+    assert.equal((await expect(request(chefPath, cook), 200)).location.country, 'Chile');
   });
 
   await t.test('role boundaries, active profiles and private fields', async () => {
