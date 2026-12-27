@@ -44,7 +44,7 @@ Run `node e2e/check.mjs` from the repository root and share `e2e/reports/latest.
 1. **3.1** [Business model and operating boundaries](docs/phase-3-1-business-model.md) — service scope decided. Single and recurring home cooking plus prepared-meal delivery, customer choice of grocery supplier and two-sided fees. Rates and operational approvals remain open.
 2. **3.2** [Operational journeys](docs/phase-3-2-operational-journeys.md) — seven roles, three services, handoffs, exceptions and acceptance drills mapped. Implementation and live drills pending.
 3. **3.3** [Location and serviceability](docs/phase-3-3-location-serviceability.md) — multi-region design documented. Provider trials, pricing and implementation pending.
-4. **3.4** Measure scheduled travel time, travel pay and minimum lead time.
+4. **[3.4](docs/phase-3-4-travel-time-and-cost.md)** Review travel time, minimum lead time, shared costs and payout guarantees.
 5. **3.5** Design one verified professional identity and calendar per person.
 6. **3.6** Model effort, equipment, capacity, rest, holds and schedule changes.
 7. **3.7** Agree pricing, minimums, costs, payout timing and unit economics.
