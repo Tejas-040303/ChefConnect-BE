@@ -67,6 +67,9 @@ const { protect, authorizeRole, verifySession, sockets } = require('./middleware
 app.use('/api/v2', require('./routes/marketplace')(process.env, protect, authorizeRole));
 app.use('/chef', protect, authorizeRole('Chef'));
 app.use('/customer', protect, authorizeRole('Customer'));
+const locations = require('./routes/locations')(process.env);
+app.use('/chef/locations', locations);
+app.use('/customer/locations', locations);
 app.post('/chef/payment/verify_chef_payment', require('./controllers/Customer/paymentController').verifyChefPayment);
 
 // Chef routes

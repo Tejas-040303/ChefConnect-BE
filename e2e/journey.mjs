@@ -220,6 +220,25 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     });
     step(role + " • keyboard skip and responsive home", () =>
       checkLayout(p, "/" + role.toLowerCase() + "/"));
+    step(role + " • confirm, reload and remove a private entrance", async () => {
+      await p.goto(role === "Chef" ? "/chef/setting" : "/customer/settings");
+      const address = p.getByLabel("Street, locality or landmark");
+      await p.getByLabel("Country or territory").fill("日本");
+      await address.fill("北口");
+      await p.getByLabel("Latitude").fill("35.6");
+      await p.getByLabel("Longitude").fill("139.7");
+      await p.getByLabel("I confirm the address and entrance coordinates.").check();
+      await button(p, "Save private location");
+      await text(p, "Private location saved.").waitFor();
+      await p.reload();
+      assert.equal(await address.inputValue(), "北口");
+      assert.equal(await p.getByLabel("Longitude").inputValue(), "139.7");
+      await button(p, "Remove private location");
+      await button(p, "Confirm location removal");
+      await text(p, "Private location removed.").waitFor();
+      assert.equal(await address.inputValue(), "");
+      await p.goto("/" + role.toLowerCase() + "/");
+    });
   }
   let buyer, cook;
   step("Admin • create a disposable admin and sign in", async () => {
