@@ -17,8 +17,8 @@ test('booking lifecycle on transactional MongoDB', async t => {
   const { config, matrix } = require('./travel-fixture.cjs');
   Object.assign(process.env, config);
   const travel = backend('./services/travel');
-  let calls = 0;
-  t.mock.method(travel, 'routing', () => async () => { calls++; return matrix(); });
+  let calls = 0, offline = false;
+  t.mock.method(travel, 'routing', () => async () => { calls++; if (offline) throw Error('offline'); return matrix(); });
   const server = backend('./app');
   t.after(async () => {
     server.close();
@@ -455,6 +455,15 @@ test('booking lifecycle on transactional MongoDB', async t => {
             assert.ok(ranked.reasons[chef._id].includes('Matches your cuisine preferences'));
             assert.deepEqual((await discover(buyer, { guests: 9, hours: 1 })).ids, []);
             assert.equal((await discover(buyer, { after: chef._id })).code, 'restart');
+            await t.test('road outage withholds results and the same search recovers', async () => {
+              await call('/customer/locations', second, { revision: 0, address: 'Test', country: 'Japan',
+                source: 'manual', confirmed: true, latitude: 35.61, longitude: 139.7 }, 200, 'PUT');
+              offline = true;
+              try {
+                assert.deepEqual(await discover(second, {}, 503), { code: 'discovery_unavailable' });
+              } finally { offline = false; }
+              assert.deepEqual((await discover(second)).ids, [chef._id]);
+            });
             await t.test('ranking outage returns only checked IDs without recommendation claims', async sub => {
               sub.mock.method(backend('./services/visitRanking'), 'recommend', async () => { throw Error('offline'); });
               assert.deepEqual(await discover(), { code: 'checked', ids: [chef._id], next: null, bookingEnabled: false });

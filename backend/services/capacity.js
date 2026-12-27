@@ -48,7 +48,16 @@ function conflict(candidate, others) {
   return null;
 }
 
-async function check(order, session) {
+function commitments(chef, day, session, exclude) {
+  return Order.find({
+    chef, ...(exclude && { _id: { $ne: exclude } }),
+    selectedDate: { $gte: new Date(day - 2 * 86400000), $lte: new Date(day + 2 * 86400000) },
+    $or: [{ status: 'Pending', timerExpiry: { $gt: new Date() } },
+      { status: { $in: ['Confirmed', 'Completed'] } }]
+  }).select('chef selectedDate selectedTimeSlot duration capacity').session(session).lean();
+}
+
+async function check(order, session, loaded) {
   const requiredMinutes = workload(order);
   const travelMinutes = policy.travel;
   if (requiredMinutes > 360) return { error: 'This menu needs more than six hours. Reduce dishes or guests.' };
@@ -58,14 +67,8 @@ async function check(order, session) {
   // Current booking dates are local day labels stored at UTC midnight.
   const departure = (candidate.from - 330) * 60000;
   if (departure <= Date.now()) return { error: 'Choose a later shift to allow travel.' };
-  const day = +order.selectedDate;
-  const others = await Order.find({
-    chef: order.chef, ...(order._id && { _id: { $ne: order._id } }),
-    selectedDate: { $gte: new Date(day - 2 * 86400000), $lte: new Date(day + 2 * 86400000) },
-    $or: [{ status: 'Pending', timerExpiry: { $gt: new Date() } },
-      { status: { $in: ['Confirmed', 'Completed'] } }]
-  }).select('selectedDate selectedTimeSlot duration capacity').session(session).lean();
+  const others = loaded ?? await commitments(order.chef, +order.selectedDate, session, order._id);
   return { error: conflict(candidate, others.map(interval)), departure, requiredMinutes, travelMinutes };
 }
 
-module.exports = { mode, workload, conflict, check };
+module.exports = { mode, workload, conflict, check, commitments };

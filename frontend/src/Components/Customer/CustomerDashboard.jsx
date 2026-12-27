@@ -62,7 +62,9 @@ export default function CustomerDashboard() {
           ? 'The search has changed. Open Filters and check visits again.' : 'Your location changed. Check again.' });
     } catch (error) {
       setVisit({ ids: [], error: error.response?.status === 429
-        ? 'Too many searches. Try again in a minute.' : 'Could not verify visits. Please try again.' });
+        ? 'Too many searches. Try again in a minute.' : error.response?.status === 503
+          ? 'Visit checks are temporarily unavailable. Try again in a few seconds.'
+          : 'Could not verify visits. Please try again.' });
     }
   }
   const activeCount = Number(!!visit) + selected.length + [query, value('rating'), value('budget')].filter(Boolean).length;

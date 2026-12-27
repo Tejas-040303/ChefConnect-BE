@@ -57,15 +57,15 @@ try {
     for (const name of ['Expense','Complaint','TrainingRequest','Message','Query','userReviewSchema'])
       assert.equal(await db.model(name).countDocuments(), 6, name);
 
-    const post = async (path, body, jwt) => {
+    const post = async (path, body, jwt, status = 200) => {
       const response = await fetch(base + path, { method: 'POST', body: JSON.stringify(body),
         headers: { origin, 'Content-Type': 'application/json', 'X-Admin-Request': '1',
           ...(jwt && { Authorization: 'Bearer ' + jwt }) } });
-      assert.equal(response.status, 200, path + ' returned ' + response.status);
+      assert.equal(response.status, status, path + ' returned ' + response.status);
       return response.json();
     };
     await post('/admin/login', { email: 'admin@example.test', password: secret });
-    const login = role => post('/comman/auth/login', { role, email: role.toLowerCase() + '01@example.test', password: secret });
+    const login = (role, suffix = '01') => post('/comman/auth/login', { role, email: role.toLowerCase() + suffix + '@example.test', password: secret });
     assert.ok((await login('Chef')).jwtToken);
     const token = (await login('Customer')).jwtToken;
     const ids = [];
@@ -78,6 +78,25 @@ try {
       assert.ok(ids.length <= 13);
     } while (after);
     assert.equal(new Set(ids).size, 13);
+    const { measure } = await import('./discovery-performance.mjs');
+    await measure(post, login, data.date);
+    // Synthetic index keys only, confined to this check's disposable replica set.
+    const pool = db.model('Chef').collection;
+    await db.model('Chef').init();
+    const day = new Date(data.date).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+    const shift = { day, isWorking: true, slots: [{ startTime: '11:00', endTime: '14:00', maxOrders: 1 }] };
+    await pool.insertMany(Array.from({ length: 5001 }, (_, i) => ({
+      email: 'pool' + i + '@example.test', role: 'Chef', status: 'active', isVerified: true,
+      isAvailable: true, schedule: [shift],
+    })));
+    const large = { date: data.date, start: '11:00', guests: 2, hours: 2 };
+    assert.deepEqual(await post('/customer/discovery', large, token, 503), { code: 'discovery_unavailable' });
+    await pool.deleteOne({ email: 'pool5000@example.test' });
+    const limit = await post('/customer/discovery', large, token);
+    assert.equal(limit.code, 'checked');
+    assert.ok(limit.next);
+    assert.deepEqual(limit.ids, []);
+    console.log('PASS — 5,001 profiles rejected, 5,000 paginated, no unverified matches.');
     const orders = await db.model('Order').find().lean();
     assert.equal(orders.length, 90);
     const reviews = await db.model('Review').find().lean();
