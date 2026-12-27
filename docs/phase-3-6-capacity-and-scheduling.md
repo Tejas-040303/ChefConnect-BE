@@ -88,4 +88,4 @@ Automate these scenarios alongside [existing booking tests](../e2e/booking.test.
 
 Compare predicted and actual task times by menu, equipment and region. Track late starts, missed breaks, contention, expired holds and manual overrides. Pause affected scheduling on double reservations, unsafe capacity or rest violations. Require evidence against [A3 and A6–A8](marketplace-readiness.md) before rollout.
 
-**Phase 3.7 handoff.** Supply versioned labour minutes by role, travel and waiting, batch yield and allocated costs, equipment use, supply quantities, hold cutoff and any replanning delta. Keep paid minutes distinct from reserved time. Reject an infeasible plan regardless of price.
+**[Phase 3.7 handoff](phase-3-7-pricing-and-unit-economics.md).** Supply versioned labour minutes by role, travel and waiting, batch yield and allocated costs, equipment use, supply quantities, hold cutoff and any replanning delta. Keep paid minutes distinct from reserved time. Reject an infeasible plan regardless of price.

@@ -48,10 +48,22 @@ Run `node e2e/check.mjs` from the repository root and share `e2e/reports/latest.
 5. **[3.5A — Core identity](docs/phase-3-5-chef-identity.md#35a-core-identity)** Establish one professional ID and calendar per person before implementing person-level scheduling.
    - **[3.5B — Advanced verification](docs/phase-3-5-chef-identity.md#35b-advanced-verification)** Defer provider integration until production preparation. Prove required regional controls before pilot approval.
 6. **[3.6](docs/phase-3-6-capacity-and-scheduling.md)** Capacity, rest, holds and schedule changes documented. Implementation requires the 3.5A identity contract.
-7. **3.7** Agree pricing, minimums, costs, payout timing and unit economics.
+7. **[3.7](docs/phase-3-7-pricing-and-unit-economics.md)** Pricing, earnings floors and settlement design documented. Regional rates and collection approval pending.
 8. **3.8** Assign cancellation, replacement, dispute and refund responsibilities.
 9. **3.9** Review safety, privacy, applicable Indian requirements and insurance with qualified advisers.
 10. **3.10** Approve the data model, migrations, test fixtures and rollback plan. Run the feasibility scenarios before enabling recommendations.
+
+### When Phase 3 designs become working features
+
+Phase 3 defines contracts, starts critical privacy and safety safeguards and closes with 3.10 migration, rollback and feasibility checks. A documented design does not pass a launch gate.
+
+| Phase | Implementation sequence |
+| --- | --- |
+| 4 | Build the 3.1–3.2 service and role model and 3.5A identity links first. Implement 3.3 location, 3.4 routes and 3.6 schedule feasibility for discovery before ranking. Results remain provisional |
+| 5 | Reuse those checks for transactional holds, calendars, recurring bookings and field operations. Implement the operational side of 3.8 changes with simulated quotes |
+| 6 | Implement the 3.4 travel pay and 3.7 pricing engine, checkout, ledger, payouts and 3.8 refund rules. Replace simulated quotes before any paid rollout |
+| 7–9 | Complete 3.5B assurance and 3.9 controls, staff support and validate integrations in staging. Apply privacy requirements before collecting real data |
+| 10–11 | Prove release gates in testing, then open only an approved regional pilot |
 
 ## Phase 1.6 decisions
 
