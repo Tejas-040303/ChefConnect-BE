@@ -38,6 +38,11 @@ cloud.upload_stream = (options, callback) => {
   });
 };
 cloud.destroy = async () => ({ result: "ok" });
+const { config, matrix } = require("./travel-fixture.cjs");
+Object.assign(process.env, config);
+const travel = backend("./services/travel");
+const routing = travel.routing;
+travel.routing = endpoint => routing(endpoint, async () => Response.json(matrix()));
 const server = backend("./app");
 server.once("listening", () => process.send(server.address().port));
 process.on("disconnect", () => process.exit());

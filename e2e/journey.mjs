@@ -237,6 +237,18 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
       await button(p, "Confirm location removal");
       await text(p, "Private location removed.").waitFor();
       assert.equal(await address.inputValue(), "");
+      await p.getByLabel("Country or territory").fill("Japan");
+      await address.fill("Test entrance");
+      await p.getByLabel("Latitude").fill(role === "Chef" ? "35.62" : "35.6");
+      await p.getByLabel("Longitude").fill("139.7");
+      if (role === "Chef") {
+        await p.getByLabel("Allow travel checks", { exact: false }).check();
+        await p.getByLabel("Maximum road distance", { exact: false }).fill("10");
+        await p.getByLabel("Maximum time each way", { exact: false }).fill("30");
+      }
+      await p.getByLabel("I confirm the address and entrance coordinates.").check();
+      await button(p, "Save private location");
+      await text(p, "Private location saved.").waitFor();
       await p.goto("/" + role.toLowerCase() + "/");
     });
   }
@@ -615,6 +627,10 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     await button(customer, "View Chef Demo's profile");
     await button(customer, "Book This Chef");
     await customer.getByText("Paneer Masala").first().waitFor();
+  });
+  step("Customer • preview a two-way drive without reserving a slot", async () => {
+    await button(customer, "Check travel");
+    await customer.getByText(/Both driving directions fit/).waitFor();
   });
   let order;
   async function check(status, paymentStatus = "Pending", isPaid = false) {

@@ -11,7 +11,7 @@ exports.getChefDetailsById = async (req, res) => {
       return res.status(404).json({ message: 'Chef not found' });
     }
     
-    res.json(chef);
+    res.json(req.app.locals.travelPreview ? { ...chef.toObject(), travelPreview: true } : chef);
   } catch (error) {
     console.error('Error fetching chef details:', error);
     res.status(500).json({ message: 'Server error' });

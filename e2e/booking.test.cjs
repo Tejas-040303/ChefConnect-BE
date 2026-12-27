@@ -14,6 +14,11 @@ test('booking lifecycle on transactional MongoDB', async t => {
     MONGO_CONN: mongo.getUri(), MONGO_DB_NAME: 'booking_test', JWT_SECRET: randomBytes(48).toString('hex'),
   });
   t.mock.method(backend('nodemailer'), 'createTransport', () => ({ sendMail: async () => ({}) }));
+  const { config, matrix } = require('./travel-fixture.cjs');
+  Object.assign(process.env, config);
+  const travel = backend('./services/travel');
+  let calls = 0;
+  t.mock.method(travel, 'routing', () => async () => { calls++; return matrix(); });
   const server = backend('./app');
   t.after(async () => {
     server.close();
@@ -68,6 +73,33 @@ test('booking lifecycle on transactional MongoDB', async t => {
     await Chef.updateOne({ _id: chef._id }, { isVerified: true, isAvailable: false });
     await create({}, 409);
     await Chef.updateOne({ _id: chef._id }, { isAvailable: true });
+  });
+
+  await t.test('travel preview enforces ownership, coverage, chef opt-in and hard limits', async () => {
+    const path = '/api/v2/serviceability';
+    const input = { chefId: chef._id, service: 'home_visit' };
+    const check = () => call(path, buyer, input, 200, 'POST');
+    await call(path, null, input, 401, 'POST');
+    await call(path, cook, input, 403, 'POST');
+    await call(path, buyer, { ...input, latitude: 40 }, 400, 'POST');
+    assert.equal((await check()).code, 'address_required');
+    const point = { revision: 0, address: 'Gate', country: 'Japan', source: 'manual',
+      confirmed: true, latitude: 35.6, longitude: 139.7 };
+    const limits = { maxKm: 10, maxMinutes: 30 };
+    await call('/customer/locations', buyer, { ...point, travel: limits }, 400, 'PUT');
+    await call('/customer/locations', buyer, point, 200, 'PUT');
+    const base = { ...point, latitude: 35.62 };
+    const saveBase = data => call('/chef/locations', cook, { ...base, ...data }, 200, 'PUT');
+    await saveBase({});
+    assert.equal((await check()).code, 'unavailable');
+    await saveBase({ revision: 1, travel: limits, latitude: 40 });
+    assert.equal((await check()).code, 'unavailable');
+    assert.equal(calls, 0);
+    await saveBase({ revision: 2, travel: limits });
+    assert.deepEqual(await check(), { code: 'within_limits', bookingEnabled: false });
+    await saveBase({ revision: 3, travel: { ...limits, maxKm: 4 } });
+    assert.equal((await check()).code, 'travel_limit');
+    assert.equal(calls, 2);
   });
 
   await t.test('reject changed totals, invalid quantities, foreign dishes and invalid shifts', async () => {

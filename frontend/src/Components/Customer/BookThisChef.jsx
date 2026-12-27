@@ -1,3 +1,4 @@
+import TravelPreview from "./TravelPreview";
 import { apiOrigin } from '../../apiOrigin';
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -273,6 +274,7 @@ const BookThisChef = () => {
           </div>
           {}
           <div className="p-6 md:p-8">
+            {chef.travelPreview && <TravelPreview key={chef._id} chefId={chef._id} />}
             <form onSubmit={handleSubmit} className="space-y-8">
               {}
               <div className="bg-amber-50 p-6 rounded-xl">

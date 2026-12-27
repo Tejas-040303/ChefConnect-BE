@@ -7,7 +7,7 @@ function draft(location) {
   const [longitude, latitude] = location?.point.coordinates ?? ['', ''];
   return {
     address: location?.address ?? '', country: location?.country ?? '', entrance: location?.entrance ?? '',
-    longitude, latitude, source: location?.source ?? 'manual', accuracyMeters: location?.accuracyMeters,
+    travel: location?.travel, longitude, latitude, source: location?.source ?? 'manual', accuracyMeters: location?.accuracyMeters,
   };
 }
 
@@ -71,7 +71,7 @@ export default function PrivateLocation({ chef }) {
     try {
       const revision = record.revision;
       const { data } = remove ? await axios.delete(path, { data: { revision } }) :
-        await axios.put(path, { ...form, revision, confirmed,
+        await axios.put(path, { ...form, travel: record.travelEnabled ? form.travel : undefined, revision, confirmed,
           latitude: Number(form.latitude), longitude: Number(form.longitude) });
       setRecord(data);
       setForm(draft(data.location));
@@ -117,6 +117,18 @@ export default function PrivateLocation({ chef }) {
           onChange={e => edit({ [key]: e.target.value, source: 'manual', accuracyMeters: undefined })} />)}
         {form.source === 'device' && <p>Reported accuracy: ±{Math.ceil(form.accuracyMeters)} m. Correct the coordinates if needed.</p>}
         {form.source === 'search' && <p>A search match may point to the centre of a street or town. Check the entrance coordinates.</p>}
+        {chef && record.travelEnabled && <>
+          <label><input type="checkbox" checked={!!form.travel}
+            onChange={e => edit({ travel: e.target.checked ? { maxKm: '', maxMinutes: '' } : undefined })} />
+            Allow travel checks from my private base</label>
+          {form.travel && <>
+            <p>The routing provider receives entrance coordinates. Customers see only a feasibility result.</p>
+            <Field label="Maximum road distance each way (km)" type="number" min="1" max="1000" required
+              value={form.travel.maxKm} onChange={e => edit({ travel: { ...form.travel, maxKm: Number(e.target.value) || '' } })} />
+            <Field label="Maximum time each way including buffer (minutes)" type="number" min="1" max="1440" required
+              value={form.travel.maxMinutes} onChange={e => edit({ travel: { ...form.travel, maxMinutes: Number(e.target.value) || '' } })} />
+          </>}
+        </>}
         <label><input type="checkbox" checked={confirmed} required onChange={e => setConfirmed(e.target.checked)} /> I confirm the address and entrance coordinates.</label>
         <Button type="submit" disabled={!confirmed}>Save private location</Button>
         {record.location && (removing ? <>

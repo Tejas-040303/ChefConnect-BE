@@ -8,6 +8,7 @@ const schema = new mongoose.Schema({
   _id: mongoose.Schema.Types.ObjectId,
   revision: Number,
   location: { type: new mongoose.Schema({
+    travel: { type: new mongoose.Schema({ maxKm: Number, maxMinutes: Number }, { _id: false }), default: undefined },
     purpose: String, address: String, country: String, entrance: String,
     point: { type: { type: String, enum: ['Point'] }, coordinates: [Number] },
     source: String, accuracyMeters: Number, confirmedAt: Date,
@@ -17,9 +18,11 @@ schema.index({ 'location.point': '2dsphere' });
 const Location = mongoose.model('PrivateLocation', schema);
 
 const validText = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
-const fields = ['revision', 'latitude', 'longitude', 'address', 'country', 'entrance', 'source', 'accuracyMeters', 'confirmed'];
+const fields = ['revision', 'latitude', 'longitude', 'address', 'country', 'entrance', 'source', 'accuracyMeters', 'confirmed', 'travel'];
 
-function parse(body, role) {
+function parse(body, role, enabled) {
+  if (body.travel !== undefined && (!enabled || role !== 'Chef' ||
+      !require('../services/travel').validLimits(body.travel))) return null;
   const { latitude, longitude, address, country, entrance = '', source, accuracyMeters, confirmed } = body;
   if (Object.keys(body).some(k => !fields.includes(k)) || confirmed !== true ||
       !coordinatesValid(longitude, latitude) || !validText(address, 300) || !validText(country, 100) ||
@@ -31,7 +34,7 @@ function parse(body, role) {
     purpose: role === 'Chef' ? 'operating_base' : 'service_address',
     country: country.trim(), address: address.trim(), entrance: entrance.trim(),
     point: { type: 'Point', coordinates: [longitude, latitude] },
-    source, accuracyMeters, confirmedAt: new Date(),
+    travel: body.travel, source, accuracyMeters, confirmedAt: new Date(),
   };
 }
 
@@ -41,8 +44,9 @@ module.exports = function locations(env) {
     router.get('/', (_, res) => res.json({ enabled: false }));
     return router;
   }
+  const travelEnabled = !!require('../services/travel').policy(env);
   const search = geocoder(env.PHOTON_SEARCH_URL);
-  const view = doc => ({ enabled: true, searchEnabled: !!search,
+  const view = doc => ({ enabled: true, travelEnabled, searchEnabled: !!search,
     revision: doc?.revision ?? 0, location: doc?.location ?? null });
 
   router.get('/', async (req, res) => {
@@ -67,7 +71,7 @@ module.exports = function locations(env) {
     const remove = req.method === 'DELETE';
     if (!Number.isSafeInteger(revision) || revision < 0 ||
         (remove && (!revision || Object.keys(body).length !== 1))) return res.sendStatus(400);
-    const location = remove ? null : parse(body, req.user.role);
+    const location = remove ? null : parse(body, req.user.role, travelEnabled);
     if (!remove && !location) return res.status(400).json({ code: 'INVALID_LOCATION' });
     const conflict = () => res.status(409).json({ code: 'STALE_LOCATION' });
     try {
