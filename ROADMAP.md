@@ -68,7 +68,8 @@ Phase 3 defines contracts, starts critical privacy and safety safeguards and clo
 ## Phase 4 implementation
 
 - [4.1 Marketplace catalog](docs/phase-4-1-service-catalog.md) implemented as a customer-only backend preview. Disabled by default. No booking authorization.
-- 4.2 Professional identity links and duplicate review are next.
+- [4.2 Professional identity](docs/phase-4-2-professional-identity.md) adds manual identity review and eligibility enforcement behind a separate switch. Provider verification, account consolidation and migration sign-off remain open.
+- 4.3 Location and geocoding are next.
 
 ## Phase 1.6 decisions
 

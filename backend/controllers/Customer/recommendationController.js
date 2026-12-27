@@ -61,7 +61,7 @@ const getRecommendedChefs = async (req, res) => {
         
         // Fetch necessary data
         const customer = await Customer.findById(customerId);
-        const chefs = await Chef.find({ isVerified: true, status: 'active' });
+        const chefs = await Chef.find({ isVerified: true, $and: [await require('../../services/professionals').discoveryFilter()], status: 'active' });
         const allOrders = await Order.find({}).populate('dishes.dish');
         const dishes = await Dish.find({});
         
@@ -121,7 +121,7 @@ const getRecommendedChefs = async (req, res) => {
             if (topChefIds.length > 0) {
                 recommendedChefs = await Chef.find({
                     _id: { $in: topChefIds },
-                    isVerified: true, status: 'active'
+                    isVerified: true, status: 'active', $and: [await require('../../services/professionals').discoveryFilter()]
                 }).lean();
             }
             

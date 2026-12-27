@@ -326,4 +326,85 @@ test('booking lifecycle on transactional MongoDB', async t => {
       restored?.terminate();
     }
   });
+  await t.test('identity review, collision, suspension and expiry guard new commitments', async () => {
+    body.selectedDate = new Date(monday.getTime() + 210 * 86400000).toISOString().slice(0, 10);
+    const { randomUUID } = require('node:crypto');
+    const { digest, cookieName } = backend('./middleware/authAdminMiddleware');
+    const token = randomBytes(32).toString('hex');
+    const { insertedId } = await mongoose.model('Admin').collection.insertOne({
+      role: 'Admin', sessionHash: digest(token), sessionExpires: new Date(Date.now() + 60000),
+    });
+    const reference = randomUUID();
+    const approval = { action: 'approve', revision: 0, reference, reason: 'checked',
+      expiresAt: new Date(Date.now() + 365 * 86400000).toISOString() };
+    const headers = { 'Content-Type': 'application/json', 'X-Admin-Request': '1', cookie: cookieName + '=' + token };
+    const decide = async (id, data, expected = 200) => {
+      const response = await fetch(base + '/admin/identity/' + id, { method: 'POST', headers, body: JSON.stringify(data) });
+      assert.equal(response.status, expected, await response.clone().text());
+      return expected === 200 ? (await response.json()).state : null;
+    };
+    const previous = process.env.PROFESSIONAL_IDENTITY;
+    try {
+      process.env.PROFESSIONAL_IDENTITY = 'off';
+      await decide(chef._id, approval, 404);
+      process.env.PROFESSIONAL_IDENTITY = 'enforce';
+      const url = '/customer/dashboard/chefDetails';
+      const anonymous = await fetch(base + '/admin/identity/' + chef._id, {
+        method: 'POST', headers: { 'X-Admin-Request': '1' },
+      });
+      assert.equal(anonymous.status, 401);
+      const queue = async () => {
+        const response = await fetch(base + '/admin/track-user', { headers });
+        assert.equal(response.status, 200);
+        return response.json();
+      };
+      assert.equal((await queue()).find(user => user._id === chef._id).identity.state, 'pending');
+      await create({}, 409);
+      assert.equal((await call(url, buyer)).length, 0);
+      await call('/customer/chefdetails/' + chef._id, buyer, null, 404);
+      await decide(chef._id, { ...approval, reference: 'invalid' }, 400);
+      const alt = await Chef.findOne({ name: 'Other' });
+      const extra = await Chef.create({ name: 'Third', email: 'third@example.test', password: password(), location: 'Mumbai' });
+      const results = await Promise.all([decide(alt.id, approval), decide(extra.id, approval)]);
+      assert.deepEqual(results.sort(), ['approved', 'duplicate']);
+      const duplicate = await mongoose.model('IdentityReview').findOne({ state: 'duplicate' });
+      assert.equal(duplicate.professional, undefined);
+      const next = { ...approval, reference: randomUUID() };
+      assert.equal(await decide(chef._id, next), 'approved');
+      await decide(chef._id, next, 409);
+      const list = await call(url, buyer);
+      assert.equal(list.length, 1);
+      assert.ok(!JSON.stringify(list).includes(next.reference));
+      const adminList = await queue();
+      assert.equal(adminList.find(user => user._id === chef._id).identity.state, 'approved');
+      assert.ok(!JSON.stringify(adminList).includes(next.reference));
+      const order = await create();
+      await decide(chef._id, { action: 'suspend', revision: 1, reason: 'safety' });
+      await change(order._id, 'accept', 404);
+      const override = await fetch(base + '/admin/track-order/update-status/' + order._id, {
+        headers, method: 'PATCH', body: JSON.stringify({ status: 'Confirmed' }),
+      });
+      assert.equal(override.status, 404);
+      assert.equal((await Order.findById(order._id)).status, 'Pending');
+      await cancel(order._id);
+      await create({}, 409);
+      const self = await call('/chef/chefhprofile/me', cook);
+      assert.equal(self.chef.identity.state, 'suspended');
+      assert.ok(!JSON.stringify(self).includes(next.reference));
+      const appeal = '/chef/chefhprofile/identity-appeal';
+      await call(appeal, buyer, { revision: 2 }, 403, 'POST');
+      await call(appeal, cook, { revision: 2 }, 204, 'POST');
+      await call(appeal, cook, { revision: 2 }, 409, 'POST');
+      assert.equal((await queue()).find(user => user._id === chef._id).identity.appealed, true);
+      await decide(chef._id, { action: 'restore', revision: 2, reason: 'appeal' }, 409);
+      await decide(chef._id, { action: 'restore', revision: 3, reason: 'appeal' });
+      await decide(chef._id, { ...next, action: 'renew', revision: 4, expiresAt: new Date(Date.now() + 86400000).toISOString() });
+      await create({}, 409);
+      assert.equal(await mongoose.model('IdentityDecision').countDocuments({ actor: insertedId }), 6);
+    } finally {
+      if (previous === undefined) delete process.env.PROFESSIONAL_IDENTITY;
+      else process.env.PROFESSIONAL_IDENTITY = previous;
+    }
+  });
+
 });

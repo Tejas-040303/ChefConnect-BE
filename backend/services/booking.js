@@ -46,6 +46,9 @@ async function reserve(customer, body) {
     if (!(start > Date.now()) || !(instant(date, endTime) - start >= duration * 3600000))
       throw new BookingError('Choose a future shift that fits the duration.');
 
+    const calendar = await require('./professionals').lockCalendar(chefId, session, instant(date, endTime));
+    if (!calendar) throw new BookingError('Chef unavailable.', 409);
+
     const menu = await Dish.find({ chef: chefId, _id: { $in: dishes.map(d => d.dish) } }).session(session);
     let paise = 3000 * duration * numberOfPeople;
     const lines = dishes.map(({ dish, quantity }) => {

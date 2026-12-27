@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 
 const button = (p, name) =>
@@ -484,6 +485,16 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     assert.equal(await chef.getByLabel("Monday capacity 2").inputValue(), "5");
     await text(chef, "Available for Orders").click();
     await save(chef, "/chefhprofile/me");
+  });
+  step("Admin • approve a professional identity for the booking journey", async () => {
+    const row = admin.getByRole("row").filter({ hasText: "Chef Demo" });
+    await row.getByRole("button", { name: "Details", exact: true }).click();
+    await admin.getByLabel("Review UUID").fill(randomUUID());
+    await admin.getByLabel("Expires at midnight UTC on").fill(new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10));
+    await admin.getByLabel("Decision reason").selectOption("checked");
+    await button(admin, "Approve identity");
+    await text(admin, "Professional identity · approved").waitFor();
+    await row.getByRole("button", { name: "Hide", exact: true }).click();
   });
   step("Admin • verify the chef, sign out and check access", async () => {
     const row = admin.getByRole("row").filter({ hasText: "Chef Demo" });

@@ -2,7 +2,7 @@ const Chef = require('../../models/Chef/ChefSchema');
 
 exports.getChefsForDashboard = async (req, res) => {
   try {
-    const chefs = await Chef.find({ isVerified: true, status: 'active' })  // ✅ Filter here
+    const chefs = await Chef.find({ isVerified: true, $and: [await require('../../services/professionals').discoveryFilter()], status: 'active' })  // ✅ Filter here
       .select('name location minimumOrder specialties dishes schedule profileImage averageRating reviewCount')
       .populate('dishes', 'price')
       .lean();

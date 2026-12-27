@@ -11,7 +11,17 @@ exports.getAllUsers = async (req, res, next) => {
       const match = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       filter.$or = ['name', 'email', 'role', 'address'].map(field => ({ [field]: match }));
     }
-    res.json(await User.find(filter).select('name email role status isAvailable isVerified experience specialties bio address').lean());
+    const users = await User.find(filter).select('name email role status isAvailable isVerified experience specialties bio address').lean();
+    const identity = require('../../services/professionals');
+    if (identity.mode() !== 'off') {
+      const chefs = users.filter(user => user.role === 'Chef');
+      const reviews = await identity.summaries(chefs.map(user => user._id));
+      for (const chef of chefs) {
+        chef.identity = reviews.get(String(chef._id)) || { state: 'pending', revision: 0 };
+        chef.identity.mode = identity.mode();
+      }
+    }
+    res.json(users);
   } catch (error) { next(error); }
 };
 
