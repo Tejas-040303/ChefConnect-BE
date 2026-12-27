@@ -243,7 +243,10 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     const pending = admin.getByRole("checkbox", { name: "Awaiting verification" });
     await pending.waitFor();
     assert.ok(await pending.isChecked());
-    await pending.uncheck();
+    // React Router controls the checkbox through the URL. Wait for both updates.
+    await pending.click();
+    await admin.waitForURL(url => url.pathname === "/admin/track-user" && !url.searchParams.has("verification"));
+    await admin.getByRole("checkbox", { name: "Awaiting verification", checked: false }).waitFor();
   });
   step("Admin • keyboard skip and responsive overview", () => checkLayout(admin, "/admin/"));
   step("Admin • keyboard access, validation and mobile expense dialog", async () => {
