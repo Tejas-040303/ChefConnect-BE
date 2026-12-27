@@ -49,7 +49,7 @@ Run `node e2e/check.mjs` from the repository root and share `e2e/reports/latest.
    - **[3.5B — Advanced verification](docs/phase-3-5-chef-identity.md#35b-advanced-verification)** Defer provider integration until production preparation. Prove required regional controls before pilot approval.
 6. **[3.6](docs/phase-3-6-capacity-and-scheduling.md)** Capacity, rest, holds and schedule changes documented. Implementation requires the 3.5A identity contract.
 7. **[3.7](docs/phase-3-7-pricing-and-unit-economics.md)** Pricing, earnings floors and settlement design documented. Regional rates and collection approval pending.
-8. **3.8** Assign cancellation, replacement, dispute and refund responsibilities.
+8. **[3.8](docs/phase-3-8-cancellations-and-refunds.md)** Cancellation, replacement, dispute and refund responsibilities documented. Regional terms, staffing and payment authority pending.
 9. **3.9** Review safety, privacy, applicable Indian requirements and insurance with qualified advisers.
 10. **3.10** Approve the data model, migrations, test fixtures and rollback plan. Run the feasibility scenarios before enabling recommendations.
 
