@@ -61,4 +61,4 @@ Recheck at checkout, acceptance, schedule or address changes and dispatch. Expir
 
 Before launch replay the worked examples plus asymmetric return traffic, missing fare, duplicate toll, odd-unit split, simultaneous holds, daylight-saving changes, cancelled recurring dates, stale routes, failed delivery and duplicate settlement. Require zero overlapping reservations and exact equality between funded amounts and payouts for every leg plus adjustments. Track predicted versus actual minutes by area and mode, late arrivals, expense variance, chef net hourly earnings and contribution after subsidies. Pause affected routes when approved local limits are breached.
 
-Continue with identity verification in Phase 3.5 and keep the [launch gates](marketplace-readiness.md) open until implementation and field evidence are available.
+Continue with [identity verification in Phase 3.5](phase-3-5-chef-identity.md) and keep the [launch gates](marketplace-readiness.md) open until implementation and field evidence are available.
