@@ -6,7 +6,7 @@ const travel = require('../services/travel');
 const capacity = require('../services/capacity');
 const { preview, BookingError } = require('../services/booking');
 
-const pageSize = 5;
+const { windowFor, pageSize, maxPool, cursor } = require('../services/visitExposure');
 const fields = ['date', 'start', 'guests', 'hours', 'after'];
 function valid(input) {
   return input && Object.keys(input).every(key => fields.includes(key)) &&
@@ -15,7 +15,7 @@ function valid(input) {
     typeof input.start === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(input.start) &&
     Number.isSafeInteger(input.guests) && input.guests > 0 &&
     Number.isInteger(input.hours) && input.hours >= 1 && input.hours <= 6 &&
-    (input.after === undefined || (typeof input.after === 'string' && /^[a-f0-9]{24}$/.test(input.after)));
+    (input.after === undefined || (typeof input.after === 'string' && (/^[a-f0-9]{24}$/.test(input.after) || cursor.test(input.after))));
 }
 
 module.exports = function discovery(env) {
@@ -40,9 +40,26 @@ module.exports = function discovery(env) {
       if (!destination?.location?.point) return reply('address_required');
       const query = { status: 'active', isVerified: true, isAvailable: true,
         schedule: { $elemMatch: { day, isWorking: true, 'slots.startTime': start } } };
-      if (after) query._id = { $gt: after };
+      const balanced = env.VISIT_RANKING === 'true' && env.VISIT_BALANCING === 'true';
+      const now = Date.now();
+      let page;
+      if (balanced) {
+        const pool = await Chef.find(query).select('_id').sort('_id').limit(maxPool + 1).maxTimeMS(1500).lean();
+        if (pool.length > maxPool) return res.status(503).json({ code: 'discovery_unavailable' });
+        page = windowFor(pool.map(c => String(c._id)), String(customer), Math.floor(now / 86400000),
+          [date, start, guests, hours, destination.revision], after);
+        if (!page) return reply('restart');
+        query._id = { $in: page.ids };
+      } else if (after) {
+        if (cursor.test(after)) return reply('restart');
+        query._id = { $gt: after };
+      }
       const chefs = await Chef.find(query).sort('_id').limit(pageSize + 1)
         .select('schedule dishes specialties').populate({ path: 'dishes', match: { price: { $gt: 0 } }, select: '_id' }).lean();
+      if (balanced) {
+        if (chefs.length !== page.ids.length) return reply('restart');
+        chefs.sort((a, b) => page.ids.indexOf(String(a._id)) - page.ids.indexOf(String(b._id)));
+      }
       const matches = await Promise.all(chefs.slice(0, pageSize).map(async chef => {
         const slot = chef.schedule.find(s => s.day === day && s.isWorking)?.slots.find(s => s.startTime === start);
         if (!slot || !chef.dishes.length) return null;
@@ -70,7 +87,7 @@ module.exports = function discovery(env) {
         const ids = new Set(eligible.map(item => String(item._id)));
         try {
           ranked = await require('../services/visitRanking').recommend(customer,
-            chefs.filter(chef => ids.has(String(chef._id))));
+            chefs.filter(chef => ids.has(String(chef._id))), balanced, now);
         } catch {
           // A ranking outage must never widen the eligible set.
           console.warn('Visit ranking unavailable. Returning checked matches.');
@@ -78,8 +95,8 @@ module.exports = function discovery(env) {
       }
       const versions = [...eligible, { _id: destination._id, revision: destination.revision }];
       if (await Location.countDocuments({ $or: versions }) !== versions.length) return reply('retry');
-      const next = chefs.length > pageSize ? chefs[pageSize - 1]._id : null;
-      if (ranked) return res.json({ code: 'checked', ids: ranked.ids, reasons: ranked.reasons,
+      const next = balanced ? page.next : chefs.length > pageSize ? chefs[pageSize - 1]._id : null;
+      if (ranked) return res.json({ code: 'checked', ids: ranked.ids, reasons: ranked.reasons, ...(balanced && { balanced: true }),
         next, bookingEnabled: false });
       return reply('checked', eligible.map(item => item._id), next);
     } catch {

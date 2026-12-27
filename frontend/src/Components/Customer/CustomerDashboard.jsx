@@ -58,7 +58,8 @@ export default function CustomerDashboard() {
       }, { timeout: 15000 });
       if (data.code === 'checked') setVisit(data);
       else setVisit({ ids: [], error: data.code === 'address_required'
-        ? 'Save your entrance in Settings first.' : 'Your location changed. Check again.' });
+        ? 'Save your entrance in Settings first.' : data.code === 'restart'
+          ? 'The search has changed. Open Filters and check visits again.' : 'Your location changed. Check again.' });
     } catch (error) {
       setVisit({ ids: [], error: error.response?.status === 429
         ? 'Too many searches. Try again in a minute.' : 'Could not verify visits. Please try again.' });
@@ -132,7 +133,8 @@ export default function CustomerDashboard() {
       !matches.length ? <Notice>No chefs match your filters. Try a different cuisine or clear your filters.</Notice> :
       <>
         <p role="status">{visit && 'Provisional matches · '}{matches.length} verified {matches.length === 1 ? 'chef' : 'chefs'}</p>
-        {visit?.reasons && <p className="text-sm">Sorted within this group by saved cuisine preferences and recent reviews. Equal matches rotate daily.</p>}
+        {visit?.reasons && <p className="text-sm">Sorted within this group by saved cuisine preferences and recent reviews. {visit.balanced
+          ? 'Groups rotate daily. Closely scored chefs take turns.' : 'Equal matches rotate daily.'}</p>}
         <div className="buyer-results">{matches.map(chef =>
           <SingleChefCard key={chef._id} chef={chef} reasons={visit?.reasons?.[chef._id]} recommended={!visit && recommended.has(chef._id)} />)}</div>
       </>}

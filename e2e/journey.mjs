@@ -614,7 +614,7 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
       await customer.getByLabel("Shift start").fill("09:00");
       await button(customer, "Check visits");
       await customer.getByText(/Provisional matches/).waitFor();
-      await customer.getByText(/Sorted within this group/).waitFor();
+      await customer.getByText(/Sorted within this group.*Groups rotate daily/).waitFor();
       await customer.getByText(/Matches your cuisine preferences/).waitFor();
       await customer.getByLabel("Guests").fill("3");
       await customer.getByLabel("Search chefs").fill("unmatched-test-query");

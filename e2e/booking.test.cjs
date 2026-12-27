@@ -447,12 +447,14 @@ test('booking lifecycle on transactional MongoDB', async t => {
             const Customer = backend('./models/Customer/CustomerSchema');
             await Customer.updateOne({ name: 'Buyer' },
               { $set: { specialtiesPreferences: ['Indian'] } });
+            process.env.VISIT_BALANCING = 'true';
             const ranked = await discover();
+            assert.equal(ranked.balanced, true);
             assert.deepEqual(ranked.ids, [chef._id]);
             assert.deepEqual(Object.keys(ranked.reasons), [chef._id]);
             assert.ok(ranked.reasons[chef._id].includes('Matches your cuisine preferences'));
             assert.deepEqual((await discover(buyer, { guests: 9, hours: 1 })).ids, []);
-            assert.deepEqual((await discover(buyer, { after: chef._id })).ids, []);
+            assert.equal((await discover(buyer, { after: chef._id })).code, 'restart');
             await t.test('ranking outage returns only checked IDs without recommendation claims', async sub => {
               sub.mock.method(backend('./services/visitRanking'), 'recommend', async () => { throw Error('offline'); });
               assert.deepEqual(await discover(), { code: 'checked', ids: [chef._id], next: null, bookingEnabled: false });
@@ -479,6 +481,7 @@ test('booking lifecycle on transactional MongoDB', async t => {
           await Order.updateOne({ _id: next._id }, { timerExpiry: new Date(0) });
           await preview();
         } finally {
+          delete process.env.VISIT_BALANCING;
           delete process.env.VISIT_RANKING;
           delete process.env.DISCOVERY_PREVIEW;
           await setSlot(slot);

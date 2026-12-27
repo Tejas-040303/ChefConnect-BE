@@ -74,6 +74,7 @@ Phase 3 defines contracts, starts critical privacy and safety safeguards and clo
 - [4.5 Chef capacity and availability](docs/phase-4-5-capacity.md) adds opt-in checks for single-chef visits. Disabled by default.
 - [4.6 Provisional home visit search](docs/phase-4-6-discovery.md) checks identity, travel and capacity before displaying matches. Disabled by default.
 - [4.7 Home visit ranking](docs/phase-4-7-visit-ranking.md) orders each eligible group by saved cuisines and recent reviews with daily tie rotation. Disabled by default.
+- [4.8 Exposure balancing](docs/phase-4-8-exposure.md) rotates home visit groups and near ties with a repeatable synthetic comparison. Disabled by default.
 
 ## Phase 1.6 decisions
 
