@@ -40,3 +40,21 @@ node e2e/demo.mjs --check
 ```
 
 This generates an independent database, logs in through all three APIs, checks the discovery pages and verifies linked data. The same check runs in `node e2e/check.mjs`.
+
+## Keep sample data in the normal development app
+
+Use this option for a shared mock environment. It writes to the existing **chef_connect_dev** database. Keep it isolated from production. Everyone using the same Atlas database will see the same records. The normal backend uses its own integrations and feature flags, so use sandbox credentials and avoid real payment or email delivery. The generated addresses use example.test. The demo travel simulator is only part of the disposable launcher.
+
+1. Confirm backend/.env has MONGO_DB_NAME=chef_connect_dev, your development MONGO_CONN and a dedicated test_pwd with at least 8 characters and at most 72 bytes. Use a unique password unrelated to any existing account. If NODE_ENV is set it must be development. Keep .env private.
+2. Run the following once from the repository root.
+
+```powershell
+node e2e/seed-dev.mjs --apply
+```
+
+3. Refresh the normal admin dashboard and sign in with your existing admin. No demo administrator is imported. An existing chef and customer plus the samples give 16 active chefs and 46 active customers. Use chef01@example.test or customer01@example.test with the original test_pwd for sample logins.
+4. Continue using the usual frontend and backend. Stopping either server preserves data. Pending orders still expire and dated bookings age normally. Editing test_pwd later does not reset passwords.
+
+The generator stages synthetic records locally before a single transaction inserts them and an ID manifest in demo_imports. Existing users and global chat are preserved. A conflicting email, phone or unique index aborts the import. Repeating it skips the completed batch. The target requires transaction support and read/write access. Use `node e2e/seed-dev.mjs --check` for an isolated rehearsal with no Atlas access.
+
+Before launch, use a separate clean production database and fresh credentials. Keep the manifest for any future selective cleanup. It tracks original inserted IDs only. Later interactions, bookings and uploaded files require separate review. Never copy the seeded database into production.
