@@ -42,7 +42,7 @@ module.exports = function discovery(env) {
         schedule: { $elemMatch: { day, isWorking: true, 'slots.startTime': start } } };
       if (after) query._id = { $gt: after };
       const chefs = await Chef.find(query).sort('_id').limit(pageSize + 1)
-        .select('schedule dishes').populate({ path: 'dishes', match: { price: { $gt: 0 } }, select: '_id' }).lean();
+        .select('schedule dishes specialties').populate({ path: 'dishes', match: { price: { $gt: 0 } }, select: '_id' }).lean();
       const matches = await Promise.all(chefs.slice(0, pageSize).map(async chef => {
         const slot = chef.schedule.find(s => s.day === day && s.isWorking)?.slots.find(s => s.startTime === start);
         if (!slot || !chef.dishes.length) return null;
@@ -65,9 +65,23 @@ module.exports = function discovery(env) {
         return { _id: base._id, revision: base.revision };
       }));
       const eligible = matches.filter(Boolean);
+      let ranked;
+      if (env.VISIT_RANKING === 'true' && eligible.length) {
+        const ids = new Set(eligible.map(item => String(item._id)));
+        try {
+          ranked = await require('../services/visitRanking').recommend(customer,
+            chefs.filter(chef => ids.has(String(chef._id))));
+        } catch {
+          // A ranking outage must never widen the eligible set.
+          console.warn('Visit ranking unavailable. Returning checked matches.');
+        }
+      }
       const versions = [...eligible, { _id: destination._id, revision: destination.revision }];
       if (await Location.countDocuments({ $or: versions }) !== versions.length) return reply('retry');
-      return reply('checked', eligible.map(item => item._id), chefs.length > pageSize ? chefs[pageSize - 1]._id : null);
+      const next = chefs.length > pageSize ? chefs[pageSize - 1]._id : null;
+      if (ranked) return res.json({ code: 'checked', ids: ranked.ids, reasons: ranked.reasons,
+        next, bookingEnabled: false });
+      return reply('checked', eligible.map(item => item._id), next);
     } catch {
       return res.status(503).json({ code: 'discovery_unavailable' });
     }

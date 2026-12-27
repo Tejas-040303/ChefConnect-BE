@@ -71,7 +71,8 @@ export default function CustomerDashboard() {
     (!selected.length || specialties(chef).some(s => selected.includes(s))) &&
     (!value('rating') || chef.averageRating >= Number(value('rating'))) &&
     (!value('budget') || chef.minimumOrder <= Number(value('budget')))
-  ).sort((a, b) => visit ? 0 : Number(recommended.has(b._id)) - Number(recommended.has(a._id)));
+  ).sort((a, b) => visit ? visit.ids.indexOf(a._id) - visit.ids.indexOf(b._id)
+    : Number(recommended.has(b._id)) - Number(recommended.has(a._id)));
 
   return <section className="buyer-directory cc-stack">
     <p className="cc-kicker">Single chef</p>
@@ -131,8 +132,9 @@ export default function CustomerDashboard() {
       !matches.length ? <Notice>No chefs match your filters. Try a different cuisine or clear your filters.</Notice> :
       <>
         <p role="status">{visit && 'Provisional matches · '}{matches.length} verified {matches.length === 1 ? 'chef' : 'chefs'}</p>
+        {visit?.reasons && <p className="text-sm">Sorted within this group by saved cuisine preferences and recent reviews. Equal matches rotate daily.</p>}
         <div className="buyer-results">{matches.map(chef =>
-          <SingleChefCard key={chef._id} chef={chef} recommended={!visit && recommended.has(chef._id)} />)}</div>
+          <SingleChefCard key={chef._id} chef={chef} reasons={visit?.reasons?.[chef._id]} recommended={!visit && recommended.has(chef._id)} />)}</div>
       </>}
   </section>;
 }

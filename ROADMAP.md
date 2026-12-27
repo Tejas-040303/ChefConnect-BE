@@ -73,6 +73,7 @@ Phase 3 defines contracts, starts critical privacy and safety safeguards and clo
 - [4.4 Service areas and travel feasibility](docs/phase-4-4-travel.md) adds optional two-way driving checks. No booking authorization.
 - [4.5 Chef capacity and availability](docs/phase-4-5-capacity.md) adds opt-in checks for single-chef visits. Disabled by default.
 - [4.6 Provisional home visit search](docs/phase-4-6-discovery.md) checks identity, travel and capacity before displaying matches. Disabled by default.
+- [4.7 Home visit ranking](docs/phase-4-7-visit-ranking.md) orders each eligible group by saved cuisines and recent reviews with daily tie rotation. Disabled by default.
 
 ## Phase 1.6 decisions
 

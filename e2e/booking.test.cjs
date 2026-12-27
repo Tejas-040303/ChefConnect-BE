@@ -434,7 +434,7 @@ test('booking lifecycle on transactional MongoDB', async t => {
           assert.equal(await Order.countDocuments(), count);
           assert.equal((await Chef.findById(chef._id)).bookingRevision, revision);
           process.env.CAPACITY_MODE = 'enforce';
-          await t.test('home visit discovery checks ownership, route, workload and public fields', async () => {
+          await t.test('home visit discovery checks ownership, route, workload and public fields', async t => {
             await discover(cook, {}, 403);
             await discover(buyer, { latitude: 1 }, 400);
             assert.equal((await discover(second)).code, 'address_required');
@@ -443,8 +443,20 @@ test('booking lifecycle on transactional MongoDB', async t => {
               source: 'manual', confirmed: true, latitude: 35.62, longitude: 139.7,
               travel: { maxKm: 10, maxMinutes: 30 } }, 200, 'PUT');
             assert.deepEqual(await discover(), { code: 'checked', ids: [chef._id], next: null, bookingEnabled: false });
+            process.env.VISIT_RANKING = 'true';
+            const Customer = backend('./models/Customer/CustomerSchema');
+            await Customer.updateOne({ name: 'Buyer' },
+              { $set: { specialtiesPreferences: ['Indian'] } });
+            const ranked = await discover();
+            assert.deepEqual(ranked.ids, [chef._id]);
+            assert.deepEqual(Object.keys(ranked.reasons), [chef._id]);
+            assert.ok(ranked.reasons[chef._id].includes('Matches your cuisine preferences'));
             assert.deepEqual((await discover(buyer, { guests: 9, hours: 1 })).ids, []);
             assert.deepEqual((await discover(buyer, { after: chef._id })).ids, []);
+            await t.test('ranking outage returns only checked IDs without recommendation claims', async sub => {
+              sub.mock.method(backend('./services/visitRanking'), 'recommend', async () => { throw Error('offline'); });
+              assert.deepEqual(await discover(), { code: 'checked', ids: [chef._id], next: null, bookingEnabled: false });
+            });
           });
           await create({ ...request, numberOfPeople: 9, duration: 1, total: 670 }, 409);
           const responses = await Promise.all([buyer, second].map(token => fetch(base + path, {
@@ -467,6 +479,7 @@ test('booking lifecycle on transactional MongoDB', async t => {
           await Order.updateOne({ _id: next._id }, { timerExpiry: new Date(0) });
           await preview();
         } finally {
+          delete process.env.VISIT_RANKING;
           delete process.env.DISCOVERY_PREVIEW;
           await setSlot(slot);
           if (previousMode === undefined) delete process.env.CAPACITY_MODE;
