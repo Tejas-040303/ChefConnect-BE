@@ -45,8 +45,9 @@ Run `node e2e/check.mjs` from the repository root and share `e2e/reports/latest.
 2. **3.2** [Operational journeys](docs/phase-3-2-operational-journeys.md) — seven roles, three services, handoffs, exceptions and acceptance drills mapped. Implementation and live drills pending.
 3. **3.3** [Location and serviceability](docs/phase-3-3-location-serviceability.md) — multi-region design documented. Provider trials, pricing and implementation pending.
 4. **[3.4](docs/phase-3-4-travel-time-and-cost.md)** Review travel time, minimum lead time, shared costs and payout guarantees.
-5. **[3.5](docs/phase-3-5-chef-identity.md)** Design one verified professional identity and calendar per person.
-6. **3.6** Model effort, equipment, capacity, rest, holds and schedule changes.
+5. **[3.5A — Core identity](docs/phase-3-5-chef-identity.md#35a-core-identity)** Establish one professional ID and calendar per person before implementing person-level scheduling.
+   - **[3.5B — Advanced verification](docs/phase-3-5-chef-identity.md#35b-advanced-verification)** Defer provider integration until production preparation. Prove required regional controls before pilot approval.
+6. **3.6** Model effort, equipment, capacity, rest, holds and schedule changes. Design can proceed now. Scheduling must use the 3.5A identity contract even while verification is manual.
 7. **3.7** Agree pricing, minimums, costs, payout timing and unit economics.
 8. **3.8** Assign cancellation, replacement, dispute and refund responsibilities.
 9. **3.9** Review safety, privacy, applicable Indian requirements and insurance with qualified advisers.

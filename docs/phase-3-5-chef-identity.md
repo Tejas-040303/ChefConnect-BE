@@ -2,6 +2,27 @@
 
 **Design for review.** [Launch gate A2](marketplace-readiness.md) stays open. No live verification, identity collection or account changes are enabled by this document.
 
+## 3.5A Core identity
+
+**Dependency for scheduling implementation.** Continue Phase 3.6 design immediately. Include the following in the Phase 3.10 migration and test plan. Start with trained manual reviewers and synthetic fixtures so development can proceed without a paid verification provider.
+
+- Establish the professional record, account links, primary login, eligibility checks, suspension scope and one calendar key per person. Resolve the key server-side for every kitchen, team and region.
+- Give admins an audited queue to approve, reject or flag unclear cases. Require independent review for overrides and a way to challenge mistakes or recover access from day one. Record evidence type, scope, expiry and decision without storing raw documents in the account.
+- Backfill existing chefs and future commitments in shadow mode. Never infer a unique person from email or an existing approval flag. Reconcile conflicts before enabling reservations. Keep unresolved applicants out of matching.
+- Automate tests for two accounts linked to one person, two relatives sharing a kitchen, duplicate crew membership, suspension across linked accounts and migration rollback. Verify that concurrent links cannot create two owners for the same known subject.
+
+**Handoff to 3.6.** Proceed with scheduling implementation once these checks pass and all eligible assignments resolve to a stable person ID, eligibility version and calendar version. Phase 3.6 must then prove that competing holds across accounts and travel conflicts cannot double-book a person. Use the same identity for collaboration and itinerary checks. Keep historical account references for settlements and reviews.
+
+Manual review can miss repeat applicants using unrelated credentials. The calendar protects known links only. Track unresolved matches and test detection separately before opening a region.
+
+## 3.5B Advanced verification
+
+**Dependency for pilot approval.** During production preparation, evaluate regional requirements, coverage, accessibility and cost. Integrate approved identity and beneficiary verification services where required. Add repeat-applicant checks across permitted sources, callback validation, fraud review, renewal and a staffed appeals workflow. Use government ID or liveness checks only where justified and permitted, with an accessible alternative.
+
+Keep the 3.5A person ID stable when attaching provider evidence. Route conflicts to review and test provider outages, repeated callbacks, false matches and changed payout details. Define retention, access and deletion controls before collecting any real evidence in either stage. Verify provider deletion and audit the complete recovery and appeal process before launch.
+
+Trust, Finance and Privacy must document regional assurance and payout checks, including any approved manual equivalent. Require all applicable release drills below and record results against A2 before opening bookings. Purchasing a provider integration alone cannot close A2.
+
 ## What counts as one chef?
 
 One person has one professional record across regions, one calendar and one set of personal restrictions. They may work for several kitchens. Each kitchen can employ several independently verified people. Two siblings sharing a phone, address or kitchen can both work if their individual calendars and shared equipment allow it.
@@ -19,8 +40,8 @@ At revision 5e74b2c, [UserSchema](../backend/models/Comman/UserSchema.js) requir
 ## Onboarding and matching
 
 1. Verify control of the contact channel, explain processing and offer accessible recovery. Allow drafts while pending. Use a locally approved verification provider or documented equivalent manual review. Configure permitted evidence, age and work eligibility, renewal, retention and appeal deadlines by jurisdiction. Block activation where no approved process exists.
-2. Bind each verification attempt to its authenticated applicant. Validate provider authenticity, attempt binding, freshness and final outcome server-side. Deduplicate events and ignore older decisions. A browser success screen or admin verification toggle alone cannot grant eligibility.
-3. Resolve the stable subject under a unique database constraint in the same transaction as linking. If concurrent claims collide, reload the existing claim and route the second applicant to review. Never grant access to existing records from a match alone.
+2. For provider-backed checks in 3.5B, bind each verification attempt to its authenticated applicant. Validate provider authenticity, attempt binding, freshness and final outcome server-side. Deduplicate events and ignore older decisions. A browser success screen or admin verification toggle alone cannot grant eligibility.
+3. When a stable subject is available, resolve it under a unique database constraint in the same transaction as linking. If concurrent claims collide, reload the existing claim and route the second applicant to review. Never grant access to existing records from a match alone.
 4. Check service credentials and payout ownership separately. Require fresh authentication, independent confirmation, notice to the previous verified channel and a reviewed payout hold for beneficiary changes. A shared business bank account requires documented authority.
 5. Activate only when identity, account, local assignment and required credentials are current for the service window. Recheck at discovery, quote, hold, acceptance and dispatch, including each recurring occurrence. Provider outages leave new or expired checks pending. Existing valid evidence follows its approved freshness window.
 
