@@ -64,6 +64,7 @@ app.use("/comman/auth", authRoutes);// it's in admin route folder as it is requi
 app.use("/api/chat", chatRoute); 
 
 const { protect, authorizeRole, verifySession, sockets } = require('./middleware/validate');
+app.use('/api/v2', require('./routes/marketplace')(process.env, protect, authorizeRole));
 app.use('/chef', protect, authorizeRole('Chef'));
 app.use('/customer', protect, authorizeRole('Customer'));
 app.post('/chef/payment/verify_chef_payment', require('./controllers/Customer/paymentController').verifyChefPayment);

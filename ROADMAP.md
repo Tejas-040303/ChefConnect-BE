@@ -65,6 +65,11 @@ Phase 3 defines contracts, starts critical privacy and safety safeguards and clo
 | 7–9 | Complete 3.5B assurance and 3.9 controls, staff support and validate integrations in staging. Apply privacy requirements before collecting real data |
 | 10–11 | Prove release gates in testing, then open only an approved regional pilot |
 
+## Phase 4 implementation
+
+- [4.1 Marketplace catalog](docs/phase-4-1-service-catalog.md) implemented as a customer-only backend preview. Disabled by default. No booking authorization.
+- 4.2 Professional identity links and duplicate review are next.
+
 ## Phase 1.6 decisions
 
 A customer can submit one whole-star rating from 1 to 5 per completed booking after the chef confirms payment. A comment is optional and limited to 1,000 characters. Customers can review from payment or return through order history. Signed-in customers see the author's display name, profile image, rating, comment and date. The chef's average is rounded to one decimal from the underlying ratings. General site testimonials are separate.

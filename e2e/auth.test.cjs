@@ -16,6 +16,8 @@ test('customer and chef access on the running API', async t => {
     async sendMail(mail) { inbox.push(mail.html); },
   });
   Object.assign(process.env, {
+    MARKETPLACE_PREVIEW: 'true',
+    MARKETPLACE_REGIONS: JSON.stringify([{ region: 'fixture', services: ['home_visit'] }]),
     NODE_ENV: 'test', FRONTEND_URL: 'http://localhost:3000', PORT: '0', CHEF_BIND_HOST: '127.0.0.1',
     MONGO_CONN: mongo.getUri(), MONGO_DB_NAME: 'auth_test',
     JWT_SECRET: randomBytes(48).toString('hex'),
@@ -64,6 +66,20 @@ test('customer and chef access on the running API', async t => {
   const chefSession = await expect(post('signup', chef), 201);
   const buyer = customerSession.jwtToken;
   const cook = chefSession.jwtToken;
+
+  await t.test('customer marketplace preview validates region and never opens bookings', async () => {
+    const path = '/api/v2/services?region=fixture';
+    await expect(request(path), 401);
+    await expect(request(path, cook), 403);
+    await expect(request('/api/v2/services', buyer), 400);
+    await expect(request(path + '&region=other', buyer), 400);
+    await expect(request('/api/v2/services?region=unknown', buyer), 404);
+    const result = await expect(request(path + '&bookingEnabled=true', buyer), 200);
+    assert.equal(result.preview, true);
+    assert.equal(result.bookingEnabled, false);
+    assert.deepEqual(result.services.map(s => s.id), ['home_visit']);
+    assert.deepEqual(result.services[0].ingredientSources, ['customer', 'chef']);
+  });
 
   await t.test('role boundaries, active profiles and private fields', async () => {
     await expect(post('signup', { ...customer, role: 'Admin' }), 400);
