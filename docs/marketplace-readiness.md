@@ -111,6 +111,8 @@ For the pilot, propose one staffed area, separate caps for single visits, recurr
 
 ## Implementation handoff
 
+Use the [Phase 3.10 decision record](phase-3-10-architecture-and-migration.md) for staged migration, test scope and stop conditions.
+
 Start with the service contract and a data-flow map. Separate account, verified person, service offering, versioned zone, calendar block, quote, booking event, payment entry and support case. Preserve old receipts and historical orders. Map legacy chefs to verified identities by review, migrate money with reconciliation and quarantine ambiguous addresses. Run eligibility in shadow mode on synthetic and consented examples, review disagreements, then enable per zone behind a rollback switch.
 
 Maintain a record per gate with ID, owner, backup, version, environment, scenario, expected and actual outcome, redacted evidence, deadline, decision and retest date. The release owner signs off all P0 rows. A passing development report alone cannot close these rows.

@@ -51,7 +51,7 @@ Run `node e2e/check.mjs` from the repository root and share `e2e/reports/latest.
 7. **[3.7](docs/phase-3-7-pricing-and-unit-economics.md)** Pricing, earnings floors and settlement design documented. Regional rates and collection approval pending.
 8. **[3.8](docs/phase-3-8-cancellations-and-refunds.md)** Cancellation, replacement, dispute and refund responsibilities documented. Regional terms, staffing and payment authority pending.
 9. **[3.9](docs/phase-3-9-safety-compliance-and-insurance.md)** Safety procedures, legal review and insurance evidence defined. Regional approvals and drills outstanding.
-10. **3.10** Approve the data model, migrations, test fixtures and rollback plan. Run the feasibility scenarios before enabling recommendations.
+10. **[3.10](docs/phase-3-10-architecture-and-migration.md)** Architecture and migration plan ready for Phase 4 development. Synthetic rehearsal passed. Migration, ranking and pilot approvals remain open.
 
 ### When Phase 3 designs become working features
 

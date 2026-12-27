@@ -77,6 +77,6 @@ For a claim, preserve the policy version active at the incident, send timely not
 | Address leak or former assignee access | Access revoked across channels, evidence restricted and notification clocks recorded |
 | Claim denial after customer refund | Customer remedy preserved, loss assigned and ledger reconciled without duplicate credit |
 
-Phase 3.10 must model versioned approvals, evidence access, policy scope, booking eligibility snapshots, batch tracing, incidents, notification deadlines, claims and audit events. Recheck eligibility at listing, reservation, acceptance and dispatch. On missing evidence fail closed for affected work and preserve support. Rehearse rollback without losing open cases.
+[Phase 3.10](phase-3-10-architecture-and-migration.md) must model versioned approvals, evidence access, policy scope, booking eligibility snapshots, batch tracing, incidents, notification deadlines, claims and audit events. Recheck eligibility at listing, reservation, acceptance and dispatch. On missing evidence fail closed for affected work and preserve support. Rehearse rollback without losing open cases.
 
 Keep [A9, A10, B5, B8 and B11](marketplace-readiness.md) open until regional counsel, insurance reviewers and operational owners supply evidence and staffed drills pass. No pilot authorization follows from this design.
