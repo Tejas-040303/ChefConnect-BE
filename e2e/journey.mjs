@@ -608,6 +608,13 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
       assert.equal(await customer.getByLabel("Search chefs").isVisible(), false);
       await filters.click();
       assert.equal(await customer.getByRole("button", { name: "Indian" }).getAttribute("aria-pressed"), "true");
+      const visitDate = new Date();
+      visitDate.setUTCDate(visitDate.getUTCDate() + 8 - visitDate.getUTCDay());
+      await customer.getByLabel("Visit date").fill(visitDate.toISOString().slice(0, 10));
+      await customer.getByLabel("Shift start").fill("09:00");
+      await button(customer, "Check visits");
+      await customer.getByText(/Provisional matches/).waitFor();
+      await customer.getByLabel("Guests").fill("3");
       await customer.getByLabel("Search chefs").fill("unmatched-test-query");
       await customer.getByText(/No chefs match/).waitFor();
       await filters.click();

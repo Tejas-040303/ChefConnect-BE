@@ -10,6 +10,9 @@ import SingleChefCard from './SingleChefCard';
 const specialties = chef => (chef.specialty || '').split(',').map(s => s.trim()).filter(Boolean);
 
 export default function CustomerDashboard() {
+  const [enabled, setEnabled] = useState(false);
+  const [visit, setVisit] = useState(null);
+  const [reset, setReset] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [params, setParams] = useSearchParams();
   const [chefs, setChefs] = useState(null);
@@ -20,6 +23,8 @@ export default function CustomerDashboard() {
     const controller = new AbortController();
     const options = { signal: controller.signal };
     setFailed(false);
+    axios.get(apiOrigin + '/customer/discovery', options)
+      .then(({ data }) => setEnabled(data.enabled === true)).catch(() => {});
     axios.get(apiOrigin + '/customer/dashboard/chefDetails', options).then(({ data }) => {
       if (!Array.isArray(data)) throw new Error();
       setChefs(data);
@@ -41,13 +46,32 @@ export default function CustomerDashboard() {
     setParams(copy, { replace: true });
   }
   const query = value('search').trim().toLowerCase();
-  const activeCount = selected.length + [query, value('rating'), value('budget')].filter(Boolean).length;
+  async function searchVisit(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const after = event.nativeEvent.submitter?.name === 'more' ? visit?.next : undefined;
+    setVisit({ busy: true, ids: [] });
+    try {
+      const { data } = await axios.post(apiOrigin + '/customer/discovery', {
+        date: form.get('date'), start: form.get('start'), hours: Number(form.get('hours')),
+        guests: Number(form.get('guests')), after,
+      }, { timeout: 15000 });
+      if (data.code === 'checked') setVisit(data);
+      else setVisit({ ids: [], error: data.code === 'address_required'
+        ? 'Save your entrance in Settings first.' : 'Your location changed. Check again.' });
+    } catch (error) {
+      setVisit({ ids: [], error: error.response?.status === 429
+        ? 'Too many searches. Try again in a minute.' : 'Could not verify visits. Please try again.' });
+    }
+  }
+  const activeCount = Number(!!visit) + selected.length + [query, value('rating'), value('budget')].filter(Boolean).length;
   const matches = (chefs || []).filter(chef =>
+    (!visit || visit.ids.includes(chef._id)) &&
     [chef.name, chef.location, chef.specialty].some(s => (s || '').toLowerCase().includes(query)) &&
     (!selected.length || specialties(chef).some(s => selected.includes(s))) &&
     (!value('rating') || chef.averageRating >= Number(value('rating'))) &&
     (!value('budget') || chef.minimumOrder <= Number(value('budget')))
-  ).sort((a, b) => Number(recommended.has(b._id)) - Number(recommended.has(a._id)));
+  ).sort((a, b) => visit ? 0 : Number(recommended.has(b._id)) - Number(recommended.has(a._id)));
 
   return <section className="buyer-directory cc-stack">
     <p className="cc-kicker">Single chef</p>
@@ -71,22 +95,44 @@ export default function CustomerDashboard() {
           <Field label="Order budget (₹)" type="number" min="0" placeholder="Any amount"
             value={value('budget')} onChange={e => update('budget', e.target.value)} />
         </div>
+        {enabled && <form key={reset} className="cc-stack" onSubmit={searchVisit} onChange={() => setVisit(null)}>
+          <strong>One-time home visit</strong>
+          <p>Check a single dish from your saved entrance. Times are in IST. This preview does not reserve a shift.</p>
+          <fieldset disabled={visit?.busy} className="buyer-filters min-w-0">
+            <Field label="Visit date" type="date" required name="date" />
+            <Field label="Shift start" type="time" required name="start" />
+            <Field label="Guests" type="number" min="1" required name="guests" defaultValue="2" />
+            <Field label="Hours" type="number" min="1" max="6" required name="hours" defaultValue="2" />
+          </fieldset>
+          <div className="buyer-chips">
+            <Button type="submit" busy={visit?.busy}>Check visits</Button>
+            {visit?.next && <Button type="submit" variant="secondary" name="more">Check next group</Button>}
+          </div>
+        </form>}
         <div className="buyer-chips" role="group" aria-label="Cuisines">
           {[...choices].map(name => <button key={name} aria-pressed={selected.includes(name)}
             onClick={() => update('cuisine', selected.includes(name) ? selected.filter(s => s !== name) : [...selected, name])}>{name}</button>)}
-          <Button variant="quiet" onClick={() => setParams({}, { replace: true })}>Clear filters</Button>
+          <Button variant="quiet" disabled={visit?.busy} onClick={() => {
+            setVisit(null);
+            setReset(reset + 1);
+            setParams({}, { replace: true });
+          }}>Clear filters</Button>
         </div>
       </div>
     </div>
-    {failed ? <><Notice tone="danger">We couldn’t load the chef directory.</Notice>
+    {visit?.next && <Notice>More chefs remain. Open Filters to check the next group.</Notice>}
+    {visit?.busy ? <Notice>Checking shifts and travel…</Notice> :
+      visit?.error ? <Notice tone="danger">{visit.error}</Notice> :
+      visit && !visit.ids.length ? <Notice>No matching visits in this group. Try a different shift or clear filters.</Notice> :
+      failed ? <><Notice tone="danger">We couldn’t load the chef directory.</Notice>
       <Button onClick={() => retry(attempt + 1)}>Try again</Button></> :
       !chefs ? <Notice>Loading chefs…</Notice> :
       !chefs.length ? <Notice>No verified chefs are available yet.</Notice> :
       !matches.length ? <Notice>No chefs match your filters. Try a different cuisine or clear your filters.</Notice> :
       <>
-        <p role="status">{matches.length} verified {matches.length === 1 ? 'chef' : 'chefs'}</p>
+        <p role="status">{visit && 'Provisional matches · '}{matches.length} verified {matches.length === 1 ? 'chef' : 'chefs'}</p>
         <div className="buyer-results">{matches.map(chef =>
-          <SingleChefCard key={chef._id} chef={chef} recommended={recommended.has(chef._id)} />)}</div>
+          <SingleChefCard key={chef._id} chef={chef} recommended={!visit && recommended.has(chef._id)} />)}</div>
       </>}
   </section>;
 }

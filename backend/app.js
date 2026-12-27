@@ -71,6 +71,7 @@ app.use('/customer', protect, authorizeRole('Customer'));
 const locations = require('./routes/locations')(process.env);
 app.use('/chef/locations', locations);
 app.use('/customer/locations', locations);
+app.use('/customer/discovery', require('./routes/discovery')(process.env));
 if (require('./services/travel').policy(process.env)) {
   app.locals.travelPreview = true;
   app.use('/api/v2/serviceability', protect, authorizeRole('Customer'), require('./routes/travel')(process.env));

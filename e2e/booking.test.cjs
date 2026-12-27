@@ -410,7 +410,7 @@ test('booking lifecycle on transactional MongoDB', async t => {
       const adminList = await queue();
       assert.equal(adminList.find(user => user._id === chef._id).identity.state, 'approved');
       assert.ok(!JSON.stringify(adminList).includes(next.reference));
-      await t.test('capacity preview, concurrent holds, schedule change and release', async () => {
+      await t.test('capacity preview, concurrent holds, schedule change and release', async t => {
         const previousMode = process.env.CAPACITY_MODE;
         const setSlot = s => Chef.updateOne({ _id: chef._id }, { 'schedule.0.slots': [s] });
         const request = { ...body, selectedDate: new Date(+monday + 280 * 86400000).toISOString().slice(0, 10) };
@@ -421,6 +421,12 @@ test('booking lifecycle on transactional MongoDB', async t => {
           await preview({}, 404);
           process.env.CAPACITY_MODE = 'preview';
           await setSlot({ ...slot, maxOrders: 5 });
+          const discover = (who = buyer, changes = {}, status = 200) => call('/customer/discovery', who, {
+            date: request.selectedDate, start: '09:00', guests: 2, hours: 2, ...changes,
+          }, status, 'POST');
+          await discover(buyer, {}, 404);
+          process.env.DISCOVERY_PREVIEW = 'true';
+          await discover(buyer, {}, 404);
           const count = await Order.countDocuments();
           const revision = (await Chef.findById(chef._id)).bookingRevision;
           assert.equal((await preview()).requiredMinutes, 46);
@@ -428,12 +434,25 @@ test('booking lifecycle on transactional MongoDB', async t => {
           assert.equal(await Order.countDocuments(), count);
           assert.equal((await Chef.findById(chef._id)).bookingRevision, revision);
           process.env.CAPACITY_MODE = 'enforce';
+          await t.test('home visit discovery checks ownership, route, workload and public fields', async () => {
+            await discover(cook, {}, 403);
+            await discover(buyer, { latitude: 1 }, 400);
+            assert.equal((await discover(second)).code, 'address_required');
+            assert.deepEqual((await discover()).ids, []);
+            await call('/chef/locations', cook, { revision: 4, address: 'Gate', country: 'Japan',
+              source: 'manual', confirmed: true, latitude: 35.62, longitude: 139.7,
+              travel: { maxKm: 10, maxMinutes: 30 } }, 200, 'PUT');
+            assert.deepEqual(await discover(), { code: 'checked', ids: [chef._id], next: null, bookingEnabled: false });
+            assert.deepEqual((await discover(buyer, { guests: 9, hours: 1 })).ids, []);
+            assert.deepEqual((await discover(buyer, { after: chef._id })).ids, []);
+          });
           await create({ ...request, numberOfPeople: 9, duration: 1, total: 670 }, 409);
           const responses = await Promise.all([buyer, second].map(token => fetch(base + path, {
             method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
             body: JSON.stringify(request),
           })));
           assert.deepEqual(responses.map(r => r.status).sort(), [201, 409]);
+          assert.deepEqual((await discover()).ids, []);
           const held = await responses.find(r => r.ok).json();
           assert.equal(held.capacity.travelMinutes, 30);
           const moved = { ...slot, startTime: '09:15', maxOrders: 5 };
@@ -448,6 +467,7 @@ test('booking lifecycle on transactional MongoDB', async t => {
           await Order.updateOne({ _id: next._id }, { timerExpiry: new Date(0) });
           await preview();
         } finally {
+          delete process.env.DISCOVERY_PREVIEW;
           await setSlot(slot);
           if (previousMode === undefined) delete process.env.CAPACITY_MODE;
           else process.env.CAPACITY_MODE = previousMode;
