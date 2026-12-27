@@ -74,4 +74,4 @@ Assume no taxes or discounts. Caps and amounts illustrate the rules only.
 | Refund after payout, delayed callback, chargeback and restart | No duplicate customer credit. Recovery from the payee remains visible |
 | Missing cash receipt, disputed no-show or staff handover | No automatic collection or closure. Named owner, next update and independent appeal retained |
 
-Track cancellations by initiator and stage, replacement acceptance, late refunds, outstanding direct recoveries, appeals and compensation cost by region. Keep [B4 and B11](marketplace-readiness.md) open until staffed drills and settlement reconciliation pass. Phase 3.9 must validate regional rights, safety escalation, insurance and evidence retention before rollout.
+Track cancellations by initiator and stage, replacement acceptance, late refunds, outstanding direct recoveries, appeals and compensation cost by region. Keep [B4 and B11](marketplace-readiness.md) open until staffed drills and settlement reconciliation pass. [Phase 3.9](phase-3-9-safety-compliance-and-insurance.md) must validate regional rights, safety escalation, insurance and evidence retention before rollout.
