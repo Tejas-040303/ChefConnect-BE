@@ -358,7 +358,7 @@ test('booking lifecycle on transactional MongoDB', async t => {
       restored?.terminate();
     }
   });
-  await t.test('identity review, collision, suspension and expiry guard new commitments', async () => {
+  await t.test('identity review, collision, suspension and expiry guard new commitments', async t => {
     body.selectedDate = new Date(monday.getTime() + 210 * 86400000).toISOString().slice(0, 10);
     const { randomUUID } = require('node:crypto');
     const { digest, cookieName } = backend('./middleware/authAdminMiddleware');
@@ -410,6 +410,49 @@ test('booking lifecycle on transactional MongoDB', async t => {
       const adminList = await queue();
       assert.equal(adminList.find(user => user._id === chef._id).identity.state, 'approved');
       assert.ok(!JSON.stringify(adminList).includes(next.reference));
+      await t.test('capacity preview, concurrent holds, schedule change and release', async () => {
+        const previousMode = process.env.CAPACITY_MODE;
+        const setSlot = s => Chef.updateOne({ _id: chef._id }, { 'schedule.0.slots': [s] });
+        const request = { ...body, selectedDate: new Date(+monday + 280 * 86400000).toISOString().slice(0, 10) };
+        const preview = (changes = {}, status = 200) =>
+          call(path + '/availability', buyer, { ...request, ...changes }, status, 'POST');
+        try {
+          process.env.CAPACITY_MODE = 'off';
+          await preview({}, 404);
+          process.env.CAPACITY_MODE = 'preview';
+          await setSlot({ ...slot, maxOrders: 5 });
+          const count = await Order.countDocuments();
+          const revision = (await Chef.findById(chef._id)).bookingRevision;
+          assert.equal((await preview()).requiredMinutes, 46);
+          await preview({ numberOfPeople: 9, duration: 1 }, 409);
+          assert.equal(await Order.countDocuments(), count);
+          assert.equal((await Chef.findById(chef._id)).bookingRevision, revision);
+          process.env.CAPACITY_MODE = 'enforce';
+          await create({ ...request, numberOfPeople: 9, duration: 1, total: 670 }, 409);
+          const responses = await Promise.all([buyer, second].map(token => fetch(base + path, {
+            method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify(request),
+          })));
+          assert.deepEqual(responses.map(r => r.status).sort(), [201, 409]);
+          const held = await responses.find(r => r.ok).json();
+          assert.equal(held.capacity.travelMinutes, 30);
+          const moved = { ...slot, startTime: '09:15', maxOrders: 5 };
+          await setSlot(moved);
+          request.selectedTimeSlot = { ...moved, day: 'Monday' };
+          await preview({}, 409);
+          await create(request, 409);
+          await change(held._id, 'accept', 404);
+          await cancel(held._id, responses[0].ok ? buyer : second);
+          await preview();
+          const next = await create(request);
+          await Order.updateOne({ _id: next._id }, { timerExpiry: new Date(0) });
+          await preview();
+        } finally {
+          await setSlot(slot);
+          if (previousMode === undefined) delete process.env.CAPACITY_MODE;
+          else process.env.CAPACITY_MODE = previousMode;
+        }
+      });
       const order = await create();
       await decide(chef._id, { action: 'suspend', revision: 1, reason: 'safety' });
       await change(order._id, 'accept', 404);

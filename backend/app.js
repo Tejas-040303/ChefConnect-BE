@@ -1,5 +1,6 @@
 const express = require("express");
 require("dotenv").config();
+require("./services/capacity").mode();
 const { origin } = require('./config/security')(process.env);
 const cors = require("cors");
 const http = require("http");

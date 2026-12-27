@@ -71,7 +71,7 @@ Phase 3 defines contracts, starts critical privacy and safety safeguards and clo
 - [4.2 Professional identity](docs/phase-4-2-professional-identity.md) adds manual identity review and eligibility enforcement behind a separate switch. Provider verification, account consolidation and migration sign-off remain open.
 - [4.3 Private locations](docs/phase-4-3-private-locations.md) supports manual coordinates, one-time GPS and optional Photon search. Disabled by default.
 - [4.4 Service areas and travel feasibility](docs/phase-4-4-travel.md) adds optional two-way driving checks. No booking authorization.
-- 4.5 Capacity and availability are next.
+- [4.5 Chef capacity and availability](docs/phase-4-5-capacity.md) adds opt-in checks for single-chef visits. Disabled by default.
 
 ## Phase 1.6 decisions
 

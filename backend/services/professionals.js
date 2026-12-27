@@ -121,12 +121,14 @@ async function discoveryFilter() {
 }
 
 // Called inside the same transaction as reservation or confirmation.
-async function lockCalendar(account, session, through) {
+async function lockCalendar(account, session, through, readOnly = false) {
   if (mode() !== 'enforce') return true;
   if (!Number.isFinite(through)) return false;
-  return Professional.findOneAndUpdate({
+  const filter = {
     primary: account, suspended: false, expiresAt: { $gt: new Date(Math.max(Date.now(), through)) },
-  }, { $inc: { calendarVersion: 1 } }, { session, returnDocument: 'after' }).select('_id calendarVersion');
+  };
+  if (readOnly) return Professional.exists(filter).session(session);
+  return Professional.findOneAndUpdate(filter, { $inc: { calendarVersion: 1 } }, { session, returnDocument: 'after' }).select('_id calendarVersion');
 }
 
 async function confirm(filter, update) {
@@ -139,6 +141,13 @@ async function confirm(filter, update) {
     const chef = await Chef.findOneAndUpdate({ _id: order.chef, status: 'active', isVerified: true },
       { $inc: { bookingRevision: 1 } }, { session, timestamps: false });
     if (!chef || !await lockCalendar(order.chef, session, end)) return null;
+    const capacity = require('./capacity');
+    if (capacity.mode() === 'enforce') {
+      const slot = order.selectedTimeSlot;
+      const active = chef.schedule.some(day => day.isWorking && day.day === slot.day &&
+        day.slots.some(s => s.startTime === slot.startTime && s.endTime === slot.endTime && s.maxOrders > 0));
+      if (!chef.isAvailable || !active || (await capacity.check(order, session)).error) return null;
+    }
     return update(session);
   });
 }

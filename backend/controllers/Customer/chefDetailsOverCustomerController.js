@@ -11,7 +11,9 @@ exports.getChefDetailsById = async (req, res) => {
       return res.status(404).json({ message: 'Chef not found' });
     }
     
-    res.json(req.app.locals.travelPreview ? { ...chef.toObject(), travelPreview: true } : chef);
+    const capacityMode = require('../../services/capacity').mode();
+    res.json({ ...chef.toObject(), ...(req.app.locals.travelPreview && { travelPreview: true }),
+      ...(capacityMode !== 'off' && { capacityMode }) });
   } catch (error) {
     console.error('Error fetching chef details:', error);
     res.status(500).json({ message: 'Server error' });

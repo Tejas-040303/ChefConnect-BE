@@ -654,6 +654,8 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     });
     await customer.locator("input[type=checkbox]").first().check();
     await customer.locator("label:has([name=timeSlot]) span").first().click();
+    await customer.getByRole("button", { name: "Check availability" }).click();
+    await customer.getByText(/Available now.*No slot held/).waitFor();
     const created = await save(customer, "/customer/cheforder");
     order = await orders.findOne({ customer: buyer._id, chef: cook._id, status: "Pending" });
     assert.equal(created._id, String(order._id));

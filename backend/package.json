@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "app.js",
   "scripts": {
-    "test": "node --test test/backend.test.js test/marketplace.test.js test/geocoding.test.js test/travel.test.js",
+    "test": "node --test test/backend.test.js test/marketplace.test.js test/geocoding.test.js test/travel.test.js test/capacity.test.js",
     "start": "node app.js",
     "dev": "node --watch app.js"
   },
