@@ -90,4 +90,4 @@ Run in shadow mode with synthetic or consented records first. Review legacy veri
 
 Trust owns duplicate decisions and appeals. Dispatch owns affected visits. Finance reconciles payouts. Privacy reviews evidence handling. Track confirmed duplicates, overturned decisions, case age, unauthorized substitutions and calendar conflicts by region. Require zero double reservations and zero unauthorized account disclosures in release drills.
 
-**Phase 3.6** will define effort, equipment, capacity, rest, hold duration and schedule changes using this person-level calendar.
+**[Phase 3.6](phase-3-6-capacity-and-scheduling.md)** defines effort, equipment, capacity, rest, hold duration and schedule changes using this person-level calendar.

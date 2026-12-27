@@ -47,7 +47,7 @@ Run `node e2e/check.mjs` from the repository root and share `e2e/reports/latest.
 4. **[3.4](docs/phase-3-4-travel-time-and-cost.md)** Review travel time, minimum lead time, shared costs and payout guarantees.
 5. **[3.5A — Core identity](docs/phase-3-5-chef-identity.md#35a-core-identity)** Establish one professional ID and calendar per person before implementing person-level scheduling.
    - **[3.5B — Advanced verification](docs/phase-3-5-chef-identity.md#35b-advanced-verification)** Defer provider integration until production preparation. Prove required regional controls before pilot approval.
-6. **3.6** Model effort, equipment, capacity, rest, holds and schedule changes. Design can proceed now. Scheduling must use the 3.5A identity contract even while verification is manual.
+6. **[3.6](docs/phase-3-6-capacity-and-scheduling.md)** Capacity, rest, holds and schedule changes documented. Implementation requires the 3.5A identity contract.
 7. **3.7** Agree pricing, minimums, costs, payout timing and unit economics.
 8. **3.8** Assign cancellation, replacement, dispute and refund responsibilities.
 9. **3.9** Review safety, privacy, applicable Indian requirements and insurance with qualified advisers.
