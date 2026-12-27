@@ -66,7 +66,7 @@ Phase 3.8 must set wait times, cancellation cutoffs, caps, proof requirements, r
 
 ## Recurring household cooking
 
-Proposed pilot structure: a fixed series of dated visits, priced per visit, with no automatic renewal. A series is a scheduling agreement, separate from a paid membership. Use Asia/Kolkata time and show actual dates, holidays, menu rotation, ingredient choice, visit price, total commitment and last service date before acceptance.
+Proposed pilot structure: a fixed series of dated visits, priced per visit, with no automatic renewal. A series is a scheduling agreement, separate from a paid membership. Use the service location’s IANA timezone (Asia/Kolkata for Pune) and show actual dates, holidays, menu rotation, ingredient choice, visit price, total commitment and last service date before acceptance.
 
 - Check every date against the professional's identity, trips, rest periods and kitchen commitments. If one of ten dates conflicts, offer a revised nine-date proposal or alternative dates. Never silently charge ten or reserve nine. Confirm the exact accepted set atomically.
 - Version the series and give each occurrence its own ID. A pause releases only eligible future dates and stops their charges. A resumed date must pass availability again. Never move a confirmed booking belonging to another customer.

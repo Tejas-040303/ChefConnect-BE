@@ -1,6 +1,6 @@
 # Phase 3.2 · Who owns each booking, from request to resolution
 
-**Design for the Pune pilot. Real bookings remain on hold.** The [business model](phase-3-1-business-model.md) defines what is sold. This document defines how each promise passes between people. These are proposed operating rules. The current app does not implement all of them. A row in this document does not close a [readiness check](marketplace-readiness.md).
+**Regional design using Pune as the pilot example. Real bookings remain on hold.** The [business model](phase-3-1-business-model.md) defines what is sold. This document defines how each promise passes between people. These are proposed operating rules. The current app does not implement all of them. A row in this document does not close a [readiness check](marketplace-readiness.md).
 
 ## How to follow a booking
 
@@ -12,7 +12,7 @@
 
 **Handoff rule.** The sender owns the task until the recipient acknowledges it. A sent message alone cannot transfer responsibility. Record the booking or occurrence ID, quote version, actor, event time, acknowledgement, next owner, deadline and case reference. Track service, payment, dispute and notification status separately. Duplicate events must have no second financial or scheduling effect.
 
-**Deadlines.** Show all times as dated Pune local times (IST). Use server time for expiry. Each quote must state acceptance expiry, grocery cutoff, latest safe departure, promised window and support contact. Delivery also needs pickup and food-specific safety deadlines. Derive them from route, preparation and handling requirements. An unknown deadline, unavailable support owner or infeasible route blocks confirmation. The existing five-minute request timer is a development default. Final time limits and fee rules remain open.
+**Deadlines.** Use the service location’s dated local time and IANA zone (Asia/Kolkata in Pune). Use server time for expiry. Each quote must state acceptance expiry, grocery cutoff, latest safe departure, promised window and support contact. Delivery also needs pickup and food-specific safety deadlines. Derive them from route, preparation and handling requirements. An unknown deadline, unavailable support owner or infeasible route blocks confirmation. The existing five-minute request timer is a development default. Final time limits and fee rules remain open.
 
 ## Seven roles and their limits
 
@@ -56,7 +56,7 @@ One person may cook and deliver only with both permissions and both calendar res
 
 | ID | Sender → receiver and deadline | Evidence and customer notice | If it fails |
 | --- | --- | --- | --- |
-| R1 | Customer → dispatch before series quote | Expand exact IST dates, holidays, menu, ingredient mode, fees and visit IDs. Check every date against home, shopping, kitchen and delivery work | Dispatch identifies conflicting dates. Present an explicit revised set. Never silently reserve or charge a subset |
+| R1 | Customer → dispatch before series quote | Expand exact service-local dates, holidays, menu, ingredient mode, fees and visit IDs. Check every date against home, shopping, kitchen and delivery work | Dispatch identifies conflicting dates. Present an explicit revised set. Never silently reserve or charge a subset |
 | R2 | Dispatch → household and chef before each visit cutoff | Reconfirm eligibility, changes, access and groceries. Apply G1 or G2 and H1–H3 per visit. Changes specify one date or eligible future dates | Pause releases eligible dates and stops their charges. Resume requires a new availability check. Substitute only with consent. One disputed visit does not cancel unrelated visits |
 | R3 | Finance → household and chef at series end or termination | Statement lists each visit, skipped dates, credits, disputes and balance. Send renewal offer separately | Finance assigns discrepancies by visit ID. No automatic renewal, reused payment approval or rewriting past receipts |
 
@@ -105,7 +105,7 @@ Use synthetic identities and clocks. For each drill retain a redacted event time
 | Report abusive chat, revoke access and request erasure | Block contact, restrict retained evidence, keep assisted support accessible and verify data handling | B8, B9, B14 |
 | Restore after outage and rotate a test credential with transactions pending | No duplicate orders or receipts, no secret in reports, active cases reconciled before restart | B12, B13 |
 
-## Next decision — Phase 3.3
+## [Phase 3.3 location handoff](phase-3-3-location-serviceability.md)
 
 Define which address fields to collect, who sees each one, when access starts and ends, how a user corrects a pin without GPS and how to test serviceability for a home visit, grocery collection and delivery. For each leg pass the origin and destination references, earliest departure, latest arrival, transport mode, access time and any subsequent commitment. Return a feasible window or a reason to decline. Recheck after any change. Phase 3.4 will price and time these legs.
 

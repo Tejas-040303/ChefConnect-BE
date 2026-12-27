@@ -32,18 +32,18 @@ Run `node e2e/check.mjs` from the repository root and share `e2e/reports/latest.
 | 8 | Administration and support | Staff escalation, audit sensitive actions and rehearse replacements and disputes. |
 | 9 | Live integrations and infrastructure | Exercise provider outages, credentials, backups, monitoring and rollback in staging. |
 | 10 | Release testing | Run the full suite and operational drills with evidence against every pilot blocker. |
-| 11 | Controlled Pune pilot | Open one bounded service area with staffed hours and booking caps. Measure outcomes by zone and shift. |
+| 11 | Controlled regional pilot (Pune first) | Open one bounded service area with staffed hours and booking caps. Measure outcomes by zone and shift. |
 | 12 | Expansion and operations | Require sign-off per area and service. Re-check economics, safety and capacity before each expansion. |
 
 ## Marketplace readiness
 
-**Pilot on hold.** The [operational risk register and launch checks](docs/marketplace-readiness.md) define the work behind phases 3–12. Phase numbers organize delivery. Safety, privacy and financial requirements apply throughout.
+**Pilot on hold.** Design for all regions. Pune is the initial pilot example, and each market requires separate approval. The [operational risk register and launch checks](docs/marketplace-readiness.md) define the work behind phases 3–12. Phase numbers organize delivery. Safety, privacy and financial requirements apply throughout.
 
 ### Phase 3 sequence
 
 1. **3.1** [Business model and operating boundaries](docs/phase-3-1-business-model.md) — service scope decided. Single and recurring home cooking plus prepared-meal delivery, customer choice of grocery supplier and two-sided fees. Rates and operational approvals remain open.
 2. **3.2** [Operational journeys](docs/phase-3-2-operational-journeys.md) — seven roles, three services, handoffs, exceptions and acceptance drills mapped. Implementation and live drills pending.
-3. **3.3** Validate address quality, location privacy, zones and routing.
+3. **3.3** [Location and serviceability](docs/phase-3-3-location-serviceability.md) — multi-region design documented. Provider trials, pricing and implementation pending.
 4. **3.4** Measure scheduled travel time, travel pay and minimum lead time.
 5. **3.5** Design one verified professional identity and calendar per person.
 6. **3.6** Model effort, equipment, capacity, rest, holds and schedule changes.
