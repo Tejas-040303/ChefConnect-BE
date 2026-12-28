@@ -72,6 +72,8 @@ test('booking lifecycle on transactional MongoDB', async t => {
     await create({}, 409);
     await Chef.updateOne({ _id: chef._id }, { isVerified: true, isAvailable: false });
     await create({}, 409);
+    const recommendations = await call('/customer/recommendations/recommended-chefs', buyer);
+    assert.ok(!recommendations.some(c => c._id === chef._id));
     await Chef.updateOne({ _id: chef._id }, { isAvailable: true });
   });
 

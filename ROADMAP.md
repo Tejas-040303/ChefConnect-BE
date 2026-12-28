@@ -1,6 +1,6 @@
 # ChefConnect roadmap
 
-Continue in the existing repository. Phase 1 landed in `main` through PR #5. Phase 2 is on `feature/phase2-frontend-redesign` pending merge approval. Work through one module at a time and extend regression coverage with each change.
+Continue in the existing repository. Phase 1 landed in `main` through PR #5. Work through one module at a time and extend regression coverage with each change.
 
 ## Recovery and stabilization
 
@@ -76,6 +76,7 @@ Phase 3 defines contracts, starts critical privacy and safety safeguards and clo
 - [4.7 Home visit ranking](docs/phase-4-7-visit-ranking.md) orders each eligible group by saved cuisines and recent reviews with daily tie rotation. Disabled by default.
 - [4.8 Exposure balancing](docs/phase-4-8-exposure.md) rotates home visit groups and near ties with a repeatable synthetic comparison. Disabled by default.
 - [4.9 Discovery performance and resilience](docs/phase-4-9-discovery-performance.md) batches provisional checks, limits concurrent work and measures local search latency.
+- [4.10 Branch review](docs/phase-4-10-review.md) covers directory recommendations, error handling and remaining release checks. Merge pending verification.
 
 ## Phase 1.6 decisions
 

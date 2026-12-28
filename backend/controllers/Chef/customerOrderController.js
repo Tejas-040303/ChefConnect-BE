@@ -18,7 +18,7 @@ const getChefOrders = async (req, res) => {
 
     res.json({ orders });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: 'Could not process the order.' });
   }
 };
 
@@ -38,7 +38,7 @@ const orderHistory = async (req, res) => {
 
     res.json(orders);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: 'Could not process the order.' });
   }
 };
 
@@ -66,7 +66,7 @@ const getOrderDetails = async (req, res) => {
     res.json(order);
   } catch (error) {
     console.error("Error in order detail route:", error);
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: 'Could not process the order.' });
   }
 };
 
@@ -116,7 +116,7 @@ const acceptOrder = async (req, res) => {
 
     res.json(order);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(400).json({ message: 'Could not process the order.' });
   }
 };
 
@@ -165,7 +165,7 @@ const rejectOrder = async (req, res) => {
 
     res.json(order);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(400).json({ message: 'Could not process the order.' });
   }
 };
 
@@ -213,7 +213,7 @@ const completeOrder = async (req, res) => {
 
     res.json(populatedOrder);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(400).json({ message: 'Could not process the order.' });
   }
 };
 

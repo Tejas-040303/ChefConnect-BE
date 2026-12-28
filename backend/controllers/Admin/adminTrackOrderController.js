@@ -37,7 +37,7 @@ const getAllOrders = async (req, res) => {
 
     res.status(200).json(orders);
   } catch (error) {
-    res.status(500).json({ message: "Server Error", error: error.message });
+    res.status(500).json({ message: "Could not process the order." });
   }
 };
 
@@ -83,7 +83,7 @@ const updateOrderStatus = async (req, res) => {
     }
     res.status(200).json(order);
   } catch (error) {
-    res.status(500).json({ message: "Server Error", error: error.message });
+    res.status(500).json({ message: "Could not process the order." });
   }
 };
 
