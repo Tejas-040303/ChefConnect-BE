@@ -132,6 +132,13 @@ async function lockCalendar(account, session, through, readOnly = false) {
 }
 
 async function confirm(filter, update) {
+  const routes = require('./visitRoute');
+  const pending = await Order.findOne(filter).select('customer chef deliveryAddress capacity +visitRoute').lean();
+  if (!pending) return null;
+  const prior = pending.visitRoute;
+  const trip = await routes.check(pending.customer, pending.chef, prior?.homeRevision, pending.deliveryAddress, prior);
+  if (trip && !(trip.snapshot.travelMinutes <= pending.capacity?.travelMinutes))
+    throw new routes.RouteError('The new travel time exceeds this hold. Request a new booking.');
   if (mode() !== 'enforce') return update(null);
   return mongoose.connection.transaction(async session => {
     const order = await Order.findOne(filter).session(session);
@@ -148,6 +155,7 @@ async function confirm(filter, update) {
         day.slots.some(s => s.startTime === slot.startTime && s.endTime === slot.endTime && s.maxOrders > 0));
       if (!chef.isAvailable || !active || (await capacity.check(order, session)).error) return null;
     }
+    await routes.validate(trip, session);
     return update(session);
   });
 }

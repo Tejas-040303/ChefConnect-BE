@@ -79,7 +79,7 @@ function routing(endpoint, request = fetch) {
 }
 
 const nonnegative = n => Number.isFinite(n) && n >= 0;
-async function evaluate(zones, service, base, destination, limits, route) {
+async function evaluate(zones, service, base, destination, limits, route, measurement) {
   if (!destination) return 'address_required';
   if (!base || !validLimits(limits)) return 'unavailable';
   for (const entry of [base, destination]) {
@@ -105,7 +105,13 @@ async function evaluate(zones, service, base, destination, limits, route) {
     if (legs.some(l => l.snaps.some(n => n > zone.maxSnapMeters))) return 'check_entrance';
     const metres = Math.min(zone.maxKm, limits.maxKm) * 1000;
     const seconds = (Math.min(zone.maxMinutes, limits.maxMinutes) - zone.bufferMinutes) * 60;
-    return legs.some(l => l.metres > metres || l.seconds > seconds) ? 'travel_limit' : 'within_limits';
+    if (legs.some(l => l.metres > metres || l.seconds > seconds)) return 'travel_limit';
+    if (measurement) {
+      const [outbound, inbound] = legs.map(l => Math.ceil(l.seconds / 60) + zone.bufferMinutes);
+      Object.assign(measurement, { region: zone.region, version: zone.version, outbound, inbound,
+        travelMinutes: Math.max(outbound, inbound) });
+    }
+    return 'within_limits';
   } catch { return 'routing_unavailable'; }
 }
 

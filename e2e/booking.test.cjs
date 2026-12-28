@@ -17,8 +17,14 @@ test('booking lifecycle on transactional MongoDB', async t => {
   const { config, matrix } = require('./travel-fixture.cjs');
   Object.assign(process.env, config);
   const travel = backend('./services/travel');
-  let calls = 0, offline = false;
-  t.mock.method(travel, 'routing', () => async () => { calls++; if (offline) throw Error('offline'); return matrix(); });
+  let calls = 0, offline = false, returnSeconds = 900;
+  t.mock.method(travel, 'routing', () => async () => {
+    calls++;
+    if (offline) throw Error('offline');
+    const sample = matrix();
+    sample.durations[1][0] = returnSeconds;
+    return sample;
+  });
   const server = backend('./app');
   t.after(async () => {
     server.close();
@@ -517,6 +523,50 @@ test('booking lifecycle on transactional MongoDB', async t => {
               sub.mock.method(backend('./services/visitRanking'), 'recommend', async () => { throw Error('offline'); });
               assert.deepEqual(await discover(), { code: 'checked', ids: [chef._id], next: null, bookingEnabled: false });
             });
+          });
+          await t.test('bound visits reject stale entrances, blocked routes and failed rechecks', async sub => {
+            process.env.BOOKING_TRAVEL = 'enforce';
+            sub.after(() => { delete process.env.BOOKING_TRAVEL; offline = false; });
+            const trip = { ...request, entranceRevision: 1, deliveryAddress: 'Gate',
+              selectedDate: new Date(+monday + 245 * 86400000).toISOString().slice(0, 10) };
+            await create(request, 409);
+            await create({ ...trip, deliveryAddress: 'Different house' }, 409);
+            await create({ ...trip, entranceRevision: 100 }, 409);
+            offline = true;
+            await create(trip, 503);
+            offline = false;
+            const hold = await create(trip);
+            assert.equal(hold.visitRoute, undefined);
+            const stored = await Order.findById(hold._id).select('+visitRoute');
+            assert.equal(stored.visitRoute.inbound, 20);
+            assert.equal(stored.visitRoute.outbound, 15);
+            assert.ok(!JSON.stringify(stored.visitRoute).includes('coordinates'));
+            offline = true;
+            await change(hold._id, 'accept', 503);
+            offline = false;
+            const point = { revision: 1, address: 'Gate', country: 'Japan', source: 'manual',
+              confirmed: true, latitude: 35.61, longitude: 139.7 };
+            await call('/customer/locations', buyer, point, 200, 'PUT');
+            await change(hold._id, 'accept', 409);
+            const override = await fetch(base + '/admin/track-order/update-status/' + hold._id, {
+              headers, method: 'PATCH', body: JSON.stringify({ status: 'Confirmed' }),
+            });
+            assert.equal(override.status, 409);
+            assert.equal((await Order.findById(hold._id)).status, 'Pending');
+            await cancel(hold._id);
+            const next = await create({ ...trip, entranceRevision: 2 });
+            await call('/chef/locations', cook, { ...point, revision: 5, travel: { maxKm: 4, maxMinutes: 30 } }, 200, 'PUT');
+            await change(next._id, 'accept', 409);
+            await cancel(next._id);
+            await create({ ...trip, entranceRevision: 2 }, 409);
+            await call('/chef/locations', cook, { ...point, revision: 6, travel: { maxKm: 10, maxMinutes: 45 } }, 200, 'PUT');
+            returnSeconds = 1800;
+            const longer = await create({ ...trip, entranceRevision: 2 });
+            assert.equal(longer.capacity.travelMinutes, 35);
+            returnSeconds = 2100;
+            await change(longer._id, 'accept', 409);
+            returnSeconds = 900;
+            await change(longer._id, 'accept');
           });
           await create({ ...request, numberOfPeople: 9, duration: 1, total: 670 }, 409);
           const responses = await Promise.all([buyer, second].map(token => fetch(base + path, {

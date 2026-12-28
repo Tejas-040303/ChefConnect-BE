@@ -27,6 +27,10 @@ const OrderSchema = new mongoose.Schema({
     },
   }],
   duration: Number,
+  visitRoute: { type: new mongoose.Schema({
+    homeRevision: Number, baseRevision: Number, region: String, version: Number,
+    outbound: Number, inbound: Number, travelMinutes: Number,
+  }, { _id: false }), select: false },
   capacity: { requiredMinutes: Number, travelMinutes: Number },
   numberOfPeople: {
     type: Number,

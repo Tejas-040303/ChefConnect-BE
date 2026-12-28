@@ -22,6 +22,8 @@ const createOrder = async (req, res) => {
     else notify(req, result.chef._id, result, 'NEW_ORDER');
     res.status(order.replayed ? 200 : 201).json(result);
   } catch (error) {
+    if (error instanceof require('../../services/visitRoute').RouteError)
+      return res.status(error.status).json({ message: error.message });
     if (error instanceof BookingError) return res.status(error.status).json({ message: error.message });
     if (error.name === 'ValidationError') return res.status(400).json({ message: 'Invalid booking details.' });
     console.error('Booking failed', error.name);

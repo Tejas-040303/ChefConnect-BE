@@ -13,6 +13,7 @@ function CapacityCheck({ chefId, data, mode }) {
     setMessage("");
     try {
       const { data: result } = await axios.post(apiOrigin + "/customer/cheforder/availability", {
+        ...(data.entranceRevision && { entranceRevision: data.entranceRevision, deliveryAddress: data.deliveryAddress }),
         chefId, selectedDate: data.selectedDate, selectedTimeSlot: data.selectedTimeSlot,
         duration: Number(data.duration), numberOfPeople: Number(data.numberOfPeople),
         dishes: data.selectedDishes.map(dish => ({ dish, quantity: 1 })),
@@ -30,7 +31,7 @@ function CapacityCheck({ chefId, data, mode }) {
       <button type="button" className="font-semibold underline" disabled={busy} onClick={check}>
         {busy ? "Checking…" : "Check availability"}
       </button>
-      <p className="text-sm mt-2">{mode === "preview" ? "Estimate only." : "Checked again at booking."} Travel uses a fixed buffer.</p>
+      <p className="text-sm mt-2">{mode === "preview" ? "Estimate only." : "Checked again at booking."} {data.entranceRevision ? "Includes both road directions and a safety buffer." : "Travel uses a fixed buffer."}</p>
       <p role="status">{message}</p>
     </section>
   );
@@ -43,6 +44,7 @@ const BookThisChef = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const attempt = React.useRef(null);
+  const [confirmed, setConfirmed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     customerName: "Your Name",
@@ -78,11 +80,17 @@ const BookThisChef = () => {
         const chefResponse = await axios.get(
           `${apiOrigin}/customer/chefdetails/${id}`
         );
+        const saved = chefResponse.data.bookingTravel
+          ? (await axios.get(apiOrigin + '/customer/locations')).data : null;
+        setConfirmed(false);
         setChef(chefResponse.data);
         setFormData((prev) => ({
           ...prev,
           customerName: customerResponse.data.name || "",
-          deliveryAddress: customerResponse.data.address || "",
+          deliveryAddress: chefResponse.data.bookingTravel
+            ? saved?.location?.address || "" : customerResponse.data.address || "",
+          entranceRevision: saved?.location ? saved.revision : undefined,
+          entranceLabel: [saved?.location?.entrance, saved?.location?.country].filter(Boolean).join(", "),
         }));
         setLoading(false);
       } catch (error) {
@@ -160,6 +168,7 @@ const BookThisChef = () => {
     e.preventDefault();
     setIsSubmitting(true);
     if (
+      (chef.bookingTravel && !confirmed) ||
       !formData.customerName ||
       !formData.deliveryAddress ||
       formData.selectedDishes.length === 0 ||
@@ -192,6 +201,7 @@ const BookThisChef = () => {
       selectedDate: new Date(formData.selectedDate).toISOString(),
       selectedTimeSlot: formData.selectedTimeSlot,
       deliveryAddress: formData.deliveryAddress,
+      entranceRevision: formData.entranceRevision,
       diet: formData.diet,
       allergies: formData.allergies
         .split(",")
@@ -307,7 +317,7 @@ const BookThisChef = () => {
           </div>
           {}
           <div className="p-6 md:p-8">
-            {chef.travelPreview && <TravelPreview key={chef._id} chefId={chef._id} />}
+            {chef.travelPreview && !chef.bookingTravel && <TravelPreview key={chef._id} chefId={chef._id} />}
             <form onSubmit={handleSubmit} className="space-y-8">
               {}
               <div className="bg-amber-50 p-6 rounded-xl">
@@ -343,15 +353,16 @@ const BookThisChef = () => {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Delivery Address
+                      {chef.bookingTravel ? "Saved home visit address" : "Delivery Address"}
                     </label>
                     <input
                       type="text"
                       name="deliveryAddress"
+                      readOnly={!!chef.bookingTravel}
                       value={formData.deliveryAddress || ""}
                       onChange={handleChange}
                       required
-                      placeholder="Your Address"
+                      placeholder={chef.bookingTravel ? "Save an entrance in Settings" : "Your Address"}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
                     />
                   </div>
@@ -600,7 +611,19 @@ const BookThisChef = () => {
                   </p>
                 )}
               </div>
-              {chef.capacityMode && formData.selectedTimeSlot?.startTime && formData.selectedDishes.length > 0 && (
+              {chef.bookingTravel && <section className="bg-white rounded-xl p-6 mb-6">
+                <h3 className="font-semibold">Home visit destination</h3>
+                {formData.entranceRevision ? <>
+                  <p className="break-words">{formData.deliveryAddress} · {formData.entranceLabel}</p>
+                  <p className="text-sm my-2">Travel checks send saved entrance coordinates to the routing provider. Both directions must fit at booking and acceptance.</p>
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} required />
+                    I confirm this entrance for the visit
+                  </label>
+                </> : <p>Save a confirmed entrance before booking this chef.</p>}
+                <a className="underline" href="/customer/settings">Manage entrance in Settings</a>
+              </section>}
+              {(!chef.bookingTravel || confirmed) && chef.capacityMode && formData.selectedTimeSlot?.startTime && formData.selectedDishes.length > 0 && (
                 <CapacityCheck chefId={id} mode={chef.capacityMode} data={formData}
                   key={JSON.stringify([id, formData.selectedDate, formData.selectedTimeSlot,
                     formData.selectedDishes, formData.duration, formData.numberOfPeople])} />
@@ -618,7 +641,7 @@ const BookThisChef = () => {
                 <button
                   type="submit"
                   disabled={
-                    isSubmitting || 
+                    isSubmitting || (chef.bookingTravel && !confirmed) ||
                     !isDateValid(formData.selectedDate) || 
                     !formData.selectedTimeSlot
                   }

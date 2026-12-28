@@ -7,6 +7,7 @@ const schema = new mongoose.Schema({
   // One private entrance per account. The account key never leaves this API.
   _id: mongoose.Schema.Types.ObjectId,
   revision: Number,
+  bookingRevision: { type: Number, select: false },
   location: { type: new mongoose.Schema({
     travel: { type: new mongoose.Schema({ maxKm: Number, maxMinutes: Number }, { _id: false }), default: undefined },
     purpose: String, address: String, country: String, entrance: String,

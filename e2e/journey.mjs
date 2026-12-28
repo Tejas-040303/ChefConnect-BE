@@ -639,9 +639,11 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     await button(customer, "Book This Chef");
     await customer.getByText("Paneer Masala").first().waitFor();
   });
-  step("Customer • preview a two-way drive without reserving a slot", async () => {
-    await button(customer, "Check travel");
-    await customer.getByText(/Both driving directions fit/).waitFor();
+  step("Customer • review the saved home visit destination", async () => {
+    await customer.getByText("Home visit destination", { exact: true }).waitFor();
+    const address = customer.locator("[name=deliveryAddress]");
+    assert.equal(await address.inputValue(), "Test entrance");
+    assert.equal(await address.isEditable(), false);
   });
   let order;
   async function check(status, paymentStatus = "Pending", isPaid = false) {
@@ -659,17 +661,21 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     date.setUTCDate(date.getUTCDate() + 8 - date.getUTCDay());
     await fields(customer, {
       customerName: "Customer Demo",
-      deliveryAddress: "18 Test Road",
       numberOfPeople: "1",
       selectedDate: date.toISOString().slice(0, 10),
     });
     await customer.locator("input[type=checkbox]").first().check();
     await customer.locator("label:has([name=timeSlot]) span").first().click();
+    await customer.getByLabel("I confirm this entrance for the visit").check();
     await customer.getByRole("button", { name: "Check availability" }).click();
     await customer.getByText(/Available now.*No slot held/).waitFor();
     const created = await save(customer, "/customer/cheforder");
     order = await orders.findOne({ customer: buyer._id, chef: cook._id, status: "Pending" });
     assert.equal(created._id, String(order._id));
+    assert.equal(order.deliveryAddress, "Test entrance");
+    assert.equal(order.visitRoute.outbound, 15);
+    assert.equal(order.visitRoute.inbound, 20);
+    assert.equal(created.visitRoute, undefined);
     assert.equal(order.total, updatedDishPrice + 60); // One guest at the default service duration.
     await check("Pending");
     await customer.waitForURL("**/booking-confirmation/*");

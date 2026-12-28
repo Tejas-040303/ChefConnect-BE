@@ -10,7 +10,7 @@ router.post('/availability', protect, async (req, res) => {
   try {
     res.json(await preview(req.user._id, req.body || {}));
   } catch (error) {
-    if (error instanceof BookingError) return res.status(error.status).json({ message: error.message });
+    if (error instanceof BookingError || error instanceof require('../../services/visitRoute').RouteError) return res.status(error.status).json({ message: error.message });
     res.status(500).json({ message: 'Could not check availability.' });
   }
 });

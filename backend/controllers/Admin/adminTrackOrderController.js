@@ -83,6 +83,8 @@ const updateOrderStatus = async (req, res) => {
     }
     res.status(200).json(order);
   } catch (error) {
+    if (error instanceof require('../../services/visitRoute').RouteError)
+      return res.status(error.status).json({ message: error.message });
     res.status(500).json({ message: "Could not process the order." });
   }
 };

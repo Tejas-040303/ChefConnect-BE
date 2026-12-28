@@ -113,7 +113,7 @@ try {
       NODE_ENV: "test",
       FRONTEND_URL: "http://127.0.0.1:" + web.address().port,
       ADMIN_PASSKEY: bootstrap,
-      PROFESSIONAL_IDENTITY: "enforce", CAPACITY_MODE: "enforce",
+      PROFESSIONAL_IDENTITY: "enforce", CAPACITY_MODE: "enforce", BOOKING_TRAVEL: "enforce",
       DISCOVERY_PREVIEW: "true", VISIT_RANKING: "true", VISIT_BALANCING: "true",
       PRIVATE_LOCATIONS: "true",
       CHEF_BIND_HOST: "127.0.0.1",

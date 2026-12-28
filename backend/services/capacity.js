@@ -59,7 +59,7 @@ function commitments(chef, day, session, exclude) {
 
 async function check(order, session, loaded) {
   const requiredMinutes = workload(order);
-  const travelMinutes = policy.travel;
+  const travelMinutes = Math.max(policy.travel, order.capacity?.travelMinutes ?? 0);
   if (requiredMinutes > 360) return { error: 'This menu needs more than six hours. Reduce dishes or guests.' };
   if (requiredMinutes > order.duration * 60)
     return { error: 'Allow at least ' + Math.ceil(requiredMinutes / 60) + ' hours for this menu.' };

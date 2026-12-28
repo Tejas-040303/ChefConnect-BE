@@ -16,6 +16,7 @@ const instant = (date, time) => Date.parse(date + 'T' + time.padStart(5, '0') + 
 
 const capacity = require('./capacity');
 const requests = require('./bookingRequests');
+const routes = require('./visitRoute');
 
 function shift(chef, selectedTimeSlot, date, duration) {
   const { startTime, endTime } = selectedTimeSlot;
@@ -66,9 +67,10 @@ async function previewGroup(query, page, size, { date, day, start, guests, hours
       const nearby = orders.filter(o => o.chef.equals(chef._id));
       // Enforced single-chef capacity excludes every overlap, including exact starts.
       if (nearby.some(o => +o.selectedDate === +selectedDate && o.selectedTimeSlot.startTime === start)) continue;
-      const plan = await capacity.check({ selectedDate, selectedTimeSlot, duration: hours,
-        numberOfPeople: guests, dishes: [{ dish: dish._id, quantity: 1 }] }, session, nearby);
-      if (!plan.error) plans.push({ chef, plan });
+      const candidate = { selectedDate, selectedTimeSlot, duration: hours,
+        numberOfPeople: guests, dishes: [{ dish: dish._id, quantity: 1 }] };
+      const plan = await capacity.check(candidate, session, nearby);
+      if (!plan.error) plans.push({ chef, plan, candidate, nearby });
     }
     return { chefs, plans };
   }, { readConcern: { level: 'snapshot' } });
@@ -94,6 +96,11 @@ async function plan(customer, body, preview, request) {
       day.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }) !== selectedTimeSlot?.day)
     throw new BookingError('Check the date and day of the week.');
 
+  if (request) {
+    const previous = await requests.replay(request, null, BookingError);
+    if (previous) return previous;
+  }
+  const trip = await routes.check(customer, chefId, body.entranceRevision, deliveryAddress);
   return mongoose.connection.transaction(async session => {
     if (request) {
       const previous = await requests.replay(request, session, BookingError);
@@ -133,14 +140,15 @@ async function plan(customer, body, preview, request) {
     let snapshot;
     if (preview || mode === 'enforce') {
       const result = await capacity.check({ chef: chefId, selectedDate: day, selectedTimeSlot,
-        numberOfPeople, duration, dishes: lines }, session);
+        numberOfPeople, duration, dishes: lines, capacity: trip?.snapshot }, session);
       if (result.error) throw new BookingError(result.error, 409);
       snapshot = { requiredMinutes: result.requiredMinutes, travelMinutes: result.travelMinutes };
+      await routes.validate(trip, session, preview);
       if (preview) return snapshot;
       deadline = result.departure;
     }
     const order = new Order({
-      capacity: snapshot,
+      capacity: snapshot, visitRoute: trip?.snapshot,
       customer, chef: chefId, dishes: lines, numberOfPeople, duration, selectedDate: day,
       selectedTimeSlot: { day: selectedTimeSlot.day, startTime, endTime }, deliveryAddress,
       diet, allergies, specialInstructions, total: paise / 100, paymentMethod: 'Cash',
