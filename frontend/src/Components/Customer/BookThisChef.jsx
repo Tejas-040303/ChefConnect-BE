@@ -42,6 +42,7 @@ const BookThisChef = () => {
   const [chef, setChef] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const attempt = React.useRef(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     customerName: "Your Name",
@@ -199,23 +200,24 @@ const BookThisChef = () => {
       total: formData.total,
     };
     try {
+      const payload = JSON.stringify(orderData);
+      if (attempt.current?.payload !== payload) {
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        const key = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+        attempt.current = { payload, key };
+      }
       const response = await axios.post(
         apiOrigin + '/customer/cheforder',
         orderData,
         {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': attempt.current.key },
+          timeout: 20000,
         }
       );
       navigate(`/customer/booking-confirmation/${response.data._id}`);
     } catch (error) {
-      console.error(
-        "Error creating order:",
-        error.response?.data || error.message
-      );
-      alert(
-        "Failed to create order: " +
-          (error.response?.data?.message || "Unknown error")
-      );
+      alert(error.response?.data?.message ||
+        "We couldn't confirm your booking. Retry here without changing details or check My bookings.");
     } finally {
       setIsSubmitting(false);
     }

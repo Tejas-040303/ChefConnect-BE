@@ -15,6 +15,7 @@ const positive = n => Number.isSafeInteger(n) && n > 0;
 const instant = (date, time) => Date.parse(date + 'T' + time.padStart(5, '0') + ':00+05:30');
 
 const capacity = require('./capacity');
+const requests = require('./bookingRequests');
 
 function shift(chef, selectedTimeSlot, date, duration) {
   const { startTime, endTime } = selectedTimeSlot;
@@ -73,7 +74,7 @@ async function previewGroup(query, page, size, { date, day, start, guests, hours
   }, { readConcern: { level: 'snapshot' } });
 }
 
-async function plan(customer, body, preview) {
+async function plan(customer, body, preview, request) {
   const mode = capacity.mode();
   if (preview && mode === 'off') throw new BookingError('Availability disabled.', 404);
   const { chefId, dishes, numberOfPeople, duration, selectedDate, selectedTimeSlot,
@@ -94,6 +95,10 @@ async function plan(customer, body, preview) {
     throw new BookingError('Check the date and day of the week.');
 
   return mongoose.connection.transaction(async session => {
+    if (request) {
+      const previous = await requests.replay(request, session, BookingError);
+      if (previous) return previous;
+    }
     // A write on the same chef serializes concurrent reservations across API instances.
     const filter = { _id: chefId, status: 'active', isAvailable: true, isVerified: true };
     const chef = preview ? await Chef.findOne(filter).session(session) : await Chef.findOneAndUpdate(filter,
@@ -142,8 +147,24 @@ async function plan(customer, body, preview) {
       timerExpiry: new Date(Math.min(deadline, Date.now() + 300000))
     });
     await order.save({ session });
-    return order;
+    if (request) await requests.remember(request, order._id, session);
+    return { _id: order._id, replayed: false };
   });
+}
+
+async function reserve(customer, body, key) {
+  const request = requests.identify(customer, body, key, BookingError);
+  try {
+    return await plan(customer, body, false, request);
+  } catch (error) {
+    // Different chefs can race for one key without sharing a calendar lock.
+    // The losing transaction rolls back before reading the winner.
+    if (request && error.code === 11000) {
+      const winner = await requests.replay(request, null, BookingError);
+      if (winner) return winner;
+    }
+    throw error;
+  }
 }
 
 function expireDue(scope = {}) {
@@ -152,7 +173,7 @@ function expireDue(scope = {}) {
 }
 
 module.exports = {
-  reserve: (customer, body) => plan(customer, body, false),
+  reserve,
   preview: (customer, body) => plan(customer, body, true),
   previewGroup, BookingError, expireDue
 };

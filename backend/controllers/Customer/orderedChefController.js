@@ -15,10 +15,12 @@ function notify(req, chef, order, type = 'ORDER_UPDATE') {
 
 const createOrder = async (req, res) => {
   try {
-    const order = await reserve(req.user._id, req.body || {});
-    const result = await populate(Order.findById(order._id));
-    notify(req, order.chef, result, 'NEW_ORDER');
-    res.status(201).json(result);
+    const order = await reserve(req.user._id, req.body || {}, req.get('Idempotency-Key'));
+    const result = await populate(Order.findOne({ _id: order._id, customer: req.user._id }));
+    if (!result) return res.status(404).json({ message: 'Booking no longer available.' });
+    if (order.replayed) res.set('Idempotency-Replayed', 'true');
+    else notify(req, result.chef._id, result, 'NEW_ORDER');
+    res.status(order.replayed ? 200 : 201).json(result);
   } catch (error) {
     if (error instanceof BookingError) return res.status(error.status).json({ message: error.message });
     if (error.name === 'ValidationError') return res.status(400).json({ message: 'Invalid booking details.' });

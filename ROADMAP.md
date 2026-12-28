@@ -76,7 +76,22 @@ Phase 3 defines contracts, starts critical privacy and safety safeguards and clo
 - [4.7 Home visit ranking](docs/phase-4-7-visit-ranking.md) orders each eligible group by saved cuisines and recent reviews with daily tie rotation. Disabled by default.
 - [4.8 Exposure balancing](docs/phase-4-8-exposure.md) rotates home visit groups and near ties with a repeatable synthetic comparison. Disabled by default.
 - [4.9 Discovery performance and resilience](docs/phase-4-9-discovery-performance.md) batches provisional checks, limits concurrent work and measures local search latency.
-- [4.10 Branch review](docs/phase-4-10-review.md) covers directory recommendations, error handling and remaining release checks. Merge pending verification.
+- [4.10 Branch review](docs/phase-4-10-review.md) covers directory recommendations, error handling and remaining release checks. Merged through PR #7.
+
+## Phase 5 — Booking and field operations
+
+The first increment covers the existing single-chef flow. The following sequence is proposed for the remaining work. Pricing and settlement stay in Phase 6.
+
+1. [5.1 Retry-safe booking creation](docs/phase-5-1-booking-retries.md) — transactional request keys for single-chef bookings.
+2. **5.2 Verified destination and route** — bind bookings to saved entrance revisions, recheck travel and require consent for changes.
+3. **5.3 Calendar holds** — versioned availability, adjacent travel, local time zones, hold expiry and release.
+4. **5.4 Team reservations** — reserve all assigned professionals together or release the entire request.
+5. **5.5 Recurring visits** — schedule and manage individual occurrences with explicit acceptance.
+6. **5.6 Dispatch and arrival** — departure, delays, check-in and customer verification.
+7. **5.7 Service and completion** — handover evidence, confirmation and exception reporting.
+8. **5.8 Changes and cancellations** — rescheduling, no-shows, replacements and simulated cost impacts.
+9. **5.9 Operational recovery** — dispute intake, support escalation, audit trail and recovery drills.
+10. **5.10 Release review** — regression, permissions, concurrency, privacy and merge decision.
 
 ## Phase 1.6 decisions
 

@@ -19,6 +19,8 @@ async function save(p, path, action = () => submit(p)) {
     action(),
   ]);
   assert.ok(r.ok(), path + " HTTP " + r.status());
+  if (path === "/customer/cheforder")
+    assert.match(r.request().headers()["idempotency-key"], /^[a-f0-9]{32}$/);
   if (!path.startsWith("/auth/")) return r.json();
 }
 

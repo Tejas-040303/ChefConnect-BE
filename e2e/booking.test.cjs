@@ -360,6 +360,53 @@ test('booking lifecycle on transactional MongoDB', async t => {
       restored?.terminate();
     }
   });
+  await t.test('booking retries share one hold and one alert across both creation routes', async () => {
+    const socket = new (backend('ws'))(base.replace('http:', 'ws:'));
+    const alerts = [];
+    socket.on('message', raw => {
+      const message = JSON.parse(raw);
+      if (message.type === 'NEW_ORDER') alerts.push(message.order._id);
+    });
+    try {
+      await once(socket, 'open');
+      socket.send(JSON.stringify({ type: 'AUTH', token: cook }));
+      await once(socket, 'message', { signal: AbortSignal.timeout(5000) });
+      const key = randomBytes(16).toString('hex');
+      const input = { ...body, selectedDate: new Date(+monday + 140 * 86400000).toISOString().slice(0, 10) };
+      const send = (payload, token = buyer, suffix = '', requestKey = key) => fetch(base + path + suffix, {
+        method: 'POST', body: JSON.stringify(payload),
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, 'Idempotency-Key': requestKey },
+      });
+      assert.equal((await send(input, buyer, '', 'bad')).status, 400);
+      assert.equal((await send({ ...input, total: 1 })).status, 409);
+      const responses = await Promise.all([send(input), send(input, buyer, '/create_order')]);
+      assert.deepEqual(responses.map(r => r.status).sort(), [200, 201]);
+      const first = await responses.find(r => r.status === 201).json();
+      const retry = responses.find(r => r.status === 200);
+      assert.equal(retry.headers.get('idempotency-replayed'), 'true');
+      const same = await retry.json();
+      assert.equal(same._id, first._id);
+      assert.equal(same.timerExpiry, first.timerExpiry);
+      assert.ok(!JSON.stringify(same).includes(key));
+      assert.equal(await Order.countDocuments({ chef: chef._id, selectedDate: input.selectedDate }), 1);
+      assert.equal((await send({ ...input, deliveryAddress: 'Changed' })).status, 409);
+      assert.equal((await send(input, second)).status, 409);
+      await cancel(first._id);
+      const replay = await send(Object.fromEntries(Object.entries(input).reverse()));
+      assert.equal(replay.status, 200);
+      assert.equal((await replay.json()).status, 'Cancelled');
+      const independent = await send(input, second);
+      assert.equal(independent.status, 201);
+      const other = await independent.json();
+      assert.notEqual(other._id, first._id);
+      await cancel(other._id, second);
+      await call('/chef/customerorder/', cook);
+      assert.deepEqual(alerts, [first._id, other._id]);
+    } finally {
+      socket.terminate();
+    }
+  });
+
   await t.test('identity review, collision, suspension and expiry guard new commitments', async t => {
     body.selectedDate = new Date(monday.getTime() + 210 * 86400000).toISOString().slice(0, 10);
     const { randomUUID } = require('node:crypto');
