@@ -8,6 +8,8 @@ import { Button, Card, Heading, Notice } from '../../ui';
 import Requests from './DashBoard';
 
 export default function Home() {
+  const [appealing, setAppealing] = useState(false);
+  const [appealError, setAppealError] = useState(false);
   const [profile, setProfile] = useState(null);
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
@@ -36,6 +38,21 @@ export default function Home() {
       </div>
       <Link className="cc-button" to="/chef/order">Current orders <ArrowRight size={18} /></Link>
     </section>
+    {profile?.identity && <Notice>
+      Professional identity · {profile.identity.state}
+      {profile.identity.appealed ? ' · Review requested' :
+        ['review required', 'suspended', 'expired'].includes(profile.identity.state) &&
+        <button className="cc-button" disabled={appealing} onClick={async () => {
+          setAppealing(true);
+          setAppealError(false);
+          try {
+            await axios.post(apiOrigin + '/chef/chefhprofile/identity-appeal', { revision: profile.identity.revision });
+            retry(value => value + 1);
+          } catch { setAppealError(true); }
+          finally { setAppealing(false); }
+        }}>Request review</button>}
+      {appealError && ' Refresh to check your review status.'}
+    </Notice>}
     <div className="kitchen-columns">
       <section className="cc-stack">
         <div className="kitchen-row">

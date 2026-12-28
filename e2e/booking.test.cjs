@@ -14,6 +14,11 @@ test('booking lifecycle on transactional MongoDB', async t => {
     MONGO_CONN: mongo.getUri(), MONGO_DB_NAME: 'booking_test', JWT_SECRET: randomBytes(48).toString('hex'),
   });
   t.mock.method(backend('nodemailer'), 'createTransport', () => ({ sendMail: async () => ({}) }));
+  const { config, matrix } = require('./travel-fixture.cjs');
+  Object.assign(process.env, config);
+  const travel = backend('./services/travel');
+  let calls = 0, offline = false;
+  t.mock.method(travel, 'routing', () => async () => { calls++; if (offline) throw Error('offline'); return matrix(); });
   const server = backend('./app');
   t.after(async () => {
     server.close();
@@ -67,7 +72,36 @@ test('booking lifecycle on transactional MongoDB', async t => {
     await create({}, 409);
     await Chef.updateOne({ _id: chef._id }, { isVerified: true, isAvailable: false });
     await create({}, 409);
+    const recommendations = await call('/customer/recommendations/recommended-chefs', buyer);
+    assert.ok(!recommendations.some(c => c._id === chef._id));
     await Chef.updateOne({ _id: chef._id }, { isAvailable: true });
+  });
+
+  await t.test('travel preview enforces ownership, coverage, chef opt-in and hard limits', async () => {
+    const path = '/api/v2/serviceability';
+    const input = { chefId: chef._id, service: 'home_visit' };
+    const check = () => call(path, buyer, input, 200, 'POST');
+    await call(path, null, input, 401, 'POST');
+    await call(path, cook, input, 403, 'POST');
+    await call(path, buyer, { ...input, latitude: 40 }, 400, 'POST');
+    assert.equal((await check()).code, 'address_required');
+    const point = { revision: 0, address: 'Gate', country: 'Japan', source: 'manual',
+      confirmed: true, latitude: 35.6, longitude: 139.7 };
+    const limits = { maxKm: 10, maxMinutes: 30 };
+    await call('/customer/locations', buyer, { ...point, travel: limits }, 400, 'PUT');
+    await call('/customer/locations', buyer, point, 200, 'PUT');
+    const base = { ...point, latitude: 35.62 };
+    const saveBase = data => call('/chef/locations', cook, { ...base, ...data }, 200, 'PUT');
+    await saveBase({});
+    assert.equal((await check()).code, 'unavailable');
+    await saveBase({ revision: 1, travel: limits, latitude: 40 });
+    assert.equal((await check()).code, 'unavailable');
+    assert.equal(calls, 0);
+    await saveBase({ revision: 2, travel: limits });
+    assert.deepEqual(await check(), { code: 'within_limits', bookingEnabled: false });
+    await saveBase({ revision: 3, travel: { ...limits, maxKm: 4 } });
+    assert.equal((await check()).code, 'travel_limit');
+    assert.equal(calls, 2);
   });
 
   await t.test('reject changed totals, invalid quantities, foreign dishes and invalid shifts', async () => {
@@ -326,4 +360,173 @@ test('booking lifecycle on transactional MongoDB', async t => {
       restored?.terminate();
     }
   });
+  await t.test('identity review, collision, suspension and expiry guard new commitments', async t => {
+    body.selectedDate = new Date(monday.getTime() + 210 * 86400000).toISOString().slice(0, 10);
+    const { randomUUID } = require('node:crypto');
+    const { digest, cookieName } = backend('./middleware/authAdminMiddleware');
+    const token = randomBytes(32).toString('hex');
+    const { insertedId } = await mongoose.model('Admin').collection.insertOne({
+      role: 'Admin', sessionHash: digest(token), sessionExpires: new Date(Date.now() + 60000),
+    });
+    const reference = randomUUID();
+    const approval = { action: 'approve', revision: 0, reference, reason: 'checked',
+      expiresAt: new Date(Date.now() + 365 * 86400000).toISOString() };
+    const headers = { 'Content-Type': 'application/json', 'X-Admin-Request': '1', cookie: cookieName + '=' + token };
+    const decide = async (id, data, expected = 200) => {
+      const response = await fetch(base + '/admin/identity/' + id, { method: 'POST', headers, body: JSON.stringify(data) });
+      assert.equal(response.status, expected, await response.clone().text());
+      return expected === 200 ? (await response.json()).state : null;
+    };
+    const previous = process.env.PROFESSIONAL_IDENTITY;
+    try {
+      process.env.PROFESSIONAL_IDENTITY = 'off';
+      await decide(chef._id, approval, 404);
+      process.env.PROFESSIONAL_IDENTITY = 'enforce';
+      const url = '/customer/dashboard/chefDetails';
+      const anonymous = await fetch(base + '/admin/identity/' + chef._id, {
+        method: 'POST', headers: { 'X-Admin-Request': '1' },
+      });
+      assert.equal(anonymous.status, 401);
+      const queue = async () => {
+        const response = await fetch(base + '/admin/track-user', { headers });
+        assert.equal(response.status, 200);
+        return response.json();
+      };
+      assert.equal((await queue()).find(user => user._id === chef._id).identity.state, 'pending');
+      await create({}, 409);
+      assert.equal((await call(url, buyer)).length, 0);
+      await call('/customer/chefdetails/' + chef._id, buyer, null, 404);
+      await decide(chef._id, { ...approval, reference: 'invalid' }, 400);
+      const alt = await Chef.findOne({ name: 'Other' });
+      const extra = await Chef.create({ name: 'Third', email: 'third@example.test', password: password(), location: 'Mumbai' });
+      const results = await Promise.all([decide(alt.id, approval), decide(extra.id, approval)]);
+      assert.deepEqual(results.sort(), ['approved', 'duplicate']);
+      const duplicate = await mongoose.model('IdentityReview').findOne({ state: 'duplicate' });
+      assert.equal(duplicate.professional, undefined);
+      const next = { ...approval, reference: randomUUID() };
+      assert.equal(await decide(chef._id, next), 'approved');
+      await decide(chef._id, next, 409);
+      const list = await call(url, buyer);
+      assert.equal(list.length, 1);
+      assert.ok(!JSON.stringify(list).includes(next.reference));
+      const adminList = await queue();
+      assert.equal(adminList.find(user => user._id === chef._id).identity.state, 'approved');
+      assert.ok(!JSON.stringify(adminList).includes(next.reference));
+      await t.test('capacity preview, concurrent holds, schedule change and release', async t => {
+        const previousMode = process.env.CAPACITY_MODE;
+        const setSlot = s => Chef.updateOne({ _id: chef._id }, { 'schedule.0.slots': [s] });
+        const request = { ...body, selectedDate: new Date(+monday + 280 * 86400000).toISOString().slice(0, 10) };
+        const preview = (changes = {}, status = 200) =>
+          call(path + '/availability', buyer, { ...request, ...changes }, status, 'POST');
+        try {
+          process.env.CAPACITY_MODE = 'off';
+          await preview({}, 404);
+          process.env.CAPACITY_MODE = 'preview';
+          await setSlot({ ...slot, maxOrders: 5 });
+          const discover = (who = buyer, changes = {}, status = 200) => call('/customer/discovery', who, {
+            date: request.selectedDate, start: '09:00', guests: 2, hours: 2, ...changes,
+          }, status, 'POST');
+          await discover(buyer, {}, 404);
+          process.env.DISCOVERY_PREVIEW = 'true';
+          await discover(buyer, {}, 404);
+          const count = await Order.countDocuments();
+          const revision = (await Chef.findById(chef._id)).bookingRevision;
+          assert.equal((await preview()).requiredMinutes, 46);
+          await preview({ numberOfPeople: 9, duration: 1 }, 409);
+          assert.equal(await Order.countDocuments(), count);
+          assert.equal((await Chef.findById(chef._id)).bookingRevision, revision);
+          process.env.CAPACITY_MODE = 'enforce';
+          await t.test('home visit discovery checks ownership, route, workload and public fields', async t => {
+            await discover(cook, {}, 403);
+            await discover(buyer, { latitude: 1 }, 400);
+            assert.equal((await discover(second)).code, 'address_required');
+            assert.deepEqual((await discover()).ids, []);
+            await call('/chef/locations', cook, { revision: 4, address: 'Gate', country: 'Japan',
+              source: 'manual', confirmed: true, latitude: 35.62, longitude: 139.7,
+              travel: { maxKm: 10, maxMinutes: 30 } }, 200, 'PUT');
+            assert.deepEqual(await discover(), { code: 'checked', ids: [chef._id], next: null, bookingEnabled: false });
+            process.env.VISIT_RANKING = 'true';
+            const Customer = backend('./models/Customer/CustomerSchema');
+            await Customer.updateOne({ name: 'Buyer' },
+              { $set: { specialtiesPreferences: ['Indian'] } });
+            process.env.VISIT_BALANCING = 'true';
+            const ranked = await discover();
+            assert.equal(ranked.balanced, true);
+            assert.deepEqual(ranked.ids, [chef._id]);
+            assert.deepEqual(Object.keys(ranked.reasons), [chef._id]);
+            assert.ok(ranked.reasons[chef._id].includes('Matches your cuisine preferences'));
+            assert.deepEqual((await discover(buyer, { guests: 9, hours: 1 })).ids, []);
+            assert.equal((await discover(buyer, { after: chef._id })).code, 'restart');
+            await t.test('road outage withholds results and the same search recovers', async () => {
+              await call('/customer/locations', second, { revision: 0, address: 'Test', country: 'Japan',
+                source: 'manual', confirmed: true, latitude: 35.61, longitude: 139.7 }, 200, 'PUT');
+              offline = true;
+              try {
+                assert.deepEqual(await discover(second, {}, 503), { code: 'discovery_unavailable' });
+              } finally { offline = false; }
+              assert.deepEqual((await discover(second)).ids, [chef._id]);
+            });
+            await t.test('ranking outage returns only checked IDs without recommendation claims', async sub => {
+              sub.mock.method(backend('./services/visitRanking'), 'recommend', async () => { throw Error('offline'); });
+              assert.deepEqual(await discover(), { code: 'checked', ids: [chef._id], next: null, bookingEnabled: false });
+            });
+          });
+          await create({ ...request, numberOfPeople: 9, duration: 1, total: 670 }, 409);
+          const responses = await Promise.all([buyer, second].map(token => fetch(base + path, {
+            method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify(request),
+          })));
+          assert.deepEqual(responses.map(r => r.status).sort(), [201, 409]);
+          assert.deepEqual((await discover()).ids, []);
+          const held = await responses.find(r => r.ok).json();
+          assert.equal(held.capacity.travelMinutes, 30);
+          const moved = { ...slot, startTime: '09:15', maxOrders: 5 };
+          await setSlot(moved);
+          request.selectedTimeSlot = { ...moved, day: 'Monday' };
+          await preview({}, 409);
+          await create(request, 409);
+          await change(held._id, 'accept', 404);
+          await cancel(held._id, responses[0].ok ? buyer : second);
+          await preview();
+          const next = await create(request);
+          await Order.updateOne({ _id: next._id }, { timerExpiry: new Date(0) });
+          await preview();
+        } finally {
+          delete process.env.VISIT_BALANCING;
+          delete process.env.VISIT_RANKING;
+          delete process.env.DISCOVERY_PREVIEW;
+          await setSlot(slot);
+          if (previousMode === undefined) delete process.env.CAPACITY_MODE;
+          else process.env.CAPACITY_MODE = previousMode;
+        }
+      });
+      const order = await create();
+      await decide(chef._id, { action: 'suspend', revision: 1, reason: 'safety' });
+      await change(order._id, 'accept', 404);
+      const override = await fetch(base + '/admin/track-order/update-status/' + order._id, {
+        headers, method: 'PATCH', body: JSON.stringify({ status: 'Confirmed' }),
+      });
+      assert.equal(override.status, 404);
+      assert.equal((await Order.findById(order._id)).status, 'Pending');
+      await cancel(order._id);
+      await create({}, 409);
+      const self = await call('/chef/chefhprofile/me', cook);
+      assert.equal(self.chef.identity.state, 'suspended');
+      assert.ok(!JSON.stringify(self).includes(next.reference));
+      const appeal = '/chef/chefhprofile/identity-appeal';
+      await call(appeal, buyer, { revision: 2 }, 403, 'POST');
+      await call(appeal, cook, { revision: 2 }, 204, 'POST');
+      await call(appeal, cook, { revision: 2 }, 409, 'POST');
+      assert.equal((await queue()).find(user => user._id === chef._id).identity.appealed, true);
+      await decide(chef._id, { action: 'restore', revision: 2, reason: 'appeal' }, 409);
+      await decide(chef._id, { action: 'restore', revision: 3, reason: 'appeal' });
+      await decide(chef._id, { ...next, action: 'renew', revision: 4, expiresAt: new Date(Date.now() + 86400000).toISOString() });
+      await create({}, 409);
+      assert.equal(await mongoose.model('IdentityDecision').countDocuments({ actor: insertedId }), 6);
+    } finally {
+      if (previous === undefined) delete process.env.PROFESSIONAL_IDENTITY;
+      else process.env.PROFESSIONAL_IDENTITY = previous;
+    }
+  });
+
 });

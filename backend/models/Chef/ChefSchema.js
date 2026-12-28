@@ -114,6 +114,8 @@ const ChefSchema = new mongoose.Schema(
 
 // Index specialties for faster querying
 ChefSchema.index({ specialties: 1 });
+ChefSchema.index({ status: 1, isVerified: 1, isAvailable: 1, 'schedule.day': 1,
+  'schedule.isWorking': 1, 'schedule.slots.startTime': 1, _id: 1 });
 
 const Chef = User.discriminator('Chef', ChefSchema);
 module.exports = Chef;

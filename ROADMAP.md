@@ -1,6 +1,6 @@
 # ChefConnect roadmap
 
-Continue in the existing repository. Phase 1 landed in `main` through PR #5. Phase 2 is on `feature/phase2-frontend-redesign` pending merge approval. Work through one module at a time and extend regression coverage with each change.
+Continue in the existing repository. Phase 1 landed in `main` through PR #5. Work through one module at a time and extend regression coverage with each change.
 
 ## Recovery and stabilization
 
@@ -64,6 +64,19 @@ Phase 3 defines contracts, starts critical privacy and safety safeguards and clo
 | 6 | Implement the 3.4 travel pay and 3.7 pricing engine, checkout, ledger, payouts and 3.8 refund rules. Replace simulated quotes before any paid rollout |
 | 7–9 | Complete 3.5B assurance and 3.9 controls, staff support and validate integrations in staging. Apply privacy requirements before collecting real data |
 | 10–11 | Prove release gates in testing, then open only an approved regional pilot |
+
+## Phase 4 implementation
+
+- [4.1 Marketplace catalog](docs/phase-4-1-service-catalog.md) implemented as a customer-only backend preview. Disabled by default. No booking authorization.
+- [4.2 Professional identity](docs/phase-4-2-professional-identity.md) adds manual identity review and eligibility enforcement behind a separate switch. Provider verification, account consolidation and migration sign-off remain open.
+- [4.3 Private locations](docs/phase-4-3-private-locations.md) supports manual coordinates, one-time GPS and optional Photon search. Disabled by default.
+- [4.4 Service areas and travel feasibility](docs/phase-4-4-travel.md) adds optional two-way driving checks. No booking authorization.
+- [4.5 Chef capacity and availability](docs/phase-4-5-capacity.md) adds opt-in checks for single-chef visits. Disabled by default.
+- [4.6 Provisional home visit search](docs/phase-4-6-discovery.md) checks identity, travel and capacity before displaying matches. Disabled by default.
+- [4.7 Home visit ranking](docs/phase-4-7-visit-ranking.md) orders each eligible group by saved cuisines and recent reviews with daily tie rotation. Disabled by default.
+- [4.8 Exposure balancing](docs/phase-4-8-exposure.md) rotates home visit groups and near ties with a repeatable synthetic comparison. Disabled by default.
+- [4.9 Discovery performance and resilience](docs/phase-4-9-discovery-performance.md) batches provisional checks, limits concurrent work and measures local search latency.
+- [4.10 Branch review](docs/phase-4-10-review.md) covers directory recommendations, error handling and remaining release checks. Merge pending verification.
 
 ## Phase 1.6 decisions
 

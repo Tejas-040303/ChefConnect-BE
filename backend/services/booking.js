@@ -14,11 +14,72 @@ const id = value => typeof value === 'string' && /^[a-f0-9]{24}$/i.test(value);
 const positive = n => Number.isSafeInteger(n) && n > 0;
 const instant = (date, time) => Date.parse(date + 'T' + time.padStart(5, '0') + ':00+05:30');
 
-async function reserve(customer, body) {
+const capacity = require('./capacity');
+
+function shift(chef, selectedTimeSlot, date, duration) {
+  const { startTime, endTime } = selectedTimeSlot;
+  const slot = chef.schedule.find(s => s.isWorking && s.day === selectedTimeSlot.day)
+    ?.slots.find(s => s.startTime === startTime && s.endTime === endTime);
+  if (!slot || !positive(slot.maxOrders)) throw new BookingError('Select an available shift.');
+  const start = instant(date, startTime);
+  if (!(start > Date.now()) || !(instant(date, endTime) - start >= duration * 3600000))
+    throw new BookingError('Choose a future shift that fits the duration.');
+  return { slot, start };
+}
+
+// Read one provisional group from a single snapshot. The full menu, price,
+// identity and calendar are still rechecked on reservation.
+async function previewGroup(query, page, size, { date, day, start, guests, hours }, signal) {
+  return mongoose.connection.transaction(async session => {
+    const chefs = await Chef.find(query).session(session).maxTimeMS(1500).sort('_id').limit(size + 1)
+      .select('schedule dishes specialties').lean();
+    if (page) {
+      if (chefs.length !== page.ids.length) return null;
+      chefs.sort((a, b) => page.ids.indexOf(String(a._id)) - page.ids.indexOf(String(b._id)));
+    }
+    const group = chefs.slice(0, size);
+    const ids = group.map(c => c._id);
+    if (!ids.length) return { chefs, plans: [] };
+    signal.throwIfAborted();
+    const people = await mongoose.model('Professional').find({ primary: { $in: ids }, suspended: false })
+      .select('primary expiresAt').session(session).maxTimeMS(1500).lean();
+    const menu = await Dish.find({ chef: { $in: ids }, _id: { $in: group.flatMap(c => c.dishes) }, price: { $gt: 0 } })
+      .select('chef price').session(session).maxTimeMS(1500).lean();
+    const selectedDate = new Date(date);
+    const orders = await capacity.commitments({ $in: ids }, +selectedDate, session).maxTimeMS(1500);
+    const plans = [];
+    for (const chef of group) {
+      signal.throwIfAborted();
+      const slot = chef.schedule.find(s => s.day === day && s.isWorking)?.slots.find(s => s.startTime === start);
+      const person = people.find(p => p.primary.equals(chef._id));
+      if (!slot || !(person?.expiresAt > instant(date, slot.endTime))) continue;
+      const selectedTimeSlot = { day, startTime: start, endTime: slot.endTime };
+      try { shift(chef, selectedTimeSlot, date, hours); }
+      catch (error) {
+        if (error instanceof BookingError) continue;
+        throw error;
+      }
+      const dish = menu.find(d => d.chef.equals(chef._id) && chef.dishes.some(id => id.equals(d._id)) &&
+        positive(Math.round(d.price * 100)) && positive(3000 * hours * guests + Math.round(d.price * 100)));
+      if (!dish) continue;
+      const nearby = orders.filter(o => o.chef.equals(chef._id));
+      // Enforced single-chef capacity excludes every overlap, including exact starts.
+      if (nearby.some(o => +o.selectedDate === +selectedDate && o.selectedTimeSlot.startTime === start)) continue;
+      const plan = await capacity.check({ selectedDate, selectedTimeSlot, duration: hours,
+        numberOfPeople: guests, dishes: [{ dish: dish._id, quantity: 1 }] }, session, nearby);
+      if (!plan.error) plans.push({ chef, plan });
+    }
+    return { chefs, plans };
+  }, { readConcern: { level: 'snapshot' } });
+}
+
+async function plan(customer, body, preview) {
+  const mode = capacity.mode();
+  if (preview && mode === 'off') throw new BookingError('Availability disabled.', 404);
   const { chefId, dishes, numberOfPeople, duration, selectedDate, selectedTimeSlot,
     deliveryAddress, diet, allergies, specialInstructions, total } = body;
   if (!id(chefId) || !positive(numberOfPeople) || !positive(duration) || duration > 6 ||
-      typeof deliveryAddress !== 'string' || !deliveryAddress.trim() ||
+      !preview && (typeof deliveryAddress !== 'string' || !deliveryAddress.trim()) ||
       !Array.isArray(dishes) || !dishes.length ||
       !dishes.every(item => id(item?.dish) && positive(item.quantity)) ||
       new Set(dishes.map(item => item.dish.toLowerCase())).size !== dishes.length)
@@ -34,17 +95,15 @@ async function reserve(customer, body) {
 
   return mongoose.connection.transaction(async session => {
     // A write on the same chef serializes concurrent reservations across API instances.
-    const chef = await Chef.findOneAndUpdate(
-      { _id: chefId, status: 'active', isAvailable: true, isVerified: true },
+    const filter = { _id: chefId, status: 'active', isAvailable: true, isVerified: true };
+    const chef = preview ? await Chef.findOne(filter).session(session) : await Chef.findOneAndUpdate(filter,
       { $inc: { bookingRevision: 1 } }, { session, timestamps: false });
     if (!chef) throw new BookingError('Chef unavailable.', 409);
     const { startTime, endTime } = selectedTimeSlot;
-    const slot = chef.schedule.find(s => s.isWorking && s.day === selectedTimeSlot.day)
-      ?.slots.find(s => s.startTime === startTime && s.endTime === endTime);
-    if (!slot || !positive(slot.maxOrders)) throw new BookingError('Select an available shift.');
-    const start = instant(date, startTime);
-    if (!(start > Date.now()) || !(instant(date, endTime) - start >= duration * 3600000))
-      throw new BookingError('Choose a future shift that fits the duration.');
+    const { slot, start } = shift(chef, selectedTimeSlot, date, duration);
+
+    const calendar = await require('./professionals').lockCalendar(chefId, session, instant(date, endTime), preview);
+    if (!calendar) throw new BookingError('Chef unavailable.', 409);
 
     const menu = await Dish.find({ chef: chefId, _id: { $in: dishes.map(d => d.dish) } }).session(session);
     let paise = 3000 * duration * numberOfPeople;
@@ -55,7 +114,7 @@ async function reserve(customer, body) {
       paise += Math.round(item.price * 100) * quantity;
       return { dish, quantity, unitPrice: item.price, dishName: item.name };
     });
-    if (!positive(paise) || typeof total !== 'number' || Math.round(total * 100) !== paise)
+    if (!positive(paise) || !preview && (typeof total !== 'number' || Math.round(total * 100) !== paise))
       throw new BookingError('Price changed. Refresh and review the total.', 409);
 
     const occupied = await Order.find({
@@ -65,11 +124,22 @@ async function reserve(customer, body) {
     }).select('customer').session(session);
     if (occupied.some(o => o.customer.equals(customer))) throw new BookingError('Already booked this shift.', 409);
     if (occupied.length >= slot.maxOrders) throw new BookingError('This shift is full.', 409);
+    let deadline = start;
+    let snapshot;
+    if (preview || mode === 'enforce') {
+      const result = await capacity.check({ chef: chefId, selectedDate: day, selectedTimeSlot,
+        numberOfPeople, duration, dishes: lines }, session);
+      if (result.error) throw new BookingError(result.error, 409);
+      snapshot = { requiredMinutes: result.requiredMinutes, travelMinutes: result.travelMinutes };
+      if (preview) return snapshot;
+      deadline = result.departure;
+    }
     const order = new Order({
+      capacity: snapshot,
       customer, chef: chefId, dishes: lines, numberOfPeople, duration, selectedDate: day,
       selectedTimeSlot: { day: selectedTimeSlot.day, startTime, endTime }, deliveryAddress,
       diet, allergies, specialInstructions, total: paise / 100, paymentMethod: 'Cash',
-      timerExpiry: new Date(Math.min(start, Date.now() + 300000))
+      timerExpiry: new Date(Math.min(deadline, Date.now() + 300000))
     });
     await order.save({ session });
     return order;
@@ -81,4 +151,8 @@ function expireDue(scope = {}) {
     { status: 'Expired' });
 }
 
-module.exports = { reserve, BookingError, expireDue };
+module.exports = {
+  reserve: (customer, body) => plan(customer, body, false),
+  preview: (customer, body) => plan(customer, body, true),
+  previewGroup, BookingError, expireDue
+};

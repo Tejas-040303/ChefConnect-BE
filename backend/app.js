@@ -1,5 +1,6 @@
 const express = require("express");
 require("dotenv").config();
+require("./services/capacity").mode();
 const { origin } = require('./config/security')(process.env);
 const cors = require("cors");
 const http = require("http");
@@ -64,8 +65,19 @@ app.use("/comman/auth", authRoutes);// it's in admin route folder as it is requi
 app.use("/api/chat", chatRoute); 
 
 const { protect, authorizeRole, verifySession, sockets } = require('./middleware/validate');
+app.use('/api/v2', require('./routes/marketplace')(process.env, protect, authorizeRole));
 app.use('/chef', protect, authorizeRole('Chef'));
 app.use('/customer', protect, authorizeRole('Customer'));
+const locations = require('./routes/locations')(process.env);
+app.use('/chef/locations', locations);
+app.use('/customer/locations', locations);
+app.use('/customer/discovery', require('./routes/discovery')(process.env));
+if (require('./services/travel').policy(process.env)) {
+  app.locals.travelPreview = true;
+  app.use('/api/v2/serviceability', protect, authorizeRole('Customer'), require('./routes/travel')(process.env));
+} else if (process.env.TRAVEL_PREVIEW === 'true') {
+  console.warn('Travel preview disabled. Check catalog, locations and zone settings.');
+}
 app.post('/chef/payment/verify_chef_payment', require('./controllers/Customer/paymentController').verifyChefPayment);
 
 // Chef routes

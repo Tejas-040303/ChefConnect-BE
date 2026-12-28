@@ -1,8 +1,40 @@
+import TravelPreview from "./TravelPreview";
 import { apiOrigin } from '../../apiOrigin';
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { FaRupeeSign } from "react-icons/fa";
+
+function CapacityCheck({ chefId, data, mode }) {
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function check() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const { data: result } = await axios.post(apiOrigin + "/customer/cheforder/availability", {
+        chefId, selectedDate: data.selectedDate, selectedTimeSlot: data.selectedTimeSlot,
+        duration: Number(data.duration), numberOfPeople: Number(data.numberOfPeople),
+        dishes: data.selectedDishes.map(dish => ({ dish, quantity: 1 })),
+      }, { headers: { Authorization: "Bearer " + sessionStorage.getItem("token") } });
+      setMessage("Available now. Estimated work including cleanup is " + result.requiredMinutes +
+        " min. Travel allowance is " + result.travelMinutes + " min each way. No slot held.");
+    } catch (error) {
+      setMessage(error.response?.data?.message || "Unable to check availability. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="bg-white rounded-xl p-6 mb-6">
+      <button type="button" className="font-semibold underline" disabled={busy} onClick={check}>
+        {busy ? "Checking…" : "Check availability"}
+      </button>
+      <p className="text-sm mt-2">{mode === "preview" ? "Estimate only." : "Checked again at booking."} Travel uses a fixed buffer.</p>
+      <p role="status">{message}</p>
+    </section>
+  );
+}
 
 const BookThisChef = () => {
   const { id } = useParams();
@@ -273,6 +305,7 @@ const BookThisChef = () => {
           </div>
           {}
           <div className="p-6 md:p-8">
+            {chef.travelPreview && <TravelPreview key={chef._id} chefId={chef._id} />}
             <form onSubmit={handleSubmit} className="space-y-8">
               {}
               <div className="bg-amber-50 p-6 rounded-xl">
@@ -529,7 +562,7 @@ const BookThisChef = () => {
                                 {slot.startTime}-{slot.endTime}
                               </span>
                               <span className={`block text-sm ${slotPassed ? "text-gray-400" : "text-gray-500"} mt-1`}>
-                                Max Orders: {slot.maxOrders}
+                                {chef.capacityMode === "enforce" ? "Private visit" : "Max Orders: " + slot.maxOrders}
                               </span>
                               {slotPassed && (
                                 <span className="block text-xs text-gray-500 mt-1 italic">
@@ -565,7 +598,11 @@ const BookThisChef = () => {
                   </p>
                 )}
               </div>
-              {}
+              {chef.capacityMode && formData.selectedTimeSlot?.startTime && formData.selectedDishes.length > 0 && (
+                <CapacityCheck chefId={id} mode={chef.capacityMode} data={formData}
+                  key={JSON.stringify([id, formData.selectedDate, formData.selectedTimeSlot,
+                    formData.selectedDishes, formData.duration, formData.numberOfPeople])} />
+              )}
               <div className="bg-white border border-amber-200 rounded-xl p-6 shadow-md">
                 <div className="flex justify-between items-center mb-6">
                   <h3 className="text-xl font-bold text-gray-800">

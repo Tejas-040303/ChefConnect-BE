@@ -1,9 +1,11 @@
+import IdentityReview from "./IdentityReview";
 import { useSearchParams } from "react-router-dom";
 import React, { useEffect, useState } from "react";
 import adminApi from '../../adminApi';
 
 function TrackUser() {
   const [users, setUsers] = useState([]);
+  const [identityFilter, setIdentityFilter] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -19,6 +21,7 @@ function TrackUser() {
   const [params, setParams] = useSearchParams();
   const pending = params.get("verification") === "pending";
   const filteredUsers = users.filter(user =>
+    (!identityFilter || (identityFilter === 'appeals' ? user.identity?.appealed : user.identity?.state === identityFilter)) &&
     (!pending || (user.role === "Chef" && user.status === "active" && user.isVerified === false)) &&
     [user.name, user.email, user.role, user.address, user.status].some(value =>
       String(value || '').toLowerCase().includes(searchQuery.trim().toLowerCase())));
@@ -44,6 +47,12 @@ function TrackUser() {
       <h1 className="cc-heading">User management</h1>
       {error && <p role="alert" className="text-red-700">{error}</p>}
       <div className="admin-search">
+        {users.some(user => user.identity) && <select aria-label="Identity queue" value={identityFilter}
+          onChange={event => setIdentityFilter(event.target.value)}>
+          <option value="">All identity states</option>
+          {['pending','duplicate','rejected','approved','suspended','expired','appeals'].map(state =>
+            <option key={state} value={state}>{state}</option>)}
+        </select>}
         <label>
           <input type="checkbox" checked={pending}
             onChange={event => setParams(event.target.checked ? { verification: "pending" } : {})} />
@@ -189,6 +198,10 @@ function TrackUser() {
                           <h3 className="text-lg font-medium text-gray-900 mb-2">
                             Chef Details
                           </h3>
+                          {user.identity && <IdentityReview user={user} onRefresh={async () => {
+                            const { data } = await adminApi.get("/track-user");
+                            setUsers(data);
+                          }} />}
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                               <p className="text-sm text-gray-600">

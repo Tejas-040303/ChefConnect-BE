@@ -39,7 +39,7 @@ export async function logout(event) {
 // Never attach a user credential to unrelated services or the admin API.
 function protectedRequest(config) {
   const url = new URL(config.url, window.location.origin);
-  return url.origin === api && /^\/(chef|customer|api\/chat|comman\/auth\/(me|logout))(\/|$)/.test(url.pathname);
+  return url.origin === api && /^\/(chef|customer|api\/chat|api\/v2|comman\/auth\/(me|logout))(\/|$)/.test(url.pathname);
 }
 axios.interceptors.request.use(config => {
   const token = sessionStorage.getItem('token');

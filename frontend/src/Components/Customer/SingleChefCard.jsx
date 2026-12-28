@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ChefHat, MapPin, Star } from 'lucide-react';
 import { Card, Button, Heading } from '../../ui';
 
-export default function SingleChefCard({ chef, recommended }) {
+export default function SingleChefCard({ chef, recommended, reasons }) {
   const navigate = useNavigate();
   const [missing, setMissing] = useState(false);
   const { img, name, location, specialty, averageRating, reviewCount, minimumOrder } = chef;
@@ -17,6 +17,7 @@ export default function SingleChefCard({ chef, recommended }) {
       <Heading>{name}</Heading>
       {location && <p><MapPin size={17} />{location}</p>}
       <p>{specialty}</p>
+      {reasons?.length > 0 && <p className="text-sm font-semibold">{reasons.join(' · ')}</p>}
       <p><Star size={17} />{reviewCount ? averageRating.toFixed(1) + ' / 5 · ' + reviewCount +
         (reviewCount === 1 ? ' review' : ' reviews') : 'No ratings yet'}</p>
       <strong>{minimumOrder ? 'Minimum order ₹' + Number(minimumOrder).toLocaleString('en-IN') : 'No minimum order'}</strong>

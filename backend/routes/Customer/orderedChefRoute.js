@@ -5,6 +5,16 @@ const {cancelOrder, createOrder, customerBooking, orderHistory, getOrderDetails,
 const { protect } = require("../../middleware/validate");
 
 
+const { preview, BookingError } = require('../../services/booking');
+router.post('/availability', protect, async (req, res) => {
+  try {
+    res.json(await preview(req.user._id, req.body || {}));
+  } catch (error) {
+    if (error instanceof BookingError) return res.status(error.status).json({ message: error.message });
+    res.status(500).json({ message: 'Could not check availability.' });
+  }
+});
+
 router.post("/", protect, createOrder);
 
 router.get("/bookings", protect, customerBooking);

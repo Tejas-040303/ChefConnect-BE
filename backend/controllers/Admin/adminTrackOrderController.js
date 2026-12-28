@@ -37,7 +37,7 @@ const getAllOrders = async (req, res) => {
 
     res.status(200).json(orders);
   } catch (error) {
-    res.status(500).json({ message: "Server Error", error: error.message });
+    res.status(500).json({ message: "Could not process the order." });
   }
 };
 
@@ -53,21 +53,24 @@ const updateOrderStatus = async (req, res) => {
       ['Expired', { status: 'Pending', timerExpiry: { $lte: new Date() } }]
     ]);
     if (!allowed.has(status)) return res.status(400).json({ message: 'Invalid status.' });
-    const order = await Order.findOneAndUpdate(
-      { _id: orderId, ...allowed.get(status) }, { status }, { returnDocument: 'after', runValidators: true })
-      .populate({
+    const filter = { _id: orderId, ...allowed.get(status) };
+    const update = session => Order.findOneAndUpdate(
+      status === 'Confirmed' ? { ...filter, timerExpiry: { $gt: new Date() } } : filter,
+      { status }, { returnDocument: 'after', runValidators: true, session });
+    const order = status === 'Confirmed'
+      ? await require('../../services/professionals').confirm(filter, update)
+      : await update(null);
+    if (order) await order.populate([{
         path: "customer",
         select: "name email"
-      })
-      .populate({
+      }, {
         path: "chef",
         select: "name email"
-      })
-      .populate({
+      }, {
         path: "dishes.dish",
         model: "Dish",
         select: "name price description category subCategory"
-      });
+      }]);
 
     if (!order) {
       return res.status(404).json({ message: "Order not found" });
@@ -80,7 +83,7 @@ const updateOrderStatus = async (req, res) => {
     }
     res.status(200).json(order);
   } catch (error) {
-    res.status(500).json({ message: "Server Error", error: error.message });
+    res.status(500).json({ message: "Could not process the order." });
   }
 };
 

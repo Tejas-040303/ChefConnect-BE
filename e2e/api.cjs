@@ -38,6 +38,17 @@ cloud.upload_stream = (options, callback) => {
   });
 };
 cloud.destroy = async () => ({ result: "ok" });
+const { config, matrix } = require("./travel-fixture.cjs");
+if (process.env.CHEF_DEMO === "true") {
+  const zones = JSON.parse(config.TRAVEL_ZONES);
+  zones[0].areas = [[73.6, 18.3, 74.1, 18.8]];
+  zones[0].exclude = [];
+  config.TRAVEL_ZONES = JSON.stringify(zones);
+}
+Object.assign(process.env, config);
+const travel = backend("./services/travel");
+const routing = travel.routing;
+travel.routing = endpoint => routing(endpoint, async () => Response.json(matrix()));
 const server = backend("./app");
 server.once("listening", () => process.send(server.address().port));
 process.on("disconnect", () => process.exit());

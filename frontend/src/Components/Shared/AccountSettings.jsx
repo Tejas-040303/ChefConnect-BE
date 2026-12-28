@@ -1,3 +1,4 @@
+import PrivateLocation from "./PrivateLocation";
 import { Button, Card, Field, Heading, Modal, Notice } from '../../ui';
 import { apiOrigin } from '../../apiOrigin';
 import React, { useState } from 'react';
@@ -75,6 +76,7 @@ function AccountSettings({ chef = false }) {
 
   return <section className="buyer-settings cc-stack">
     <Heading as="h1">Account settings</Heading>
+    <PrivateLocation chef={chef} />
     {message && <Notice>{message}</Notice>}
     <Card>
       <form onSubmit={handlePasswordChange} className="cc-stack">

@@ -18,7 +18,7 @@ const getChefOrders = async (req, res) => {
 
     res.json({ orders });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: 'Could not process the order.' });
   }
 };
 
@@ -38,7 +38,7 @@ const orderHistory = async (req, res) => {
 
     res.json(orders);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: 'Could not process the order.' });
   }
 };
 
@@ -66,20 +66,21 @@ const getOrderDetails = async (req, res) => {
     res.json(order);
   } catch (error) {
     console.error("Error in order detail route:", error);
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: 'Could not process the order.' });
   }
 };
 
 const acceptOrder = async (req, res) => {
   try {
-    const order = await Order.findOneAndUpdate(
-      { _id: req.params.id, chef: req.user._id, status: "Pending", timerExpiry: { $gt: new Date() } },
-      { status: "Confirmed" },
-      { returnDocument: "after" }
-    )
-      .populate("customer", "name email")
-      .populate("chef", "name")
-      .populate("dishes.dish", "name price");
+    const filter = { _id: req.params.id, chef: req.user._id, status: "Pending" };
+    const order = await require('../../services/professionals').confirm(filter, session =>
+      Order.findOneAndUpdate({ ...filter, timerExpiry: { $gt: new Date() } },
+        { status: "Confirmed" }, { returnDocument: "after", session }));
+    if (order) await order.populate([
+      { path: 'customer', select: 'name email' },
+      { path: 'chef', select: 'name' },
+      { path: 'dishes.dish', select: 'name price' },
+    ]);
 
     if (!order) return res.status(404).json({ message: "Order not found" });
 
@@ -115,7 +116,7 @@ const acceptOrder = async (req, res) => {
 
     res.json(order);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(400).json({ message: 'Could not process the order.' });
   }
 };
 
@@ -164,7 +165,7 @@ const rejectOrder = async (req, res) => {
 
     res.json(order);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(400).json({ message: 'Could not process the order.' });
   }
 };
 
@@ -212,7 +213,7 @@ const completeOrder = async (req, res) => {
 
     res.json(populatedOrder);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(400).json({ message: 'Could not process the order.' });
   }
 };
 

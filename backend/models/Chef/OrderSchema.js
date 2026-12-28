@@ -27,6 +27,7 @@ const OrderSchema = new mongoose.Schema({
     },
   }],
   duration: Number,
+  capacity: { requiredMinutes: Number, travelMinutes: Number },
   numberOfPeople: {
     type: Number,
     required: true,
@@ -117,6 +118,13 @@ const OrderSchema = new mongoose.Schema({
 });
 
 OrderSchema.index({ customer: 1, chef: 1, orderDate: -1 });
+OrderSchema.index({ chef: 1, selectedDate: 1, status: 1 });
+// Bound recent recommendation reads to paid completions for a customer or chef.
+for (const field of ['customer', 'chef']) {
+  OrderSchema.index({ [field]: 1, orderDate: -1, _id: -1 }, {
+    partialFilterExpression: { status: 'Completed', isPaid: true, paymentStatus: 'Completed' },
+  });
+}
 OrderSchema.index({ status: 1 });
 OrderSchema.index({ selectedDate: 1, "selectedTimeSlot.startTime": 1 });
 

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 
 const button = (p, name) =>
@@ -219,6 +220,37 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     });
     step(role + " • keyboard skip and responsive home", () =>
       checkLayout(p, "/" + role.toLowerCase() + "/"));
+    step(role + " • confirm, reload and remove a private entrance", async () => {
+      await p.goto(role === "Chef" ? "/chef/setting" : "/customer/settings");
+      const address = p.getByLabel("Street, locality or landmark");
+      await p.getByLabel("Country or territory").fill("日本");
+      await address.fill("北口");
+      await p.getByLabel("Latitude").fill("35.6");
+      await p.getByLabel("Longitude").fill("139.7");
+      await p.getByLabel("I confirm the address and entrance coordinates.").check();
+      await button(p, "Save private location");
+      await text(p, "Private location saved.").waitFor();
+      await p.reload();
+      assert.equal(await address.inputValue(), "北口");
+      assert.equal(await p.getByLabel("Longitude").inputValue(), "139.7");
+      await button(p, "Remove private location");
+      await button(p, "Confirm location removal");
+      await text(p, "Private location removed.").waitFor();
+      assert.equal(await address.inputValue(), "");
+      await p.getByLabel("Country or territory").fill("Japan");
+      await address.fill("Test entrance");
+      await p.getByLabel("Latitude").fill(role === "Chef" ? "35.62" : "35.6");
+      await p.getByLabel("Longitude").fill("139.7");
+      if (role === "Chef") {
+        await p.getByLabel("Allow travel checks", { exact: false }).check();
+        await p.getByLabel("Maximum road distance", { exact: false }).fill("10");
+        await p.getByLabel("Maximum time each way", { exact: false }).fill("30");
+      }
+      await p.getByLabel("I confirm the address and entrance coordinates.").check();
+      await button(p, "Save private location");
+      await text(p, "Private location saved.").waitFor();
+      await p.goto("/" + role.toLowerCase() + "/");
+    });
   }
   let buyer, cook;
   step("Admin • create a disposable admin and sign in", async () => {
@@ -243,7 +275,10 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     const pending = admin.getByRole("checkbox", { name: "Awaiting verification" });
     await pending.waitFor();
     assert.ok(await pending.isChecked());
-    await pending.uncheck();
+    // React Router controls the checkbox through the URL. Wait for both updates.
+    await pending.click();
+    await admin.waitForURL(url => url.pathname === "/admin/track-user" && !url.searchParams.has("verification"));
+    await admin.getByRole("checkbox", { name: "Awaiting verification", checked: false }).waitFor();
   });
   step("Admin • keyboard skip and responsive overview", () => checkLayout(admin, "/admin/"));
   step("Admin • keyboard access, validation and mobile expense dialog", async () => {
@@ -482,6 +517,16 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     await text(chef, "Available for Orders").click();
     await save(chef, "/chefhprofile/me");
   });
+  step("Admin • approve a professional identity for the booking journey", async () => {
+    const row = admin.getByRole("row").filter({ hasText: "Chef Demo" });
+    await row.getByRole("button", { name: "Details", exact: true }).click();
+    await admin.getByLabel("Review UUID").fill(randomUUID());
+    await admin.getByLabel("Expires at midnight UTC on").fill(new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10));
+    await admin.getByLabel("Decision reason").selectOption("checked");
+    await button(admin, "Approve identity");
+    await text(admin, "Professional identity · approved").waitFor();
+    await row.getByRole("button", { name: "Hide", exact: true }).click();
+  });
   step("Admin • verify the chef, sign out and check access", async () => {
     const row = admin.getByRole("row").filter({ hasText: "Chef Demo" });
     await row.getByRole("button", { name: "Verify", exact: true }).click();
@@ -563,6 +608,15 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
       assert.equal(await customer.getByLabel("Search chefs").isVisible(), false);
       await filters.click();
       assert.equal(await customer.getByRole("button", { name: "Indian" }).getAttribute("aria-pressed"), "true");
+      const visitDate = new Date();
+      visitDate.setUTCDate(visitDate.getUTCDate() + 8 - visitDate.getUTCDay());
+      await customer.getByLabel("Visit date").fill(visitDate.toISOString().slice(0, 10));
+      await customer.getByLabel("Shift start").fill("09:00");
+      await button(customer, "Check visits");
+      await customer.getByText(/Provisional matches/).waitFor();
+      await customer.getByText(/Sorted within this group.*Groups rotate daily/).waitFor();
+      await customer.getByText(/Matches your cuisine preferences/).waitFor();
+      await customer.getByLabel("Guests").fill("3");
       await customer.getByLabel("Search chefs").fill("unmatched-test-query");
       await customer.getByText(/No chefs match/).waitFor();
       await filters.click();
@@ -582,6 +636,10 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     await button(customer, "View Chef Demo's profile");
     await button(customer, "Book This Chef");
     await customer.getByText("Paneer Masala").first().waitFor();
+  });
+  step("Customer • preview a two-way drive without reserving a slot", async () => {
+    await button(customer, "Check travel");
+    await customer.getByText(/Both driving directions fit/).waitFor();
   });
   let order;
   async function check(status, paymentStatus = "Pending", isPaid = false) {
@@ -605,6 +663,8 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     });
     await customer.locator("input[type=checkbox]").first().check();
     await customer.locator("label:has([name=timeSlot]) span").first().click();
+    await customer.getByRole("button", { name: "Check availability" }).click();
+    await customer.getByText(/Available now.*No slot held/).waitFor();
     const created = await save(customer, "/customer/cheforder");
     order = await orders.findOne({ customer: buyer._id, chef: cook._id, status: "Pending" });
     assert.equal(created._id, String(order._id));
