@@ -17,11 +17,12 @@ test('booking lifecycle on transactional MongoDB', async t => {
   const { config, matrix } = require('./travel-fixture.cjs');
   Object.assign(process.env, config);
   const travel = backend('./services/travel');
-  let calls = 0, offline = false, returnSeconds = 900;
+  let blockedLeg = 0, calls = 0, offline = false, returnSeconds = 900;
   t.mock.method(travel, 'routing', () => async () => {
     calls++;
     if (offline) throw Error('offline');
     const sample = matrix();
+    if (blockedLeg > 0 && --blockedLeg === 0) sample.distances[0][1] = 20000;
     sample.durations[1][0] = returnSeconds;
     return sample;
   });
@@ -567,6 +568,21 @@ test('booking lifecycle on transactional MongoDB', async t => {
             await change(longer._id, 'accept', 409);
             returnSeconds = 900;
             await change(longer._id, 'accept');
+            const later = { ...slot, startTime: '12:30', endTime: '15:30' };
+            await Chef.updateOne({ _id: chef._id }, { 'schedule.0.slots': [slot, later] });
+            const follow = { ...trip, duration: 1, total: 460, entranceRevision: 2, selectedTimeSlot: { day: 'Monday', ...later } };
+            blockedLeg = 2; // block only the customer-to-customer leg
+            await preview(follow, 409);
+            blockedLeg = 0;
+            const { calendarVersion } = await preview(follow);
+            assert.match(calendarVersion, /^[a-f0-9]{64}$/);
+            await setSlot(later);
+            await create({ ...follow, calendarVersion }, 409);
+            const refreshed = await preview(follow);
+            const pending = await create({ ...follow, calendarVersion: refreshed.calendarVersion });
+            await cancel(pending._id);
+            await preview(follow);
+            await setSlot({ ...slot, maxOrders: 5 });
           });
           await create({ ...request, numberOfPeople: 9, duration: 1, total: 670 }, 409);
           const responses = await Promise.all([buyer, second].map(token => fetch(base + path, {

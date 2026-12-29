@@ -19,8 +19,9 @@ function workload({ numberOfPeople, dishes }) {
 }
 
 function interval(order) {
-  const [h, m] = order.selectedTimeSlot.startTime.split(':').map(Number);
-  const start = +order.selectedDate / 60000 + h * 60 + m;
+  const clock = require('./visitClock');
+  const zone = order.capacity?.timeZone ?? (order._id ? 'Asia/Kolkata' : clock.zone());
+  const start = clock.instant(order.selectedDate, order.selectedTimeSlot.startTime, zone) / 60000;
   const buffer = Math.max(policy.travel, order.capacity?.travelMinutes ?? 0);
   return { from: start - buffer, to: start + order.duration * 60 + buffer };
 }
@@ -54,7 +55,7 @@ function commitments(chef, day, session, exclude) {
     selectedDate: { $gte: new Date(day - 2 * 86400000), $lte: new Date(day + 2 * 86400000) },
     $or: [{ status: 'Pending', timerExpiry: { $gt: new Date() } },
       { status: { $in: ['Confirmed', 'Completed'] } }]
-  }).select('chef selectedDate selectedTimeSlot duration capacity').session(session).lean();
+  }).select('chef customer selectedDate selectedTimeSlot duration capacity +visitRoute').session(session).lean();
 }
 
 async function check(order, session, loaded) {
@@ -65,7 +66,7 @@ async function check(order, session, loaded) {
     return { error: 'Allow at least ' + Math.ceil(requiredMinutes / 60) + ' hours for this menu.' };
   const candidate = interval(order);
   // Current booking dates are local day labels stored at UTC midnight.
-  const departure = (candidate.from - 330) * 60000;
+  const departure = candidate.from * 60000;
   if (departure <= Date.now()) return { error: 'Choose a later shift to allow travel.' };
   const others = loaded ?? await commitments(order.chef, +order.selectedDate, session, order._id);
   return { error: conflict(candidate, others.map(interval)), departure, requiredMinutes, travelMinutes };

@@ -133,18 +133,21 @@ async function lockCalendar(account, session, through, readOnly = false) {
 
 async function confirm(filter, update) {
   const routes = require('./visitRoute');
-  const pending = await Order.findOne(filter).select('customer chef deliveryAddress capacity +visitRoute').lean();
+  const pending = await Order.findOne(filter).select('customer chef deliveryAddress capacity selectedDate selectedTimeSlot duration +visitRoute').lean();
   if (!pending) return null;
   const prior = pending.visitRoute;
   const trip = await routes.check(pending.customer, pending.chef, prior?.homeRevision, pending.deliveryAddress, prior);
+  const checks = require('./visitCalendar');
+  await checks.prepare(pending, trip);
   if (trip && !(trip.snapshot.travelMinutes <= pending.capacity?.travelMinutes))
     throw new routes.RouteError('The new travel time exceeds this hold. Request a new booking.');
   if (mode() !== 'enforce') return update(null);
   return mongoose.connection.transaction(async session => {
     const order = await Order.findOne(filter).session(session);
     if (!order) return null;
-    const end = Date.parse(order.selectedDate.toISOString().slice(0, 10) + 'T' +
-      order.selectedTimeSlot.endTime.padStart(5, '0') + ':00+05:30');
+    const end = require('./visitClock').instant(order.selectedDate, order.selectedTimeSlot.endTime,
+      order.capacity?.timeZone ?? 'Asia/Kolkata');
+    if (!Number.isFinite(end)) return null;
     const chef = await Chef.findOneAndUpdate({ _id: order.chef, status: 'active', isVerified: true },
       { $inc: { bookingRevision: 1 } }, { session, timestamps: false });
     if (!chef || !await lockCalendar(order.chef, session, end)) return null;
@@ -155,6 +158,7 @@ async function confirm(filter, update) {
         day.slots.some(s => s.startTime === slot.startTime && s.endTime === slot.endTime && s.maxOrders > 0));
       if (!chef.isAvailable || !active || (await capacity.check(order, session)).error) return null;
     }
+    await checks.verify(order, trip, session, chef);
     await routes.validate(trip, session);
     return update(session);
   });

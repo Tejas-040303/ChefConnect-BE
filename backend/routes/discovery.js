@@ -84,6 +84,16 @@ module.exports = function discovery(env) {
       if (code !== 'within_limits') return null;
       if (bound && measurement.travelMinutes > plan.travelMinutes &&
           (await capacity.check({ ...candidate, capacity: measurement }, null, nearby)).error) return null;
+      if (bound) {
+        try {
+          await require('../services/visitCalendar').adjacent({ ...candidate, capacity: { timeZone: require('../services/visitClock').zone() } },
+            { snapshot: { ...measurement, baseRevision: base.revision }, sources: [] }, nearby,
+            { zones, route }, destination.location, limits);
+        } catch (error) {
+          if (error.status === 409) return null;
+          throw error;
+        }
+      }
       return { _id: base._id, revision: base.revision };
     }));
     signal.throwIfAborted();

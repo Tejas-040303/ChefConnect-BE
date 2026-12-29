@@ -84,7 +84,7 @@ The first increment covers the existing single-chef flow. The following sequence
 
 1. [5.1 Retry-safe booking creation](docs/phase-5-1-booking-retries.md) — transactional request keys for single-chef bookings.
 2. [5.2 Verified destination and route](docs/phase-5-2-verified-destination.md) — bind bookings to saved entrance revisions, recheck travel and require consent for changes.
-3. **5.3 Calendar holds** — versioned availability, adjacent travel, local time zones, hold expiry and release.
+3. [5.3 Calendar holds](docs/phase-5-3-calendar.md) — versioned availability, adjacent travel, local time zones, hold expiry and release.
 4. **5.4 Team reservations** — reserve all assigned professionals together or release the entire request.
 5. **5.5 Recurring visits** — schedule and manage individual occurrences with explicit acceptance.
 6. **5.6 Dispatch and arrival** — departure, delays, check-in and customer verification.

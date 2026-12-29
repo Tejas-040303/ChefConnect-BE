@@ -12,7 +12,8 @@ class BookingError extends Error {
 
 const id = value => typeof value === 'string' && /^[a-f0-9]{24}$/i.test(value);
 const positive = n => Number.isSafeInteger(n) && n > 0;
-const instant = (date, time) => Date.parse(date + 'T' + time.padStart(5, '0') + ':00+05:30');
+const { instant, zone } = require('./visitClock');
+const calendarChecks = require('./visitCalendar');
 
 const capacity = require('./capacity');
 const requests = require('./bookingRequests');
@@ -101,6 +102,8 @@ async function plan(customer, body, preview, request) {
     if (previous) return previous;
   }
   const trip = await routes.check(customer, chefId, body.entranceRevision, deliveryAddress);
+  const candidate = { chef: chefId, selectedDate: day, selectedTimeSlot, duration, capacity: { timeZone: zone() } };
+  await calendarChecks.prepare(candidate, trip);
   return mongoose.connection.transaction(async session => {
     if (request) {
       const previous = await requests.replay(request, session, BookingError);
@@ -142,9 +145,11 @@ async function plan(customer, body, preview, request) {
       const result = await capacity.check({ chef: chefId, selectedDate: day, selectedTimeSlot,
         numberOfPeople, duration, dishes: lines, capacity: trip?.snapshot }, session);
       if (result.error) throw new BookingError(result.error, 409);
-      snapshot = { requiredMinutes: result.requiredMinutes, travelMinutes: result.travelMinutes };
+      const calendarVersion = await calendarChecks.verify(candidate, trip, session, chef,
+        preview ? undefined : body.calendarVersion);
+      snapshot = { timeZone: zone(), requiredMinutes: result.requiredMinutes, travelMinutes: result.travelMinutes };
       await routes.validate(trip, session, preview);
-      if (preview) return snapshot;
+      if (preview) return { ...snapshot, calendarVersion };
       deadline = result.departure;
     }
     const order = new Order({

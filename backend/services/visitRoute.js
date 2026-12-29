@@ -48,7 +48,7 @@ async function check(customer, chef, revision, address, prior) {
     throw new RouteError('Service rules changed. Request a new booking.');
   return {
     snapshot: { ...measurement, homeRevision: revision, baseRevision: base.revision },
-    checkedAt: Date.now(),
+    checkedAt: Date.now(), policy, home: home.location, limits: base.location.travel,
     sources: [home, base].map(({ _id, revision }) => ({ _id, revision })),
   };
 }

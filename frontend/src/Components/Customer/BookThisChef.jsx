@@ -5,10 +5,11 @@ import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { FaRupeeSign } from "react-icons/fa";
 
-function CapacityCheck({ chefId, data, mode }) {
+function CapacityCheck({ chefId, data, mode, onVersion }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   async function check() {
+    onVersion(null);
     setBusy(true);
     setMessage("");
     try {
@@ -18,6 +19,7 @@ function CapacityCheck({ chefId, data, mode }) {
         duration: Number(data.duration), numberOfPeople: Number(data.numberOfPeople),
         dishes: data.selectedDishes.map(dish => ({ dish, quantity: 1 })),
       }, { headers: { Authorization: "Bearer " + sessionStorage.getItem("token") } });
+      onVersion(result.calendarVersion);
       setMessage("Available now. Estimated work including cleanup is " + result.requiredMinutes +
         " min. Travel allowance is " + result.travelMinutes + " min each way. No slot held.");
     } catch (error) {
@@ -31,7 +33,7 @@ function CapacityCheck({ chefId, data, mode }) {
       <button type="button" className="font-semibold underline" disabled={busy} onClick={check}>
         {busy ? "Checking…" : "Check availability"}
       </button>
-      <p className="text-sm mt-2">{mode === "preview" ? "Estimate only." : "Checked again at booking."} {data.entranceRevision ? "Includes both road directions and a safety buffer." : "Travel uses a fixed buffer."}</p>
+      <p className="text-sm mt-2">{mode === "preview" ? "Estimate only." : "Checked again at booking."} {data.entranceRevision ? "Check availability before booking. Includes travel between nearby visits and a safety buffer." : "Travel uses a fixed buffer."}</p>
       <p role="status">{message}</p>
     </section>
   );
@@ -41,6 +43,8 @@ const BookThisChef = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [chef, setChef] = useState(null);
+  const zone = chef?.bookingTimeZone || "Asia/Kolkata";
+  const [checked, setChecked] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const attempt = React.useRef(null);
@@ -86,6 +90,7 @@ const BookThisChef = () => {
         setChef(chefResponse.data);
         setFormData((prev) => ({
           ...prev,
+          selectedDate: new Date().toLocaleDateString("en-CA", { timeZone: chefResponse.data.bookingTimeZone }),
           customerName: customerResponse.data.name || "",
           deliveryAddress: chefResponse.data.bookingTravel
             ? saved?.location?.address || "" : customerResponse.data.address || "",
@@ -160,15 +165,20 @@ const BookThisChef = () => {
     }));
   };
 
-  const isDateValid = date => date >= currentTime.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-  const isTimeSlotPassed = slot =>
-    Date.parse(formData.selectedDate + "T" + slot.startTime.padStart(5, "0") + ":00+05:30") <= currentTime.getTime();
+  const today = currentTime.toLocaleDateString("en-CA", { timeZone: zone });
+  const isDateValid = date => date >= today;
+  const isTimeSlotPassed = slot => !isDateValid(formData.selectedDate) ||
+    (formData.selectedDate === today && slot.startTime.padStart(5, "0") <=
+      currentTime.toLocaleTimeString("sv-SE", { timeZone: zone, hour: "2-digit", minute: "2-digit" }));
+  const checkKey = JSON.stringify([id, formData.selectedDate, formData.selectedTimeSlot,
+    formData.selectedDishes, formData.duration, formData.numberOfPeople, formData.entranceRevision]);
+  const calendarVersion = checked?.key === checkKey ? checked.version : undefined;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
     if (
-      (chef.bookingTravel && !confirmed) ||
+      (chef.bookingTravel && (!confirmed || !calendarVersion)) ||
       !formData.customerName ||
       !formData.deliveryAddress ||
       formData.selectedDishes.length === 0 ||
@@ -202,6 +212,7 @@ const BookThisChef = () => {
       selectedTimeSlot: formData.selectedTimeSlot,
       deliveryAddress: formData.deliveryAddress,
       entranceRevision: formData.entranceRevision,
+      calendarVersion,
       diet: formData.diet,
       allergies: formData.allergies
         .split(",")
@@ -226,6 +237,7 @@ const BookThisChef = () => {
       );
       navigate(`/customer/booking-confirmation/${response.data._id}`);
     } catch (error) {
+      if (error.response?.status === 409) setChecked(null);
       alert(error.response?.data?.message ||
         "We couldn't confirm your booking. Retry here without changing details or check My bookings.");
     } finally {
@@ -446,14 +458,14 @@ const BookThisChef = () => {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Date
+                      Date ({zone})
                     </label>
                     <input
                       type="date"
                       name="selectedDate"
                       value={formData.selectedDate}
                       onChange={handleChange}
-                      min={new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })}
+                      min={today}
                       required
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
                     />
@@ -624,9 +636,8 @@ const BookThisChef = () => {
                 <a className="underline" href="/customer/settings">Manage entrance in Settings</a>
               </section>}
               {(!chef.bookingTravel || confirmed) && chef.capacityMode && formData.selectedTimeSlot?.startTime && formData.selectedDishes.length > 0 && (
-                <CapacityCheck chefId={id} mode={chef.capacityMode} data={formData}
-                  key={JSON.stringify([id, formData.selectedDate, formData.selectedTimeSlot,
-                    formData.selectedDishes, formData.duration, formData.numberOfPeople])} />
+                <CapacityCheck onVersion={version => setChecked({ key: checkKey, version })} chefId={id} mode={chef.capacityMode} data={formData}
+                  key={checkKey} />
               )}
               <div className="bg-white border border-amber-200 rounded-xl p-6 shadow-md">
                 <div className="flex justify-between items-center mb-6">
@@ -641,7 +652,7 @@ const BookThisChef = () => {
                 <button
                   type="submit"
                   disabled={
-                    isSubmitting || (chef.bookingTravel && !confirmed) ||
+                    isSubmitting || (chef.bookingTravel && (!confirmed || !calendarVersion)) ||
                     !isDateValid(formData.selectedDate) || 
                     !formData.selectedTimeSlot
                   }

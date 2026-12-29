@@ -2,6 +2,7 @@ const express = require("express");
 require("dotenv").config();
 require("./services/capacity").mode();
 require("./services/visitRoute").config();
+require("./services/visitClock").validate();
 const { origin } = require('./config/security')(process.env);
 const cors = require("cors");
 const http = require("http");
