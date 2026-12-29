@@ -38,6 +38,45 @@ const BookingProgress = ({ status, paymentStatus }) => {
   );
 };
 
+function WeeklyVisit({ order }) {
+  const [date, setDate] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const original = order.selectedDate.slice(0, 10);
+  const key = React.useRef(null);
+  async function update(move) {
+    setBusy(true);
+    setMessage("");
+    const base = apiOrigin + "/customer/cheforder/";
+    try {
+      if (move) {
+        if (key.current?.date !== date) key.current = { date, id: crypto.randomUUID() };
+        await axios.post(base + "series/" + order._id + "/move", { date },
+          { headers: { "Idempotency-Key": key.current.id } });
+      } else {
+        await axios.put(base + order._id + "/cancel");
+      }
+      window.location.reload();
+    } catch (error) {
+      setMessage(error.response?.data?.message || "Check your bookings before retrying.");
+      setBusy(false);
+    }
+  }
+  return <div className="cc-stack mt-3">
+    <strong>Weekly visit {order.occurrence.position} of {order.occurrence.count} · {original} · {order.capacity.timeZone}</strong>
+    {order.status === "Pending" && <details>
+      <summary className="cursor-pointer underline">Change this visit</summary>
+      <p>Choose the same weekday within seven weeks. Moving requests the same menu, time and price again. Skipping releases only this date.</p>
+      <label>New date <input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
+      <div className="flex flex-wrap gap-3 mt-2">
+        <button className="cc-button" disabled={busy || !date || date === original} onClick={() => update(true)}>Move visit</button>
+        <button className="underline" disabled={busy} onClick={() => window.confirm("Skip this visit?") && update(false)}>Skip visit</button>
+      </div>
+      <p role="alert">{message}</p>
+    </details>}
+  </div>;
+}
+
 const BookingCard = ({ order, onViewDetails }) => {
   const navigate = useNavigate();
   const chefName = order.chef ? order.chef.name : 'Chef information unavailable';
@@ -87,6 +126,7 @@ const BookingCard = ({ order, onViewDetails }) => {
             </button>
           </div>
         </div>
+        {order.occurrence && <WeeklyVisit order={order} />}
         <BookingProgress status={order.status} paymentStatus={order.paymentStatus} />
       </div>
     </div>

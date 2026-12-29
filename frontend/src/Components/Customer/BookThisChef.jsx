@@ -5,7 +5,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { FaRupeeSign } from "react-icons/fa";
 
-function CapacityCheck({ chefId, data, mode, onVersion }) {
+function CapacityCheck({ chefId, data, mode, dates, onVersion }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   async function check() {
@@ -13,12 +13,19 @@ function CapacityCheck({ chefId, data, mode, onVersion }) {
     setBusy(true);
     setMessage("");
     try {
-      const { data: result } = await axios.post(apiOrigin + "/customer/cheforder/availability", {
+      const { data: result } = await axios.post(apiOrigin + "/customer/cheforder/" +
+        (dates ? "series/preview" : "availability"), {
+        dates,
         ...(data.entranceRevision && { entranceRevision: data.entranceRevision, deliveryAddress: data.deliveryAddress }),
         chefId, selectedDate: data.selectedDate, selectedTimeSlot: data.selectedTimeSlot,
         duration: Number(data.duration), numberOfPeople: Number(data.numberOfPeople),
         dishes: data.selectedDishes.map(dish => ({ dish, quantity: 1 })),
       }, { headers: { Authorization: "Bearer " + sessionStorage.getItem("token") } });
+      if (dates) {
+        onVersion(result.visits.map(visit => visit.calendarVersion));
+        setMessage("All selected dates are available. No slots held yet.");
+        return;
+      }
       onVersion(result.calendarVersion);
       setMessage("Available now. Estimated work including cleanup is " + result.requiredMinutes +
         " min. Travel allowance is " + result.travelMinutes + " min each way. No slot held.");
@@ -30,7 +37,7 @@ function CapacityCheck({ chefId, data, mode, onVersion }) {
   }
   return (
     <section className="bg-white rounded-xl p-6 mb-6">
-      <button type="button" className="font-semibold underline" disabled={busy} onClick={check}>
+      <button type="button" className="font-semibold underline" disabled={busy || dates?.length < 2} onClick={check}>
         {busy ? "Checking…" : "Check availability"}
       </button>
       <p className="text-sm mt-2">{mode === "preview" ? "Estimate only." : "Checked again at booking."} {data.entranceRevision ? "Check availability before booking. Includes travel between nearby visits and a safety buffer." : "Travel uses a fixed buffer."}</p>
@@ -44,6 +51,8 @@ const BookThisChef = () => {
   const navigate = useNavigate();
   const [chef, setChef] = useState(null);
   const zone = chef?.bookingTimeZone || "Asia/Kolkata";
+  const [weekly, setWeekly] = useState(false);
+  const [weeks, setWeeks] = useState([0,1,2,3]);
   const [checked, setChecked] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -91,9 +100,9 @@ const BookThisChef = () => {
         setFormData((prev) => ({
           ...prev,
           selectedDate: new Date().toLocaleDateString("en-CA", { timeZone: chefResponse.data.bookingTimeZone }),
-          customerName: customerResponse.data.name || "",
+          customerName: customerResponse.data.customer?.name || "",
           deliveryAddress: chefResponse.data.bookingTravel
-            ? saved?.location?.address || "" : customerResponse.data.address || "",
+            ? saved?.location?.address || "" : customerResponse.data.customer?.address || "",
           entranceRevision: saved?.location ? saved.revision : undefined,
           entranceLabel: [saved?.location?.entrance, saved?.location?.country].filter(Boolean).join(", "),
         }));
@@ -170,7 +179,10 @@ const BookThisChef = () => {
   const isTimeSlotPassed = slot => !isDateValid(formData.selectedDate) ||
     (formData.selectedDate === today && slot.startTime.padStart(5, "0") <=
       currentTime.toLocaleTimeString("sv-SE", { timeZone: zone, hour: "2-digit", minute: "2-digit" }));
-  const checkKey = JSON.stringify([id, formData.selectedDate, formData.selectedTimeSlot,
+  const choices = formData.selectedDate ? Array.from({ length: 8 }, (_, n) =>
+    new Date(Date.parse(formData.selectedDate) + n * 604800000).toISOString().slice(0,10)) : [];
+  const dates = weekly && chef?.recurringVisits ? choices.filter((_, n) => weeks.includes(n)) : undefined;
+  const checkKey = JSON.stringify([id, dates, formData.selectedDate, formData.selectedTimeSlot,
     formData.selectedDishes, formData.duration, formData.numberOfPeople, formData.entranceRevision]);
   const calendarVersion = checked?.key === checkKey ? checked.version : undefined;
 
@@ -212,7 +224,7 @@ const BookThisChef = () => {
       selectedTimeSlot: formData.selectedTimeSlot,
       deliveryAddress: formData.deliveryAddress,
       entranceRevision: formData.entranceRevision,
-      calendarVersion,
+      ...(dates ? { dates, versions: calendarVersion } : { calendarVersion }),
       diet: formData.diet,
       allergies: formData.allergies
         .split(",")
@@ -228,14 +240,14 @@ const BookThisChef = () => {
         attempt.current = { payload, key };
       }
       const response = await axios.post(
-        apiOrigin + '/customer/cheforder',
+        apiOrigin + '/customer/cheforder' + (dates ? '/series' : ''),
         orderData,
         {
           headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': attempt.current.key },
           timeout: 20000,
         }
       );
-      navigate(`/customer/booking-confirmation/${response.data._id}`);
+      navigate(dates ? "/customer/bookings" : `/customer/booking-confirmation/${response.data._id}`);
     } catch (error) {
       if (error.response?.status === 409) setChecked(null);
       alert(error.response?.data?.message ||
@@ -635,18 +647,33 @@ const BookThisChef = () => {
                 </> : <p>Save a confirmed entrance before booking this chef.</p>}
                 <a className="underline" href="/customer/settings">Manage entrance in Settings</a>
               </section>}
+              {chef.recurringVisits && choices.length > 0 && <fieldset className="bg-white rounded-xl p-6 mb-6 cc-stack">
+                <legend className="font-semibold">Visit schedule</legend>
+                <label><input type="checkbox" checked={weekly} onChange={e => setWeekly(e.target.checked)} /> Repeat weekly</label>
+                {dates && <>
+                  <p>Choose 2–8 dates in {zone}. Each visit uses the same chef, time and menu. No automatic renewal.</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {choices.map((date, n) => <label key={date} className="flex gap-2 items-center border rounded-lg p-3">
+                      <input type="checkbox" checked={weeks.includes(n)} onChange={e => setWeeks(e.target.checked ?
+                        [...weeks,n] : weeks.filter(w => w !== n))} />
+                      {new Date(date).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}
+                    </label>)}
+                  </div>
+                  <p>All selected dates must be available together. The chef accepts each visit separately.</p>
+                </>}
+              </fieldset>}
               {(!chef.bookingTravel || confirmed) && chef.capacityMode && formData.selectedTimeSlot?.startTime && formData.selectedDishes.length > 0 && (
-                <CapacityCheck onVersion={version => setChecked({ key: checkKey, version })} chefId={id} mode={chef.capacityMode} data={formData}
+                <CapacityCheck dates={dates} onVersion={version => setChecked({ key: checkKey, version })} chefId={id} mode={chef.capacityMode} data={formData}
                   key={checkKey} />
               )}
               <div className="bg-white border border-amber-200 rounded-xl p-6 shadow-md">
                 <div className="flex justify-between items-center mb-6">
                   <h3 className="text-xl font-bold text-gray-800">
-                    Booking Summary
+                    {dates ? dates.length + " visits × ₹" + formData.total : "Booking Summary"}
                   </h3>
                   <div className="text-2xl font-bold text-amber-600">
                     <FaRupeeSign className="inline text-lg mb-1" />
-                    {formData.total}
+                    {formData.total * (dates?.length ?? 1)}
                   </div>
                 </div>
                 <button
@@ -683,7 +710,7 @@ const BookThisChef = () => {
                       Processing...
                     </span>
                   ) : (
-                    "Confirm Booking"
+                    dates ? "Request selected visits" : "Confirm Booking"
                   )}
                 </button>
               </div>

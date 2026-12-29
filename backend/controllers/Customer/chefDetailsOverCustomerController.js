@@ -12,7 +12,7 @@ exports.getChefDetailsById = async (req, res) => {
     }
     
     const capacityMode = require('../../services/capacity').mode();
-    res.json({ ...chef.toObject(), bookingTimeZone: require("../../services/visitClock").zone(), ...(process.env.BOOKING_TRAVEL === 'enforce' && { bookingTravel: true }), ...(req.app.locals.travelPreview && { travelPreview: true }),
+    res.json({ ...chef.toObject(), bookingTimeZone: require("../../services/visitClock").zone(), ...(process.env.BOOKING_TRAVEL === 'enforce' && { bookingTravel: true, recurringVisits: process.env.RECURRING_VISITS === "enforce" }), ...(req.app.locals.travelPreview && { travelPreview: true }),
       ...(capacityMode !== 'off' && { capacityMode }) });
   } catch (error) {
     console.error('Error fetching chef details:', error);

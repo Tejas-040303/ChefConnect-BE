@@ -583,6 +583,48 @@ test('booking lifecycle on transactional MongoDB', async t => {
             await cancel(pending._id);
             await preview(follow);
             await setSlot({ ...slot, maxOrders: 5 });
+            await sub.test('weekly visits reserve all selected dates or none, replay, move and skip independently', async t => {
+              const regions = process.env.MARKETPLACE_REGIONS;
+              t.after(() => { process.env.MARKETPLACE_REGIONS = regions; delete process.env.RECURRING_VISITS; });
+              const url = path + '/series';
+              const post = async (suffix, data, status, token = buyer, key = randomUUID()) => {
+                const r = await fetch(base + url + suffix, { method: 'POST', body: JSON.stringify(data),
+                  headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, 'Idempotency-Key': key } });
+                assert.equal(r.status, status, await r.clone().text());
+                return r.ok ? r.json() : null;
+              };
+              const dates = [301,308,322].map(n => new Date(+monday + n * 86400000).toISOString().slice(0,10));
+              const series = { ...trip, entranceRevision: 2, dates };
+              await post('/preview', series, 404);
+              process.env.MARKETPLACE_REGIONS = JSON.stringify([{ region: 'fixture', services: ['home_visit','recurring_home'] }]);
+              process.env.RECURRING_VISITS = 'enforce';
+              await post('/preview', { ...series, dates: [dates[0], dates[0]] }, 400);
+              const checked = await post('/preview', series, 200);
+              series.versions = checked.visits.map(v => v.calendarVersion);
+              const blocker = await create({ ...series, selectedDate: dates[2] });
+              await post('', series, 409);
+              assert.equal(await Order.countDocuments({ 'occurrence.series': { $exists: true } }), 0);
+              await cancel(blocker._id);
+              const key = randomUUID();
+              const saved = await post('', series, 201, buyer, key);
+              assert.equal(saved.visits.length, 3);
+              assert.deepEqual(await post('', series, 200, buyer, key), saved);
+              await post('', { ...series, total: 1 }, 409, buyer, key);
+              const [first, middle, last] = saved.visits;
+              const move = '/' + middle + '/move';
+              const replacement = { date: new Date(+monday + 315 * 86400000).toISOString().slice(0,10) };
+              await post(move, replacement, 409, second);
+              await post(move, { date: dates[2] }, 409);
+              assert.equal((await Order.findById(middle)).status, 'Pending');
+              const changed = await post(move, replacement, 201);
+              assert.equal((await Order.findById(middle)).status, 'Cancelled');
+              assert.equal((await Order.findById(changed.visits[0])).occurrence.revision, 2);
+              await cancel(last);
+              await change(first, 'accept');
+              await post('/' + first + '/move', replacement, 409);
+              assert.equal((await Order.findById(first)).status, 'Confirmed');
+              await cancel(changed.visits[0]);
+            });
             await sub.test('team holds share solo calendars and require unanimous acceptance', async t => {
               const url = '/customer/team-visits';
               const act = (hold, action, token, status = 200) => call(

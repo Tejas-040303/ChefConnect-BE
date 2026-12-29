@@ -15,6 +15,7 @@ router.post('/availability', protect, async (req, res) => {
   }
 });
 
+router.use('/series', protect, require('../weeklyVisits'));
 router.post("/", protect, createOrder);
 
 router.get("/bookings", protect, customerBooking);

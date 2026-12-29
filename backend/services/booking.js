@@ -77,7 +77,7 @@ async function previewGroup(query, page, size, { date, day, start, guests, hours
   }, { readConcern: { level: 'snapshot' } });
 }
 
-async function plan(customer, body, preview, request) {
+async function plan(customer, body, preview, request, occurrence) {
   const mode = capacity.mode();
   if (preview && mode === 'off') throw new BookingError('Availability disabled.', 404);
   const { chefId, dishes, numberOfPeople, duration, selectedDate, selectedTimeSlot,
@@ -102,9 +102,12 @@ async function plan(customer, body, preview, request) {
     if (previous) return previous;
   }
   const trip = await routes.check(customer, chefId, body.entranceRevision, deliveryAddress);
+  if (occurrence && !trip?.policy.zones.some(z => z.region === trip.snapshot.region && z.services.includes('recurring_home')))
+    throw new BookingError('Recurring visits are unavailable in this region.', 409);
   const candidate = { chef: chefId, selectedDate: day, selectedTimeSlot, duration, capacity: { timeZone: zone() } };
   await calendarChecks.prepare(candidate, trip);
-  return mongoose.connection.transaction(async session => {
+  // A series prepares every road check before opening one shared transaction.
+  const execute = async session => {
     if (request) {
       const previous = await requests.replay(request, session, BookingError);
       if (previous) return previous;
@@ -158,6 +161,7 @@ async function plan(customer, body, preview, request) {
       deadline = result.departure;
     }
     const order = new Order({
+      occurrence,
       capacity: snapshot, visitRoute: trip?.snapshot,
       customer, chef: chefId, dishes: lines, numberOfPeople, duration, selectedDate: day,
       selectedTimeSlot: { day: selectedTimeSlot.day, startTime, endTime }, deliveryAddress,
@@ -167,7 +171,8 @@ async function plan(customer, body, preview, request) {
     await order.save({ session });
     if (request) await requests.remember(request, order._id, session);
     return { _id: order._id, replayed: false };
-  });
+  };
+  return occurrence ? execute : mongoose.connection.transaction(execute);
 }
 
 async function reserve(customer, body, key) {
@@ -193,5 +198,6 @@ function expireDue(scope = {}) {
 module.exports = {
   reserve,
   preview: (customer, body) => plan(customer, body, true),
+  prepareOccurrence: (customer, body, preview, occurrence) => plan(customer, body, preview, null, occurrence),
   previewGroup, BookingError, expireDue
 };

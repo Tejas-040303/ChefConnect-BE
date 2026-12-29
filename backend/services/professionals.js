@@ -133,10 +133,13 @@ async function lockCalendar(account, session, through, readOnly = false) {
 
 async function confirm(filter, update) {
   const routes = require('./visitRoute');
-  const pending = await Order.findOne(filter).select('customer chef deliveryAddress capacity selectedDate selectedTimeSlot duration +visitRoute').lean();
+  const pending = await Order.findOne(filter).select('customer chef deliveryAddress capacity occurrence selectedDate selectedTimeSlot duration +visitRoute').lean();
   if (!pending) return null;
   const prior = pending.visitRoute;
   const trip = await routes.check(pending.customer, pending.chef, prior?.homeRevision, pending.deliveryAddress, prior);
+  if (pending.occurrence && !trip?.policy.zones.some(z =>
+    z.region === trip.snapshot.region && z.services.includes('recurring_home')))
+    throw new routes.RouteError('Recurring visits are unavailable in this region.');
   const checks = require('./visitCalendar');
   await checks.prepare(pending, trip);
   if (trip && !(trip.snapshot.travelMinutes <= pending.capacity?.travelMinutes))

@@ -45,6 +45,10 @@ if (process.env.CHEF_DEMO === "true") {
   zones[0].exclude = [];
   config.TRAVEL_ZONES = JSON.stringify(zones);
 }
+if (process.env.BOOKING_TRAVEL === 'enforce' && process.env.CHEF_DEMO !== 'true') {
+  config.MARKETPLACE_REGIONS = JSON.stringify([{ region: 'fixture', services: ['home_visit','recurring_home'] }]);
+  config.RECURRING_VISITS = 'enforce';
+}
 Object.assign(process.env, config);
 const travel = backend("./services/travel");
 const routing = travel.routing;

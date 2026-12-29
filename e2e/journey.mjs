@@ -822,5 +822,27 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     assert.equal(await customer.getByText("Can we have mild curry?", { exact: true }).count(), 1);
     assert.equal(await db.collection("chats").countDocuments({ chatType: "private" }), 1);
   });
+  step("Customer • select weekly dates with a gap and request the exact series", async () => {
+    await customer.goto(bookingURL);
+    await customer.getByText("Paneer Masala").first().waitFor();
+    const date = new Date();
+    date.setUTCDate(date.getUTCDate() + 22 - date.getUTCDay());
+    assert.ok((await customer.locator("[name=customerName]").inputValue()).trim());
+    await fields(customer, { numberOfPeople: "1", selectedDate: date.toISOString().slice(0, 10) });
+    await customer.locator("input[type=checkbox]").first().check();
+    await customer.locator("label:has([name=timeSlot]) span").first().click();
+    await customer.getByLabel("I confirm this entrance for the visit").check();
+    await customer.getByLabel("Repeat weekly").check();
+    await customer.locator("fieldset:has-text('Visit schedule') input[type=checkbox]").nth(2).uncheck();
+    await button(customer, "Check availability");
+    await customer.getByText(/All selected dates are available/).waitFor();
+    const result = await save(customer, "/customer/cheforder/series", () => button(customer, "Request selected visits"));
+    assert.equal(result.visits.length, 3);
+    await customer.waitForURL("**/customer/bookings");
+    await customer.getByText(/Weekly visit 1 of 3/).waitFor();
+    const rows = await orders.find({ customer: buyer._id, "occurrence.series": { $exists: true } }).sort({ selectedDate: 1 }).toArray();
+    assert.deepEqual(rows.map(row => row.selectedDate.toISOString().slice(0,10)),
+      [0,2,3].map(n => new Date(+date + n * 604800000).toISOString().slice(0,10)));
+  });
   return plan;
 }

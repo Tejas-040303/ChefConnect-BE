@@ -20,6 +20,7 @@ function Request({ order }) {
       <Heading as="h3">{order.customer?.name || order.customerName || 'Customer'}</Heading>
       <span className="kitchen-timer"><Clock size={16} /> {calculateTimeLeft(order.timerExpiry)} left</span>
     </div>
+    {order.occurrence && <p>Weekly visit {order.occurrence.position} of {order.occurrence.count} · {order.capacity.timeZone}</p>}
     <p>{order.selectedDate && new Date(order.selectedDate).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}
       {slot && ' · ' + slot.startTime + ' – ' + slot.endTime} · {order.numberOfPeople} guests</p>
     <p>{order.dishes.map(d => (d.dish?.name || 'Dish') + ' × ' + d.quantity).join(', ')}</p>
