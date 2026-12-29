@@ -49,7 +49,7 @@ async function previewGroup(query, page, size, { date, day, start, guests, hours
     const menu = await Dish.find({ chef: { $in: ids }, _id: { $in: group.flatMap(c => c.dishes) }, price: { $gt: 0 } })
       .select('chef price').session(session).maxTimeMS(1500).lean();
     const selectedDate = new Date(date);
-    const orders = await capacity.commitments({ $in: ids }, +selectedDate, session).maxTimeMS(1500);
+    const orders = await capacity.commitments({ $in: ids }, +selectedDate, session, null, 1500);
     const plans = [];
     for (const chef of group) {
       signal.throwIfAborted();
@@ -141,6 +141,11 @@ async function plan(customer, body, preview, request) {
     if (occupied.length >= slot.maxOrders) throw new BookingError('This shift is full.', 409);
     let deadline = start;
     let snapshot;
+    // Keep existing team dates protected even if operators also disable capacity.
+    if (!preview && mode !== 'enforce' && await require('./teamVisits').exists({
+      'members.chef': chefId, selectedDate: { $gte: new Date(+day - 86400000), $lte: new Date(+day + 86400000) },
+      $or: [{ status: 'Confirmed' }, { status: 'Pending', timerExpiry: { $gt: new Date() } }],
+    }).session(session)) throw new BookingError('Team commitments require enforced scheduling.', 409);
     if (preview || mode === 'enforce') {
       const result = await capacity.check({ chef: chefId, selectedDate: day, selectedTimeSlot,
         numberOfPeople, duration, dishes: lines, capacity: trip?.snapshot }, session);

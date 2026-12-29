@@ -1,3 +1,4 @@
+import TeamVisits from '../TeamVisits';
 import { apiOrigin } from '../../apiOrigin';
 import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect } from "react";
@@ -148,6 +149,7 @@ const Order = () => {
   return (
     <div className="kitchen-orders">
       <h1 className="cc-heading">Current orders</h1>
+      <TeamVisits chef />
       <div className="kitchen-tabs" role="group" aria-label="Filter orders">
         {[['all', 'All'], ['confirmed', 'Confirmed'], ['payment-pending', 'Payment Pending'], ['order-completed', 'Order Completed']].map(([key, label]) =>
           <button key={key} aria-pressed={activeTab === key} onClick={() => setActiveTab(key)}>{label}</button>)}

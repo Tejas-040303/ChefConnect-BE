@@ -1,9 +1,10 @@
+import TeamVisits from '../TeamVisits';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CookingPot, Utensils } from 'lucide-react';
 import { Card, Heading } from '../../ui';
 
 export default function ChefCollaborations() {
-  return <section className="buyer-directory cc-stack">
+  return <TeamVisits><section className="buyer-directory cc-stack">
     <p className="cc-kicker">Chef teams · Coming soon</p>
     <Heading as="h1">Chef collaborations</Heading>
     <p>Team bookings aren’t open yet. Here’s what we’re planning.</p>
@@ -20,5 +21,5 @@ export default function ChefCollaborations() {
       </Card>
     </div>
     <Link className="cc-button justify-self-start" to="/customer/dashboard">Find a single chef <ArrowRight size={18} /></Link>
-  </section>;
+  </section></TeamVisits>;
 }

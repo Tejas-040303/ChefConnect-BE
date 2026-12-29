@@ -583,6 +583,60 @@ test('booking lifecycle on transactional MongoDB', async t => {
             await cancel(pending._id);
             await preview(follow);
             await setSlot({ ...slot, maxOrders: 5 });
+            await sub.test('team holds share solo calendars and require unanimous acceptance', async t => {
+              const url = '/customer/team-visits';
+              const act = (hold, action, token, status = 200) => call(
+                (action === 'cancel' ? url : '/chef/team-visits') + '/' + hold.id + '/' + action, token, {}, status, 'POST');
+              const partnerToken = await signup('Chef', 'TeamPartner');
+              const partner = await Chef.findOne({ name: 'TeamPartner' });
+              const members = [chef._id, String(partner._id)].sort();
+              process.env.TEAM_CHEFS = members.join(',');
+              t.after(() => { delete process.env.TEAM_CHEFS; });
+              const solo = { ...trip, entranceRevision: 2,
+                selectedDate: new Date(+monday + 259 * 86400000).toISOString().slice(0, 10) };
+              const payload = { date: solo.selectedDate, startTime: '09:00', endTime: '12:00',
+                revision: 2, address: 'Gate', guests: 2, roster: process.env.TEAM_CHEFS };
+              const send = (key = randomUUID()) => fetch(base + url, { method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + buyer, 'Idempotency-Key': key },
+                body: JSON.stringify(payload) });
+              const Team = mongoose.model('TeamVisit');
+              assert.equal((await send()).status, 409);
+              assert.equal(await Team.countDocuments(), 0);
+              await Chef.updateOne({ _id: partner._id }, { isVerified: true, isAvailable: true,
+                schedule: [{ day: 'Monday', isWorking: true, slots: [slot] }] });
+              await mongoose.model('Professional').create({ primary: partner._id, reference: randomUUID(), expiresAt: approval.expiresAt });
+              await call('/chef/locations', partnerToken, { ...point, revision: 0, travel: { maxKm: 10, maxMinutes: 45 } }, 200, 'PUT');
+              assert.equal((await call(url, buyer)).slots.length, 1);
+              const key = randomUUID();
+              const first = await send(key);
+              assert.equal(first.status, 201, await first.clone().text());
+              const row = await first.json();
+              assert.equal(row.address, undefined);
+              assert.equal((await (await send(key)).json()).id, row.id);
+              await create(solo, 409);
+              await act(row, 'cancel', second, 409);
+              assert.equal((await act(row, 'accept', cook)).status, 'Pending');
+              await act(row, 'decline', partnerToken);
+              const race = await Promise.all([send(), fetch(base + path, { method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + buyer },
+                body: JSON.stringify(solo) })]);
+              assert.deepEqual(race.map(x => x.status).sort(), [201,409]);
+              if (race[0].ok) await act(await race[0].json(), 'cancel', buyer);
+              else await cancel((await race[1].json())._id);
+              const expired = await (await send()).json();
+              await Team.updateOne({ _id: expired.id }, { timerExpiry: new Date(0) });
+              await act(expired, 'accept', partnerToken, 409);
+              const held = await (await send()).json();
+              await act(held, 'accept', partnerToken);
+              assert.equal((await act(held, 'accept', cook)).status, 'Confirmed');
+              await create(solo, 409);
+              await act(held, 'cancel', buyer, 409);
+              delete process.env.TEAM_CHEFS;
+              assert.equal((await send()).status, 404);
+              await create(solo, 409);
+              assert.equal((await call(url, second)).visits.length, 0);
+              await Chef.updateOne({ _id: partner._id }, { isVerified: false, isAvailable: false });
+            });
           });
           await create({ ...request, numberOfPeople: 9, duration: 1, total: 670 }, 409);
           const responses = await Promise.all([buyer, second].map(token => fetch(base + path, {

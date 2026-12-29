@@ -49,13 +49,22 @@ function conflict(candidate, others) {
   return null;
 }
 
-function commitments(chef, day, session, exclude) {
-  return Order.find({
-    chef, ...(exclude && { _id: { $ne: exclude } }),
+async function commitments(chef, day, session, exclude, timeout = 5000) {
+  const scope = { ...(exclude && { _id: { $ne: exclude } }),
     selectedDate: { $gte: new Date(day - 2 * 86400000), $lte: new Date(day + 2 * 86400000) },
     $or: [{ status: 'Pending', timerExpiry: { $gt: new Date() } },
       { status: { $in: ['Confirmed', 'Completed'] } }]
-  }).select('chef customer selectedDate selectedTimeSlot duration capacity +visitRoute').session(session).lean();
+  };
+  const singles = await Order.find({ chef, ...scope })
+    .select('chef customer selectedDate selectedTimeSlot duration capacity +visitRoute').session(session).maxTimeMS(timeout).lean();
+  // Always count existing reservations, including during a feature rollback.
+  const teams = await require('./teamVisits').find({ 'members.chef': chef, ...scope })
+    .select('customer selectedDate selectedTimeSlot duration members').session(session).maxTimeMS(timeout).lean();
+  const ids = new Set((chef.$in ?? [chef]).map(String));
+  for (const { members, ...visit } of teams)
+    for (const member of members)
+      if (ids.has(String(member.chef))) singles.push({ ...visit, ...member });
+  return singles;
 }
 
 async function check(order, session, loaded) {
