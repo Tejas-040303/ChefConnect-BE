@@ -50,7 +50,8 @@ if (process.env.BOOKING_TRAVEL === 'enforce' && process.env.CHEF_DEMO !== 'true'
   config.RECURRING_VISITS = 'enforce';
   config.VISIT_DISPATCH = 'enforce';
   // Test process only. Place the simulated journey inside its departure window.
-  backend('./services/dispatch').now = visit => +visit.start - 15 * 60000;
+  backend('./services/dispatch').now = visit => +visit.start +
+    (visit.state === 'verified' ? 0 : ['working','handover'].includes(visit.state) ? 5400000 : -900000);
 }
 Object.assign(process.env, config);
 const travel = backend("./services/travel");

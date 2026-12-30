@@ -16,10 +16,12 @@ function DispatchAlerts() {
   return <>
     {failed && <p role="alert">Could not refresh arrival alerts.</p>}
     {alerts.length > 0 && <section className="cc-stack my-5">
-      <h2>Dispatch alerts ({alerts.length})</h2>
+      <h2>Visit alerts ({alerts.length})</h2>
       {alerts.map(a => <details key={a.order + a.chef} className="rounded-xl border p-4">
         <summary className="cursor-pointer">{a.team ? 'Team' : 'Visit'} · {new Date(a.start).toLocaleString()} · {a.state}
           {a.delayMinutes ? ' · ' + a.delayMinutes + ' min delay' : ''}</summary>
+        {a.concern && <p>Service issue · {a.concern}</p>}
+        {a.workedSeconds != null && <p>Time recorded · {Math.floor(a.workedSeconds / 60)} min</p>}
         <p>Reference {a.order} · Chef {a.chef} · Customer {a.customer}</p>
         {a.events.map((event, i) => <p key={i}>{new Date(event.at).toLocaleString()} · {event.role} · {event.action}</p>)}
       </details>)}

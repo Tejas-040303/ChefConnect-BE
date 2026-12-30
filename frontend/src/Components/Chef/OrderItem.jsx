@@ -120,6 +120,7 @@ const OrderItem = ({ order, onComplete, onPaymentReceived }) => {
       </div>
       
       <div className="flex flex-col space-y-2">
+        {order.dispatch?.state === 'accepted' && order.status === 'Completed' && <VisitDispatch id={order._id} initial={order.dispatch} chef />}
         {/* Show "Mark as Completed" button only for Confirmed orders */}
         {order.status === "Confirmed" && (
           <VisitDispatch key={order._id} id={order._id} initial={order.dispatch} chef>

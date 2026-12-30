@@ -622,7 +622,31 @@ test('booking lifecycle on transactional MongoDB', async t => {
               assert.deepEqual(verified.events.map(e => e.action), ['ready','depart','delay','arrive','verify']);
               assert.equal((await Order.findById(hold._id)).status, 'Confirmed');
               await act('verify', 4, buyer, 409);
-              await change(hold._id, 'complete');
+              await change(hold._id, 'complete', 404);
+              await act('start', 5, cook, 409, { safetyChecked: true });
+              dispatch.now.mock.mockImplementation(d => +d.start + (d.state === 'verified' ? 0 : 3600000));
+              await act('start', 5, cook, 400);
+              await act('start', 5, buyer, 403);
+              await act('start', 5, cook, 200, { safetyChecked: true });
+              await act('acknowledge', 6, buyer, 409);
+              await act('handover', 6, cook, 400, { meal: true });
+              const record = await act('handover', 6, cook, 200, { meal: true, storage: true, cleanup: true });
+              assert.equal(record.workedSeconds, 3600);
+              await act('acknowledge', 7, second, 404);
+              await act('acknowledge', 7, cook, 403);
+              await change(hold._id, 'complete', 404);
+              const snapshot = await Order.findById(hold._id).lean();
+              assert.equal(snapshot.status, 'Confirmed');
+              const disputed = await Order.create({ ...snapshot, _id: new mongoose.Types.ObjectId() });
+              const issue = '/customer/dispatch/' + disputed.id;
+              await call(issue + '/dispute', buyer, { revision: 7, concern: 'incomplete' }, 200, 'POST');
+              await call(issue + '/acknowledge', buyer, { revision: 8 }, 409, 'POST');
+              assert.equal((await Order.findById(disputed.id)).dispatch.state, 'review');
+              await act('acknowledge', 7, buyer);
+              const done = await Order.findById(hold._id);
+              assert.equal(done.status, 'Completed');
+              assert.equal(done.isPaid, false);
+              await act('acknowledge', 7, buyer, 404);
             });
             await sub.test('weekly visits reserve all selected dates or none, replay, move and skip independently', async t => {
               const regions = process.env.MARKETPLACE_REGIONS;
@@ -728,6 +752,19 @@ test('booking lifecycle on transactional MongoDB', async t => {
               const alerts = await fetch(base + '/admin/track-order/dispatch', { headers });
               assert.equal(alerts.status, 200);
               assert.ok((await alerts.json()).some(a => a.team && a.order === held.id && a.state === 'review'));
+              const ready = team.toObject();
+              for (const m of ready.members) {
+                m.dispatch.state = 'handover';
+                m.dispatch.revision = 6;
+                m.dispatch.handedOverAt = new Date();
+              }
+              const group = await Team.create({ ...ready, key: randomUUID(), _id: new mongoose.Types.ObjectId() });
+              const acknowledge = i => call('/customer/dispatch/' + group.id + '/acknowledge', buyer,
+                { member: i, revision: 6 }, 200, 'POST');
+              await acknowledge(0);
+              assert.equal((await Team.findById(group.id)).status, 'Confirmed');
+              await acknowledge(1);
+              assert.equal((await Team.findById(group.id)).status, 'Completed');
               delete process.env.TEAM_CHEFS;
               assert.equal((await send()).status, 404);
               await create(solo, 409);

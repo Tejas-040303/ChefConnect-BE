@@ -11,7 +11,7 @@ router.get('/dispatch', require('express-async-handler')(async (req, res) => {
   const needsHelp = { $or: [{ state: 'review' },
     { state: { $in: ['scheduled','ready','travelling'] }, $or: [
       { delayMinutes: { $gt: 0 } }, { start: { $lt: now } }] },
-    { state: 'arrived', closes: { $lt: now } }] };
+    { state: { $in: ['arrived','verified','working','handover'] }, closes: { $lt: now } }] };
   const cases = [];
   for (const team of [false, true]) {
     const Model = team ? require('../../services/teamVisits') : require('../../models/Chef/OrderSchema');

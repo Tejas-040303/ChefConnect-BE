@@ -352,7 +352,7 @@ const BookingDetails = () => {
             </div>
           </div>
           <div className="p-6 md:p-8">
-            {order.status === 'Confirmed' && order.dispatch && <VisitDispatch key={order._id} id={order._id} initial={order.dispatch} />}
+            {(order.status === 'Confirmed' || order.dispatch?.state === 'accepted') && order.dispatch && <VisitDispatch key={order._id} id={order._id} initial={order.dispatch} />}
             <section className="mb-8">
               <div className="flex items-center mb-4">
                 <svg className="w-6 h-6 text-amber-600 mr-2" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">

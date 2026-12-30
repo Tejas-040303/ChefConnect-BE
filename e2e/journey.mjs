@@ -712,11 +712,19 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     await chef.getByText("Arrival verified", { exact: true }).waitFor();
     await check("Confirmed");
   });
-  step("Chef • mark order completed", async () => {
-    await chef.goto("/chef/order");
-    await save(chef, "/complete/" + order._id, () =>
-      button(chef, "Mark as Completed"),
-    );
+  step("Chef • start service and attest meal handover and cleanup", async () => {
+    await chef.getByLabel(/I checked kitchen safety/).check();
+    await save(chef, "/" + order._id + "/start", () => button(chef, "Start service"));
+    await chef.getByLabel(/I handed over/).check();
+    await chef.getByLabel(/I explained storage/).check();
+    await chef.getByLabel(/I finished cleanup/).check();
+    await save(chef, "/" + order._id + "/handover", () => button(chef, "Submit handover"));
+    await check("Confirmed");
+  });
+  step("Customer • verify service duration and accept before payment", async () => {
+    await customer.reload();
+    await customer.getByText(/Service time · 90 min/).waitFor();
+    await save(customer, "/" + order._id + "/acknowledge", () => button(customer, "Accept handover"));
     await check("Completed");
   });
   step("Customer • confirm cash payment (simulation)", async () => {

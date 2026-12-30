@@ -20,7 +20,7 @@ function view(row, actor) {
   return { id: row._id, date: row.selectedDate.toISOString().slice(0,10), ...row.selectedTimeSlot,
     timeZone: row.members[0].capacity.timeZone, guests: row.numberOfPeople,
     status: current(row), expires: row.timerExpiry,
-    chefs: row.members.map(m => ({ name: m.name, dispatch: m.dispatch, accepted: m.accepted, self: String(m.chef) === String(actor) })),
+    chefs: row.members.map(m => ({ name: m.name, dispatch: (String(actor) === String(row.customer) || String(actor) === String(m.chef)) ? m.dispatch : undefined, accepted: m.accepted, self: String(m.chef) === String(actor) })),
     ...(row.status === 'Confirmed' && { address: row.deliveryAddress }) };
 }
 const visible = actor => actor.role === 'Customer' ? { customer: actor._id } : { 'members.chef': actor._id };

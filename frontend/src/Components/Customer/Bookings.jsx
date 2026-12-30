@@ -110,7 +110,7 @@ const BookingCard = ({ order, onViewDetails }) => {
             </div>
           </div>
           <div className="flex flex-col space-y-2">
-            {order.paymentStatus !== 'Completed' && (
+            {order.status === 'Completed' && order.paymentStatus !== 'Completed' && (
               <button
                 onClick={() => handlePayNow(order._id)}
                 className="cc-button flex items-center justify-center">
@@ -127,7 +127,7 @@ const BookingCard = ({ order, onViewDetails }) => {
             </button>
           </div>
         </div>
-        {order.status === 'Confirmed' && order.dispatch && <VisitDispatch key={order._id} id={order._id} initial={order.dispatch} />}
+        {(order.status === 'Confirmed' || order.dispatch?.state === 'accepted') && order.dispatch && <VisitDispatch key={order._id} id={order._id} initial={order.dispatch} />}
         {order.occurrence && <WeeklyVisit order={order} />}
         <BookingProgress status={order.status} paymentStatus={order.paymentStatus} />
       </div>

@@ -86,7 +86,7 @@ export default function TeamVisits({ chef = false, children }) {
     {data.visits.map(v => <Card key={v.id} className="cc-stack">
       <strong>{v.date} · {v.startTime} ({v.timeZone}) · {v.status}</strong>
       <p>2 hours · {v.guests} guests · {v.chefs.map(c => c.name + (c.accepted ? ' ✓' : '')).join(' · ')}</p>
-      {v.status === 'Confirmed' && v.chefs.map((c, i) => c.dispatch && (!chef || c.self) &&
+      {['Confirmed', 'Completed'].includes(v.status) && v.chefs.map((c, i) => c.dispatch && (!chef || c.self) &&
         <div key={i}><strong>{c.name}</strong>
           <VisitDispatch id={v.id} initial={c.dispatch} chef={chef} member={i} />
         </div>)}

@@ -287,7 +287,7 @@ const BookingConfirmation = () => {
           </div>
           {}
           <div className="p-6 md:p-8">
-            {order.status === 'Confirmed' && order.dispatch && <VisitDispatch key={order._id} id={order._id} initial={order.dispatch} />}
+            {(order.status === 'Confirmed' || order.dispatch?.state === 'accepted') && order.dispatch && <VisitDispatch key={order._id} id={order._id} initial={order.dispatch} />}
             {}
             <div className="bg-amber-50 p-6 rounded-xl mb-6">
               <h3 className="text-xl font-semibold text-amber-800 mb-4 flex items-center">

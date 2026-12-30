@@ -88,7 +88,7 @@ The first increment covers the existing single-chef flow. The following sequence
 4. [5.4 Team reservations](docs/phase-5-4-team-reservations.md) — reserve all assigned professionals together or release the entire request.
 5. [5.5 Recurring visits](docs/phase-5-5-recurring-visits.md) — schedule and manage individual occurrences with explicit acceptance.
 6. [5.6 Dispatch and arrival](docs/phase-5-6-dispatch.md) — departure, delays, check-in and customer verification.
-7. **5.7 Service and completion** — handover evidence, confirmation and exception reporting.
+7. [5.7 Service and completion](docs/phase-5-7-service.md) — handover evidence, confirmation and exception reporting.
 8. **5.8 Changes and cancellations** — rescheduling, no-shows, replacements and simulated cost impacts.
 9. **5.9 Operational recovery** — dispute intake, support escalation, audit trail and recovery drills.
 10. **5.10 Release review** — regression, permissions, concurrency, privacy and merge decision.

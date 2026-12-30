@@ -51,7 +51,7 @@ router.post('/:id/:action', handle(async (req, res) => {
       throw new routes.RouteError('The trip no longer fits. Contact support.');
     await calendar.prepare(order, trip);
   }
-  const next = await mongoose.connection.transaction(async session => {
+  const { next, completed } = await mongoose.connection.transaction(async session => {
     if (trip) {
       const chef = await Chef.findOneAndUpdate({ _id: member.chef, isVerified: true, isAvailable: true, status: 'active' },
         { $inc: { bookingRevision: 1 } }, { session, timestamps: false });
@@ -61,15 +61,33 @@ router.post('/:id/:action', handle(async (req, res) => {
       await calendar.verify(order, trip, session, chef);
       await routes.validate(trip, session);
     }
+    if (action === 'start') {
+      const person = await lockCalendar(member.chef, session, +d.closes);
+      if (!person?._id || (team && !person._id.equals(member.professional)) ||
+          !await Chef.exists({ _id: member.chef, isVerified: true, status: 'active' }).session(session))
+        throw new routes.RouteError('Eligibility changed. Contact support.');
+    }
     const updated = dispatch.transition(structuredClone(d), role, action, body, dispatch.now(d), trip?.snapshot.outbound);
     const result = await model.updateOne({ ...scope, [prefix + 'dispatch.revision']: d.revision },
       { $set: { [prefix + 'dispatch']: updated } }, { session, runValidators: true });
     if (!result.matchedCount) throw new routes.RouteError('Visit changed. Refresh to continue.');
-    return updated;
+    // A concurrent last acknowledgement retries against the current team document.
+    let completed = false;
+    if (updated.state === 'accepted') {
+      const final = { ...scope };
+      if (team) final.members = { $not: { $elemMatch: { 'dispatch.state': { $ne: 'accepted' } } } };
+      const done = await model.updateOne(final, { $set: { status: 'Completed' } }, { session });
+      completed = done.modifiedCount === 1;
+    }
+    return { next: updated, completed };
   });
-  for (const participant of [visit.customer, member.chef]) {
+  const recipients = team && completed ? visit.members.map(m => m.chef) : [member.chef];
+  for (const participant of [visit.customer, ...recipients]) {
     const socket = req.app.locals.connections?.get(String(participant));
-    if (socket?.readyState === 1) socket.send(JSON.stringify({ type: 'VISIT_UPDATE', id, member: body.member, dispatch: next }));
+    if (socket?.readyState !== 1) continue;
+    if (String(participant) === String(visit.customer) || String(participant) === String(member.chef))
+      socket.send(JSON.stringify({ type: 'VISIT_UPDATE', id, member: body.member, dispatch: next }));
+    if (completed) socket.send(JSON.stringify({ type: 'ORDER_UPDATE', orderId: id, order: { _id: id, status: 'Completed' } }));
   }
   res.json(next);
 }));
