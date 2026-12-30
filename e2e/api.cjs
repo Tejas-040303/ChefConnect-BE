@@ -48,6 +48,9 @@ if (process.env.CHEF_DEMO === "true") {
 if (process.env.BOOKING_TRAVEL === 'enforce' && process.env.CHEF_DEMO !== 'true') {
   config.MARKETPLACE_REGIONS = JSON.stringify([{ region: 'fixture', services: ['home_visit','recurring_home'] }]);
   config.RECURRING_VISITS = 'enforce';
+  config.VISIT_DISPATCH = 'enforce';
+  // Test process only. Place the simulated journey inside its departure window.
+  backend('./services/dispatch').now = visit => +visit.start - 15 * 60000;
 }
 Object.assign(process.env, config);
 const travel = backend("./services/travel");

@@ -1,3 +1,4 @@
+import VisitDispatch from '../VisitDispatch';
 import { apiOrigin } from '../../apiOrigin';
 import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect } from 'react';
@@ -126,6 +127,7 @@ const BookingCard = ({ order, onViewDetails }) => {
             </button>
           </div>
         </div>
+        {order.status === 'Confirmed' && order.dispatch && <VisitDispatch key={order._id} id={order._id} initial={order.dispatch} />}
         {order.occurrence && <WeeklyVisit order={order} />}
         <BookingProgress status={order.status} paymentStatus={order.paymentStatus} />
       </div>

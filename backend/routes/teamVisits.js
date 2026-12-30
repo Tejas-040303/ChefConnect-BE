@@ -20,7 +20,7 @@ function view(row, actor) {
   return { id: row._id, date: row.selectedDate.toISOString().slice(0,10), ...row.selectedTimeSlot,
     timeZone: row.members[0].capacity.timeZone, guests: row.numberOfPeople,
     status: current(row), expires: row.timerExpiry,
-    chefs: row.members.map(m => ({ name: m.name, accepted: m.accepted, self: String(m.chef) === String(actor) })),
+    chefs: row.members.map(m => ({ name: m.name, dispatch: m.dispatch, accepted: m.accepted, self: String(m.chef) === String(actor) })),
     ...(row.status === 'Confirmed' && { address: row.deliveryAddress }) };
 }
 const visible = actor => actor.role === 'Customer' ? { customer: actor._id } : { 'members.chef': actor._id };
@@ -91,6 +91,7 @@ async function reserve(actor, data, key, ids, existing) {
       await routes.validate(trip, session);
       deadline = Math.min(deadline, result.departure);
       members.push({ chef: chef._id, name: chef.name, professional: person._id, accepted: false,
+        dispatch: require('../services/dispatch').initial(date, slot, 2, order.capacity),
         capacity: order.capacity, visitRoute: trip.snapshot });
     }
     if (row) {

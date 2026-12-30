@@ -699,6 +699,19 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     );
     await check("Confirmed");
   });
+  step("Customer and chef • readiness, dispatch, delay and verified arrival", async () => {
+    await customer.goto("/customer/bookings");
+    await save(customer, "/" + order._id + "/ready", () => button(customer, "Household ready"));
+    await chef.goto("/chef/order");
+    assert.equal(await chef.getByRole("button", { name: "Mark as Completed" }).count(), 0);
+    await save(chef, "/" + order._id + "/depart", () => button(chef, "Start journey"));
+    await save(chef, "/" + order._id + "/delay", () => button(chef, "Report delay"));
+    await customer.getByText(/Chef reported a 15 min delay/).waitFor();
+    await save(chef, "/" + order._id + "/arrive", () => button(chef, "Report arrival"));
+    await save(customer, "/" + order._id + "/verify", () => button(customer, "Confirm chef arrival"));
+    await chef.getByText("Arrival verified", { exact: true }).waitFor();
+    await check("Confirmed");
+  });
   step("Chef • mark order completed", async () => {
     await chef.goto("/chef/order");
     await save(chef, "/complete/" + order._id, () =>

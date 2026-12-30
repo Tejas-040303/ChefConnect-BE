@@ -583,6 +583,47 @@ test('booking lifecycle on transactional MongoDB', async t => {
             await cancel(pending._id);
             await preview(follow);
             await setSlot({ ...slot, maxOrders: 5 });
+            await sub.test('dispatch requires readiness, valid travel, assigned actors and verified arrival', async t => {
+              process.env.VISIT_DISPATCH = 'enforce';
+              t.after(() => { delete process.env.VISIT_DISPATCH; offline = false; });
+              const dispatch = backend('./services/dispatch');
+              const hold = await create({ ...trip, entranceRevision: 2,
+                selectedDate: new Date(+monday + 196 * 86400000).toISOString().slice(0,10) });
+              const act = (action, revision, token, status = 200, extra = {}) =>
+                call((token === cook || token === other ? '/chef' : '/customer') + '/dispatch/' + hold._id + '/' + action,
+                  token, { revision, ...extra }, status, 'POST');
+              await act('ready', 0, buyer, 404);
+              await change(hold._id, 'accept');
+              await act('ready', 0, buyer, 409);
+              t.mock.method(dispatch, 'now', d => +d.start - 900000);
+              await act('ready', 0, second, 404);
+              await act('depart', 0, cook, 409);
+              await act('arrive', 0, buyer, 403);
+              await act('ready', 0, buyer);
+              await act('depart', 1, other, 404);
+              offline = true;
+              await act('depart', 1, cook, 503);
+              offline = false;
+              const travel = await act('depart', 1, cook);
+              await call('/customer/dispatch/' + hold._id, second, null, 404);
+              assert.equal((await call('/customer/dispatch/' + hold._id, buyer)).state, 'travelling');
+              assert.equal(travel.eta, travel.start);
+              await act('depart', 1, cook, 409);
+              await act('delay', 2, cook, 400, { delayMinutes: -3 });
+              await act('delay', 2, cook, 200, { delayMinutes: 10 });
+              await act('verify', 3, buyer, 409);
+              await act('arrive', 3, cook);
+              await change(hold._id, 'complete', 404);
+              await call('/chef/chefsideorder/complete/' + hold._id, cook, {}, 404, 'PUT');
+              const admin = await fetch(base + '/admin/track-order/update-status/' + hold._id, {
+                method: 'PATCH', headers, body: JSON.stringify({ status: 'Completed' }) });
+              assert.equal(admin.status, 404);
+              const verified = await act('verify', 4, buyer);
+              assert.deepEqual(verified.events.map(e => e.action), ['ready','depart','delay','arrive','verify']);
+              assert.equal((await Order.findById(hold._id)).status, 'Confirmed');
+              await act('verify', 4, buyer, 409);
+              await change(hold._id, 'complete');
+            });
             await sub.test('weekly visits reserve all selected dates or none, replay, move and skip independently', async t => {
               const regions = process.env.MARKETPLACE_REGIONS;
               t.after(() => { process.env.MARKETPLACE_REGIONS = regions; delete process.env.RECURRING_VISITS; });
@@ -668,11 +709,25 @@ test('booking lifecycle on transactional MongoDB', async t => {
               const expired = await (await send()).json();
               await Team.updateOne({ _id: expired.id }, { timerExpiry: new Date(0) });
               await act(expired, 'accept', partnerToken, 409);
+              process.env.VISIT_DISPATCH = 'enforce';
+              t.after(() => { delete process.env.VISIT_DISPATCH; });
+              t.mock.method(backend('./services/dispatch'), 'now', d => +d.start - 900000);
               const held = await (await send()).json();
               await act(held, 'accept', partnerToken);
               assert.equal((await act(held, 'accept', cook)).status, 'Confirmed');
               await create(solo, 409);
               await act(held, 'cancel', buyer, 409);
+              const member = members.indexOf(chef._id);
+              await call('/customer/dispatch/' + held.id + '/ready', buyer, { member, revision: 0 }, 200, 'POST');
+              await call('/chef/dispatch/' + held.id + '/depart', partnerToken, { member, revision: 1 }, 404, 'POST');
+              await call('/chef/dispatch/' + held.id + '/depart', cook, { member, revision: 1 }, 200, 'POST');
+              await call('/customer/dispatch/' + held.id + '/report', buyer, { member, revision: 2 }, 200, 'POST');
+              const team = await Team.findById(held.id);
+              assert.equal(team.members[member].dispatch.state, 'review');
+              assert.equal(team.members[1-member].dispatch.state, 'scheduled');
+              const alerts = await fetch(base + '/admin/track-order/dispatch', { headers });
+              assert.equal(alerts.status, 200);
+              assert.ok((await alerts.json()).some(a => a.team && a.order === held.id && a.state === 'review'));
               delete process.env.TEAM_CHEFS;
               assert.equal((await send()).status, 404);
               await create(solo, 409);

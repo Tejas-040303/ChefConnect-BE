@@ -5,6 +5,7 @@ const schema = new mongoose.Schema({
   deliveryAddress: String, duration: Number, numberOfPeople: Number, timerExpiry: Date,
   status: String, key: String, roster: String,
   members: [{ _id: false, chef: ObjectId, name: String, professional: ObjectId, accepted: Boolean,
+    dispatch: { type: require('./dispatch').schema, default: undefined },
     capacity: { timeZone: String, travelMinutes: Number }, visitRoute: mongoose.Schema.Types.Mixed }],
 }, { timestamps: true });
 schema.index({ 'members.chef': 1, selectedDate: 1, status: 1 });

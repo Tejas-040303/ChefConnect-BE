@@ -1,3 +1,4 @@
+import VisitDispatch from '../VisitDispatch';
 import React, { useState } from "react";
 
 import { FaRupeeSign } from "react-icons/fa";
@@ -121,12 +122,14 @@ const OrderItem = ({ order, onComplete, onPaymentReceived }) => {
       <div className="flex flex-col space-y-2">
         {/* Show "Mark as Completed" button only for Confirmed orders */}
         {order.status === "Confirmed" && (
+          <VisitDispatch key={order._id} id={order._id} initial={order.dispatch} chef>
           <button
             onClick={() => onComplete(order._id)}
             className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-md font-medium w-full transition-colors"
           >
             Mark as Completed
           </button>
+          </VisitDispatch>
         )}
         
         {/* Show "Verify Payment" button only for Completed orders with Awaiting Verification payment status */}

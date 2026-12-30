@@ -26,6 +26,7 @@ const OrderSchema = new mongoose.Schema({
       default: 1
     },
   }],
+  dispatch: { type: require('../../services/dispatch').schema, default: undefined },
   duration: Number,
   occurrence: { type: new mongoose.Schema({
     series: mongoose.Schema.Types.ObjectId, position: Number, count: Number, revision: Number,

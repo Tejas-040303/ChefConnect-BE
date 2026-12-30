@@ -141,7 +141,7 @@ const chefSideOrderController = {
       const chefId = req.user.id || req.user.user_id;
       
       const order = await Order.findOneAndUpdate({
-        _id: orderId, chef: chefId, status: "Confirmed"
+        _id: orderId, chef: chefId, status: "Confirmed", ...require('../../services/dispatch').completion
       }, { status: "Completed" }, { returnDocument: 'after' });
       
       if (!order) {

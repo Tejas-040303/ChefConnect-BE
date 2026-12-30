@@ -174,7 +174,7 @@ const rejectOrder = async (req, res) => {
 const completeOrder = async (req, res) => {
   try {
     const order = await Order.findOneAndUpdate(
-      { _id: req.params.id, chef: req.user._id, status: 'Confirmed' },
+      { _id: req.params.id, chef: req.user._id, status: 'Confirmed', ...require('../../services/dispatch').completion },
       { status: 'Completed' }, { returnDocument: 'after' });
     if (!order) return res.status(404).json({ message: 'Confirmed booking not found.' });
 

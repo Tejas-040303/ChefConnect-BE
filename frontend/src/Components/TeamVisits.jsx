@@ -1,3 +1,4 @@
+import VisitDispatch from './VisitDispatch';
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { apiOrigin } from '../apiOrigin';
@@ -85,6 +86,10 @@ export default function TeamVisits({ chef = false, children }) {
     {data.visits.map(v => <Card key={v.id} className="cc-stack">
       <strong>{v.date} · {v.startTime} ({v.timeZone}) · {v.status}</strong>
       <p>2 hours · {v.guests} guests · {v.chefs.map(c => c.name + (c.accepted ? ' ✓' : '')).join(' · ')}</p>
+      {v.status === 'Confirmed' && v.chefs.map((c, i) => c.dispatch && (!chef || c.self) &&
+        <div key={i}><strong>{c.name}</strong>
+          <VisitDispatch id={v.id} initial={c.dispatch} chef={chef} member={i} />
+        </div>)}
       {v.address && <p>{v.address}</p>}
       {v.status === 'Pending' && <>
         <p>Respond by {new Date(v.expires).toLocaleTimeString()} (device time)</p>

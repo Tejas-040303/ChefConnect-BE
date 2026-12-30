@@ -162,6 +162,7 @@ async function plan(customer, body, preview, request, occurrence) {
     }
     const order = new Order({
       occurrence,
+      dispatch: require('./dispatch').initial(day, selectedTimeSlot, duration, snapshot),
       capacity: snapshot, visitRoute: trip?.snapshot,
       customer, chef: chefId, dishes: lines, numberOfPeople, duration, selectedDate: day,
       selectedTimeSlot: { day: selectedTimeSlot.day, startTime, endTime }, deliveryAddress,

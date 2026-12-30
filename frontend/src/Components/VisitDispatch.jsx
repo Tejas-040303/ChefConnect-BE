@@ -1,0 +1,81 @@
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import { apiOrigin } from '../apiOrigin';
+import { live } from '../contexts/WebSocketService';
+
+const labels = {
+  scheduled: 'Waiting for household readiness', ready: 'Household ready',
+  travelling: 'Chef on the way', arrived: 'Arrival awaiting customer confirmation',
+  verified: 'Arrival verified', review: 'Visit stopped for support review',
+};
+
+export default function VisitDispatch({ id, initial, chef = false, member, children }) {
+  const [state, setState] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [delay, setDelay] = useState(15);
+  const [now, setNow] = useState(Date.now);
+  const url = apiOrigin + (chef ? '/chef' : '/customer') + '/dispatch/' + id;
+  useEffect(() => {
+    if (!initial) return;
+    const accept = next => setState(old => !old || next.revision >= old.revision ? next : old);
+    accept(initial);
+    const refresh = () => {
+      setNow(Date.now());
+      axios.get(url, { params: { member } }).then(r => accept(r.data)).catch(() =>
+        setError('Could not refresh visit status. Check your connection.'));
+    };
+    const off = live.addListener(event => {
+      if (event.type === 'CONNECT') refresh();
+      if (event.type === 'VISIT_UPDATE' && event.id === id && event.member === member) accept(event.dispatch);
+    });
+    const timer = setInterval(refresh, 30000);
+    return () => { off(); clearInterval(timer); };
+  }, [initial, id, member, url]);
+  if (!state) return children || null;
+  const { state: phase, revision, start, eta, opens } = state;
+  const time = value => new Date(value).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  const waiting = ['ready', 'travelling'].includes(phase);
+  const late = now > +new Date(start) && (waiting || phase === 'scheduled');
+  async function send(action) {
+    if (['report', 'blocked'].includes(action) && !window.confirm('Stop this visit and flag it for support review?')) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await axios.post(url + '/' + action, { member, revision,
+        ...(action === 'delay' && { delayMinutes: Number(delay) }) });
+      setState(old => result.data.revision >= old.revision ? result.data : old);
+    } catch (e) {
+      setError(e.response?.data?.message || 'Refresh this visit before retrying.');
+    } finally { setBusy(false); }
+  }
+  const button = (action, label) => <button type="button" className="cc-button" disabled={busy}
+    onClick={() => send(action)}>{label}</button>;
+  return <section className="cc-stack my-4 rounded-xl border p-4">
+    <strong role="status">{labels[phase]}</strong>
+    <p>Visit {time(start)} · Device time</p>
+    {waiting && eta && <p>Estimated arrival {time(eta)}</p>}
+    {waiting && state.delayMinutes && <p>Chef reported a {state.delayMinutes} min delay.</p>}
+    {late && <p role="alert">Arrival overdue. Contact the other party or report a problem.</p>}
+    {chef && phase === 'ready' && <p>Departure window opens {time(opens)}. Check access and supplies before leaving.</p>}
+    {!chef && phase === 'scheduled' && <p>Confirm access, groceries and an adult on site within 24 hours of the departure window.</p>}
+    {!chef && phase === 'arrived' && <p>Only confirm after meeting the assigned chef and checking their identity. This does not authorize payment.</p>}
+    {phase === 'verified' ? children : phase === 'review' ?
+      <p>Contact support with reference {id}. If unsafe, leave immediately and contact local emergency services.</p> :
+      <div className="flex flex-wrap items-center gap-3">
+        {!chef && phase === 'scheduled' && button('ready','Household ready')}
+        {chef && phase === 'ready' && button('depart','Start journey')}
+        {chef && phase === 'travelling' && button('arrive','Report arrival')}
+        {chef && waiting && <>
+          <label>Delay (min) <input className="border rounded p-1 w-20" type="number" min="1" max="120" value={delay}
+            onChange={e => setDelay(e.target.value)} /></label>
+          {button('delay','Report delay')}
+        </>}
+        {!chef && phase === 'arrived' && button('verify','Confirm chef arrival')}
+        <button type="button" className="underline" disabled={busy} onClick={() => send(chef ? 'blocked' : 'report')}>
+          Report a problem
+        </button>
+      </div>}
+    {error && <p role="alert">{error}</p>}
+  </section>;
+}

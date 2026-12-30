@@ -49,7 +49,7 @@ const updateOrderStatus = async (req, res) => {
 
     const pending = { status: 'Pending', timerExpiry: { $gt: new Date() } };
     const allowed = new Map([
-      ['Confirmed', pending], ['Rejected', pending], ['Completed', { status: 'Confirmed' }],
+      ['Confirmed', pending], ['Rejected', pending], ['Completed', { status: 'Confirmed', ...require('../../services/dispatch').completion }],
       ['Expired', { status: 'Pending', timerExpiry: { $lte: new Date() } }]
     ]);
     if (!allowed.has(status)) return res.status(400).json({ message: 'Invalid status.' });
