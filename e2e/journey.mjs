@@ -844,6 +844,9 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     assert.equal(await db.collection("chats").countDocuments({ chatType: "private" }), 1);
   });
   step("Customer • select weekly dates with a gap and request the exact series", async () => {
+    await chef.goto("/chef/dashboard");
+    await text(chef, "No pending orders").waitFor();
+    await chef.getByText(/Reconnecting to live orders/).waitFor({ state: "hidden" });
     await customer.goto(bookingURL);
     await customer.getByText("Paneer Masala").first().waitFor();
     const date = new Date();
@@ -853,6 +856,8 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     await customer.locator("input[type=checkbox]").first().check();
     await customer.locator("label:has([name=timeSlot]) span").first().click();
     await customer.getByLabel("I confirm this entrance for the visit").check();
+    await fields(customer, { allergies: "Peanuts, Soy" });
+    await customer.locator('[name="diet"]').selectOption("Vegan");
     await customer.getByLabel("Repeat weekly").check();
     await customer.locator("fieldset:has-text('Visit schedule') input[type=checkbox]").nth(2).uncheck();
     await button(customer, "Check availability");
@@ -865,10 +870,25 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     assert.deepEqual(rows.map(row => row.selectedDate.toISOString().slice(0,10)),
       [0,2,3].map(n => new Date(+date + n * 604800000).toISOString().slice(0,10)));
   });
+  step("Chef • receive weekly visits live and acknowledge the dietary requirements per visit", async () => {
+    const card = chef.locator('article').filter({ hasText: 'Weekly visit 1 of 3' });
+    await card.getByText(/Peanuts, Soy/).waitFor();
+    await card.getByText(/Diet · Vegan/).waitFor();
+    await card.getByText(/Weekly visit 1 of 3 · Asia\/Kolkata/).waitFor();
+    const first = await orders.findOne({ customer: buyer._id, 'occurrence.position': 1 });
+    const expectedDay = await chef.evaluate(iso =>
+      new Date(iso).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'UTC' }),
+      first.selectedDate.toISOString());
+    assert.ok((await card.innerText()).includes(expectedDay));
+    const accept = card.getByRole('button', { name: 'Accept Order' });
+    assert.equal(await accept.isDisabled(), true);
+    await card.getByRole('checkbox').check();
+    assert.equal(await accept.isEnabled(), true);
+    const other = chef.locator('article').filter({ hasText: 'Weekly visit 2 of 3' });
+    assert.equal(await other.getByRole('button', { name: 'Accept Order' }).isDisabled(), true);
+    await save(chef, "/accept/" + first._id, () => accept.click());
+  });
   step("Customer • review and cancel just one confirmed weekly visit", async () => {
-    await chef.goto("/chef/dashboard");
-    await save(chef, "/accept/" + (await orders.findOne({ customer: buyer._id, "occurrence.position": 1 }))._id,
-      () => chef.locator('article').filter({ hasText: 'Weekly visit 1 of 3' }).getByRole('button', { name: 'Accept Order' }).click());
     await customer.goto("/customer/bookings");
     await button(customer, "Change or cancel visit");
     await customer.getByText(/Cancellation preview/).waitFor();

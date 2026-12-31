@@ -25,11 +25,13 @@ router.use((req, res, next) => { res.set('Cache-Control','no-store'); next(); })
 
 router.get('/', handle(async (req, res) => {
   const rows = await Hold.find({ ...active(), [req.user.role === 'Chef' ? 'chef' : 'customer']: req.user._id })
-    .populate('chef', 'name').populate('original', 'status dispatch total numberOfPeople changeHold').lean();
+    .populate('chef', 'name').populate('original', 'status dispatch total numberOfPeople changeHold chef diet allergies').lean();
   res.json(rows.filter(h => h.original?.status === 'Confirmed' && beforeTrip(h.original.dispatch) &&
     h._id.equals(h.original.changeHold)).map(h => ({
       id: h._id, date: h.selectedDate, start: h.selectedTimeSlot.startTime, zone: h.capacity.timeZone,
       guests: h.original.numberOfPeople, duration: h.duration, total: h.original.total, chef: h.chef?.name,
+      ...(h.chef?._id.equals(h.original.chef) && req.user.role === 'Chef' &&
+        { diet: h.original.diet, allergies: h.original.allergies }),
       dishes: h.dishes.map(d => d.quantity + ' × ' + d.dishName), expires: h.timerExpiry,
     })));
 }));
@@ -52,6 +54,8 @@ router.post('/:id/:action', handle(async (req, res) => {
     }
     const old = await Order.findOne({ _id: hold.original, changeHold: id, status: 'Confirmed' }).select('+visitRoute').lean();
     if (!old || !beforeTrip(old.dispatch) || old.dispatch.revision !== hold.revision) fail();
+    const decision = require('../services/professionals').dietaryDecision(old, body.dietaryAcknowledged);
+    if (decision.dietaryAcknowledgedAt && !old.chef.equals(actor)) fail();
     const check = await prepare(old, hold, id);
     const replacement = await mongoose.connection.transaction(async session => {
       const next = await check(session);
@@ -65,6 +69,7 @@ router.post('/:id/:action', handle(async (req, res) => {
       const claimed = await Hold.updateOne({ _id: id, ...active() },
         { status: 'Accepted', replacedBy: next._id }, { session });
       if (!swapped.modifiedCount || !claimed.modifiedCount) fail();
+      Object.assign(next, decision);
       next.status = 'Confirmed';
       next.changedFrom = old._id;
       await next.save({ session });

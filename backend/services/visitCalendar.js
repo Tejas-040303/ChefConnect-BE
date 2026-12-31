@@ -6,7 +6,7 @@ const travel = require('./travel');
 const routes = require('./visitRoute');
 const stale = () => new routes.RouteError('Calendar changed. Check availability again.');
 const start = row => clock.instant(row.selectedDate, row.selectedTimeSlot.startTime,
-  row.capacity?.timeZone ?? 'Asia/Kolkata');
+  row.capacity?.timeZone ?? clock.legacyZone);
 const end = row => start(row) + row.duration * 3600000;
 
 function version(rows) {

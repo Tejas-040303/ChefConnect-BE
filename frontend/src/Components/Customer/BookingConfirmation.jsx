@@ -332,7 +332,7 @@ const BookingConfirmation = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <p className="text-gray-500 text-sm">Date</p>
-                  <p className="font-medium">{new Date(order.selectedDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                  <p className="font-medium">{new Date(order.selectedDate).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
                 </div>
                 <div>
                   <p className="text-gray-500 text-sm">Time Slot</p>

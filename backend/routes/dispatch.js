@@ -67,6 +67,8 @@ router.post('/:id/:action', handle(async (req, res) => {
           !await Chef.exists({ _id: member.chef, isVerified: true, status: 'active' }).session(session))
         throw new routes.RouteError('Eligibility changed. Contact support.');
     }
+    if (action === 'depart' || action === 'start')
+      await require('../services/visitOverruns').assertFree(member.chef, visit._id, session);
     const updated = dispatch.transition(structuredClone(d), role, action, body, dispatch.now(d), trip?.snapshot.outbound);
     const result = await model.updateOne({ ...scope, [prefix + 'dispatch.revision']: d.revision },
       { $set: { [prefix + 'dispatch']: updated } }, { session, runValidators: true });

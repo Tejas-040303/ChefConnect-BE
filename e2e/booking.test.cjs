@@ -469,6 +469,51 @@ test('booking lifecycle on transactional MongoDB', async t => {
     const approval = { action: 'approve', revision: 0, reference, reason: 'checked',
       expiresAt: new Date(Date.now() + 365 * 86400000).toISOString() };
     const headers = { 'Content-Type': 'application/json', 'X-Admin-Request': '1', cookie: cookieName + '=' + token };
+    await t.test('private dietary review is mandatory for the assigned chef, including admin status changes', async () => {
+      const date = new Date(+monday + 203 * 86400000).toISOString().slice(0,10);
+      const requirements = { selectedDate: date, allergies: ['Peanuts'], diet: 'Vegan' };
+      await create({ ...requirements, allergies: [null] }, 400);
+      const held = await create(requirements);
+      const card = (await call('/chef/customerorder/', cook)).orders.find(o => o._id === held._id);
+      assert.deepEqual(card.allergies, requirements.allergies);
+      assert.equal(card.diet, 'Vegan');
+      assert.ok(!('deliveryAddress' in card));
+      const event = backend('./services/chefOrderView').orderEvent(card, 'NEW_ORDER');
+      assert.doesNotMatch(JSON.stringify(event), /Peanuts|Vegan|allergies|deliveryAddress|visitRoute/);
+      assert.deepEqual(event.order.capacity, { timeZone: backend('./services/visitClock').zone() });
+      await change(held._id, 'accept', 409);
+      const accept = (who, value, status) => call('/chef/customerorder/accept/' + held._id, who,
+        { dietaryAcknowledged: value }, status, 'PUT');
+      await accept(other, true, 404);
+      await accept(cook, 'true', 409);
+      const admin = await fetch(base + '/admin/track-order/update-status/' + held._id, {
+        method: 'PATCH', headers, body: JSON.stringify({ status: 'Confirmed', dietaryAcknowledged: true }) });
+      assert.equal(admin.status, 409);
+      assert.equal((await Order.findById(held._id)).status, 'Pending');
+      await accept(cook, true, 200);
+      const updated = await Order.findById(held._id);
+      assert.equal(updated.status, 'Confirmed');
+      assert.ok(updated.dietaryAcknowledgedAt instanceof Date);
+    });
+    await t.test('a non-IST service zone drives the chef profile, discovery and stored visit day', async () => {
+      const original = process.env.BOOKING_TIME_ZONE;
+      const zone = 'America/Los_Angeles';
+      try {
+        process.env.BOOKING_TIME_ZONE = zone;
+        assert.equal((await call('/chef/chefhprofile/me', cook)).chef.bookingTimeZone, zone);
+        assert.equal((await call('/customer/discovery', buyer)).bookingTimeZone, zone);
+        const date = new Date(+monday + 189 * 86400000).toISOString().slice(0,10);
+        const visit = await create({ selectedDate: date, diet: 'Vegetarian' });
+        const saved = await Order.findById(visit._id);
+        assert.equal(saved.capacity.timeZone, zone);
+        assert.equal(saved.selectedDate.toISOString().slice(0,10), date);
+        await change(visit._id, 'accept', 409);
+        await change(visit._id, 'reject');
+      } finally {
+        if (original === undefined) delete process.env.BOOKING_TIME_ZONE;
+        else process.env.BOOKING_TIME_ZONE = original;
+      }
+    });
     const support = async (suffix, body, expected = 200, auth = headers) => {
       const response = await fetch(base + '/admin/recovery' + suffix, {
         method: body ? 'POST' : 'GET', headers: auth, body: body && JSON.stringify(body),
@@ -654,6 +699,30 @@ test('booking lifecycle on transactional MongoDB', async t => {
               offline = true;
               await act('depart', 1, cook, 503);
               offline = false;
+              await t.test('a late team service flags the next solo visit and blocks departure through handover', async t => {
+                const Team = backend('./services/teamVisits');
+                const next = await Order.findById(hold._id);
+                const start = +next.dispatch.start - 3 * 3600000;
+                const prior = await Team.create({ status: 'Confirmed', key: randomUUID(), customer: next.customer,
+                  members: [{ chef: chef._id, capacity: { travelMinutes: 30 }, dispatch: {
+                    state: 'working', start, startedAt: start + 45 * 60000, closes: start + 2 * 3600000, events: [] } }] });
+                t.after(() => Team.deleteOne({ _id: prior._id }));
+                const alert = async () => {
+                  const response = await fetch(base + '/admin/track-order/dispatch', { headers });
+                  assert.equal(response.status, 200);
+                  return (await response.json()).find(a => a.order === prior.id);
+                };
+                const risk = await alert();
+                assert.equal(risk.atRisk.order, hold._id);
+                assert.equal(Date.parse(risk.atRisk.departure), +next.dispatch.start - next.capacity.travelMinutes * 60000);
+                assert.doesNotMatch(JSON.stringify(risk), /deliveryAddress|allergies|visitRoute/);
+                const blocked = await act('depart', 1, cook, 409);
+                assert.match(blocked.message, /Another visit is still active/);
+                assert.equal((await Order.findById(hold._id)).dispatch.state, 'ready');
+                await Team.updateOne({ _id: prior._id }, { 'members.0.dispatch.state': 'handover' });
+                assert.equal(await alert(), undefined);
+                await backend('./services/visitOverruns').assertFree(next.chef, next._id, null);
+              });
               const travel = await act('depart', 1, cook);
               await call('/customer/dispatch/' + hold._id, second, null, 404);
               assert.equal((await call('/customer/dispatch/' + hold._id, buyer)).state, 'travelling');
@@ -968,8 +1037,8 @@ test('booking lifecycle on transactional MongoDB', async t => {
               await t.test('confirmed changes preserve the original until consent, then swap or cancel once', async t => {
                 const day = n => new Date(+monday + n * 86400000).toISOString().slice(0,10);
                 const input = { ...solo, selectedDate: day(168) };
-                const original = await create(input);
-                await change(original._id, 'accept');
+                const original = await create({ ...input, allergies: ['Soy'] });
+                await call('/chef/customerorder/accept/' + original._id, cook, { dietaryAcknowledged: true }, 200, 'PUT');
                 const path = '/customer/changes/' + original._id;
                 const update = (suffix, data, status, user = buyer) => call(path + suffix, user, data, status, 'POST');
                 await update('/preview', {}, 404, second);
@@ -989,17 +1058,22 @@ test('booking lifecycle on transactional MongoDB', async t => {
                   }
                 });
                 const respond = (id, action, who = cook, status = 200) =>
-                  call('/chef/changes/' + id + '/' + action, who, {}, status, 'POST');
+                  call('/chef/changes/' + id + '/' + action, who, { dietaryAcknowledged: true }, status, 'POST');
                 await respond(heldChange.id, 'accept', partnerToken, 409);
                 await respond(heldChange.id, 'decline');
                 assert.equal((await Order.findById(original._id)).status, 'Confirmed');
                 const next = await update('/propose', proposal, 201);
+                const offer = (await call('/chef/changes', cook)).find(r => r.id === next.id);
+                assert.deepEqual(offer.allergies, ['Soy']);
+                await call('/chef/changes/' + next.id + '/accept', cook, {}, 409, 'POST');
+                assert.equal((await Order.findById(original._id)).status, 'Confirmed');
                 offline = true;
                 try { await respond(next.id, 'accept', cook, 503); } finally { offline = false; }
                 assert.equal((await Order.findById(original._id)).status, 'Confirmed');
                 const { replacement } = await respond(next.id, 'accept');
                 assert.equal((await Order.findById(original._id)).status, 'Cancelled');
                 assert.equal((await Order.findById(replacement)).status, 'Confirmed');
+                assert.ok((await Order.findById(replacement)).dietaryAcknowledgedAt);
                 await respond(next.id, 'accept', cook, 409);
                 const cancelURL = base + '/customer/changes/' + replacement + '/cancel';
                 const race = await Promise.all([1,2].map(() => fetch(cancelURL, { method: 'POST',

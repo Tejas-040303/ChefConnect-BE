@@ -89,6 +89,11 @@ async function plan(customer, body, preview, request, occurrence, change) {
       new Set(dishes.map(item => item.dish.toLowerCase())).size !== dishes.length)
     throw new BookingError('Check your dishes, quantities, guests, duration and address.');
 
+  if ((diet !== undefined && !['None', 'Vegan', 'Vegetarian', 'Non-Vegetarian'].includes(diet)) ||
+      (allergies !== undefined && (!Array.isArray(allergies) ||
+        allergies.some(a => typeof a !== 'string' || !a.trim()))))
+    throw new BookingError('Check the diet and enter allergies as a list of names.');
+
   if (typeof selectedDate !== 'string' || !/^\d{4}-\d\d-\d\d(?:T00:00:00\.000Z)?$/.test(selectedDate))
     throw new BookingError('Invalid booking date.');
   const date = selectedDate.slice(0, 10);
@@ -143,7 +148,8 @@ async function plan(customer, body, preview, request, occurrence, change) {
     if (occupied.some(o => o.customer.equals(customer))) throw new BookingError('Already booked this shift.', 409);
     if (occupied.length >= slot.maxOrders) throw new BookingError('This shift is full.', 409);
     let deadline = start;
-    let snapshot;
+    // Preserve the service zone even when advanced capacity enforcement is off.
+    let snapshot = { timeZone: zone() };
     // Legacy maxOrders cannot represent a protected visit or a proposed move.
     // Check the neighbouring service days under the same chef write lock.
     if (!preview && mode !== 'enforce' && await capacity.protectedDates(chefId, +day, session))

@@ -8,7 +8,18 @@ The review covers the changes since Phase 4 at `64d64fb`. The merge target is th
 - Pending and historical chef responses and some socket events contained household directions. Chef lists, details, decisions and receipts now use the same visibility rules. The assigned chef can read directions during confirmed work. Review, cancellation, replacement and completion remove access on subsequent reads. Each team member loses access separately on stop or handover acceptance. Customer and support access follow their existing authorization. Previously viewed data cannot be recalled.
 - New booking events carry inbox fields only. Status events carry a reference and status, and the client refreshes the booking. The customer retains the original booking and receipt. Private support statements remain in the case.
 - A switch back to legacy capacity could allow another customer to take a protected slot. With capacity off or in preview, checkout now refuses legacy writes for a chef with a protected solo, weekly, team or change reservation on the same or adjacent service date. This conservative rollback guard can block a non-overlapping shift. Restore enforcement to calculate actual feasibility. Expired pending holds do not block the calendar.
-- A pending visit with a capacity snapshot cannot be accepted without enforcement. A tracked weekly visit cannot be moved into an untracked booking when dispatch enrollment is off. The original stays intact.
+- A pending visit with an enforced travel buffer cannot be accepted without enforcement. A tracked weekly visit cannot be moved into an untracked booking when dispatch enrollment is off. The original stays intact.
+
+## Follow-up checks before merge
+
+- Keep the chef inbox open while the customer requests a weekly series. Changes trigger an authenticated refresh. Socket messages omit household directions and dietary information. Confirm that all dates arrive without a reload and that the chef can act on each date separately.
+- Review the booking's declared allergies and diet. A chef must explicitly acknowledge recorded requirements before accepting each visit or proposed change. Decline when safe preparation is uncertain. Admins cannot accept on the chef’s behalf in those cases. The API records the decision time. This is a chef attestation and does not certify ingredients or physical kitchen safety. The team pilot still reserves time only.
+- Set `BOOKING_TIME_ZONE` consistently on every API instance. Kitchen hours and discovery use that configured service zone. The checkout stores it on new bookings. Calendar dates represent local day labels, so a device west of UTC must see the same day. Old bookings without snapshots retain their original India time basis.
+- An assigned chef cannot depart or start service while another tracked solo or team assignment is travelling, arrived, verified or working. Report a stop if work cannot safely continue. Handover releases this active-work guard while the household reviews the service. Reserved calendar intervals continue to apply.
+
+### Handling overruns
+
+In **Order management → Visit alerts**, check **Next visit at risk**. The estimate keeps the booked duration from the actual or expected start and accounts for both reserved travel buffers. Support sees the earliest affected confirmed appointment, its start and its departure time on the device clock. Check the chef's ETA, contact the affected household privately and agree on a new time, replacement or cancellation. Recheck the queue after each change. Never share another household's location or dietary details. The estimate does not reroute the chef, move a booking, adjust payment or send a customer promise. Staff must monitor the queue while visits are active.
 
 ## Merge checks
 

@@ -35,7 +35,12 @@ function DispatchAlerts() {
       <h2>Visit alerts ({alerts.length})</h2>
       {alerts.map(a => <details key={a.order + a.chef} className="rounded-xl border p-4">
         <summary className="cursor-pointer">{a.team ? 'Team' : 'Visit'} · {new Date(a.start).toLocaleString()} · {a.state}
-          {a.delayMinutes ? ' · ' + a.delayMinutes + ' min delay' : ''}</summary>
+          {a.delayMinutes ? ' · ' + a.delayMinutes + ' min delay' : ''}
+          {a.atRisk && ' · Next visit at risk'}</summary>
+        {a.atRisk && <p role="alert">Check the chef’s ETA and contact the next household before
+          {' '}{new Date(a.atRisk.departure).toLocaleString()} (device time).
+          {' '}Visit {a.atRisk.order} starts at {new Date(a.atRisk.start).toLocaleString()}.
+          {' '}Confirm any change with the customer.</p>}
         {a.state === 'review' && <HistoricalStop alert={a} />}
         {a.concern && <p>Service issue · {a.concern}</p>}
         {a.workedSeconds != null && <p>Time recorded · {Math.floor(a.workedSeconds / 60)} min</p>}
@@ -105,7 +110,7 @@ function TrackOrder() {
   const formatDate = (dateString) => {
     if (!dateString) return "N/A";
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    return date.toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
   };
 
   const formatDateTime = (dateString) => {

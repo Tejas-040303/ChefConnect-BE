@@ -71,6 +71,8 @@ export default function VisitDispatch({ id, initial, chef = false, member, child
     {chef && phase === 'ready' && <p>Departure window opens {time(opens)}. Check access and supplies before leaving.</p>}
     {!chef && phase === 'scheduled' && <p>Confirm access, groceries and an adult on site within 24 hours of the departure window.</p>}
     {!chef && phase === 'arrived' && <p>Only confirm after meeting the assigned chef and checking their identity. This does not authorize payment.</p>}
+    {chef && phase === 'working' && now >= Date.parse(state.closes) &&
+      <p role="alert">The booked time has ended. Contact support about delays and finish handover before the next trip.</p>}
     {state.startedAt && <p>Started {time(state.startedAt)}</p>}
     {state.workedSeconds != null && <p>Service time · {Math.floor(state.workedSeconds / 60)} min {state.workedSeconds % 60} sec</p>}
     {state.handedOverAt && <p>Handed over {time(state.handedOverAt)} · Meal, storage guidance and cleanup recorded.</p>}

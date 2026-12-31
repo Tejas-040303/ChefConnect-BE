@@ -1,5 +1,7 @@
 // selectedDate is a local day label stored at UTC midnight.
-const zone = () => process.env.BOOKING_TIME_ZONE ?? 'Asia/Kolkata';
+// Historical bookings without a snapshot were made when all visits used IST.
+const legacyZone = 'Asia/Kolkata';
+const zone = () => process.env.BOOKING_TIME_ZONE ?? legacyZone;
 const formats = new Map();
 function format(name) {
   if (!formats.has(name)) formats.set(name, new Intl.DateTimeFormat('sv-SE', {
@@ -24,4 +26,4 @@ function instant(day, time, name = zone()) {
   }
   return matches.size === 1 ? [...matches][0] : NaN;
 }
-module.exports = { instant, zone, validate: () => format(zone()) };
+module.exports = { instant, zone, legacyZone, validate: () => format(zone()) };

@@ -112,7 +112,14 @@ test('reloading pending orders scopes expiry and lookup to the authenticated che
     populate() { return this; },
     sort() { return []; },
   }));
-  await getChefOrders({ user: { _id: chef } }, { json(data) { assert.deepEqual(data.orders, []); } });
+  await getChefOrders({ user: { _id: chef } }, {
+    set(header, value) {
+      assert.equal(header, 'Cache-Control');
+      assert.equal(value, 'no-store');
+      return this;
+    },
+    json(data) { assert.deepEqual(data.orders, []); },
+  });
   assert.equal(expire.mock.calls[0].arguments[0].chef, chef);
   assert.equal(expire.mock.calls[0].arguments[1].status, 'Expired');
   assert.equal(find.mock.calls[0].arguments[0].chef, chef);

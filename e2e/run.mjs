@@ -146,7 +146,8 @@ try {
     browsers.push(browser);
     const page = await browser.newPage({
       viewport: null,
-      timezoneId: "Asia/Kolkata",
+      // Put the chef west of UTC to catch off-by-one service dates.
+      timezoneId: pages.length === 1 ? "America/Los_Angeles" : "Asia/Kolkata",
       baseURL: "http://127.0.0.1:" + web.address().port,
     });
     page.setDefaultTimeout(20000);

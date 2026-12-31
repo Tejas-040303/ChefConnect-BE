@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { apiOrigin } from '../apiOrigin';
+import DietaryRequirements, { needsReview } from './Chef/DietaryRequirements';
 import { live } from '../contexts/WebSocketService';
 
 const endpoint = chef => apiOrigin + (chef ? '/chef' : '/customer') + '/changes';
 const message = e => e.response?.data?.message || 'Refresh the booking and try again.';
 
 export function ChangeRequests({ chef = false }) {
+  const [confirmed, setConfirmed] = useState({});
   const [rows, setRows] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -20,7 +22,8 @@ export function ChangeRequests({ chef = false }) {
   async function decide(row, action) {
     setBusy(true);
     try {
-      await axios.post(endpoint(chef) + '/' + row.id + '/' + action, {});
+      await axios.post(endpoint(chef) + '/' + row.id + '/' + action,
+        action === 'accept' ? { dietaryAcknowledged: confirmed[row.id] === true } : {});
       window.location.reload();
     } catch (e) { setError(message(e)); setBusy(false); }
   }
@@ -30,9 +33,11 @@ export function ChangeRequests({ chef = false }) {
       <strong>Proposed visit · {r.chef}</strong>
       <p>{r.date.slice(0,10)} · {r.start} ({r.zone}) · {r.duration} h · {r.guests} guests · ₹{r.total}</p>
       <p>{r.dishes.join(', ')}</p>
+      {chef && <DietaryRequirements order={r} checked={!!confirmed[r.id]}
+        onChange={value => setConfirmed(prev => ({ ...prev, [r.id]: value }))} />}
       <p>Original stays confirmed until acceptance. Respond by {new Date(r.expires).toLocaleTimeString()} (device time).</p>
       <div className="flex flex-wrap gap-3">{(chef ? ['accept','decline'] : ['withdraw']).map(a =>
-        <button type="button" className="cc-button capitalize" disabled={busy} key={a} onClick={() => decide(r,a)}>{a} change</button>)}</div>
+        <button type="button" className="cc-button capitalize" disabled={busy || (a === 'accept' && needsReview(r) && !confirmed[r.id])} key={a} onClick={() => decide(r,a)}>{a} change</button>)}</div>
     </section>)}
   </>;
 }

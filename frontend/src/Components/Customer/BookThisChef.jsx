@@ -50,7 +50,7 @@ const BookThisChef = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [chef, setChef] = useState(null);
-  const zone = chef?.bookingTimeZone || "Asia/Kolkata";
+  const zone = chef?.bookingTimeZone;
   const [weekly, setWeekly] = useState(false);
   const [weeks, setWeeks] = useState([0,1,2,3]);
   const [checked, setChecked] = useState(null);
@@ -64,7 +64,7 @@ const BookThisChef = () => {
     deliveryAddress: "Your Address",
     selectedDishes: [],
     numberOfPeople: 1,
-    selectedDate: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
+    selectedDate: "",
     selectedTimeSlot: null,
     duration: 2,
     diet: "None",

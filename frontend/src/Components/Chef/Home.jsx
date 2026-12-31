@@ -23,8 +23,9 @@ export default function Home() {
     return () => controller.abort();
   }, [attempt]);
 
+  const timeZone = profile?.bookingTimeZone;
   const today = new Date();
-  const weekday = today.toLocaleDateString('en-IN', { weekday: 'long', timeZone: 'Asia/Kolkata' });
+  const weekday = timeZone && today.toLocaleDateString('en-IN', { weekday: 'long', timeZone });
   const shift = profile?.schedule?.find(item => item.day === weekday);
   const dishCount = profile?.dishes?.length || 0;
   const slots = shift?.isWorking ? [...shift.slots].sort((a, b) => a.startTime.localeCompare(b.startTime)) : [];
@@ -34,7 +35,7 @@ export default function Home() {
       <div>
         <p className="cc-kicker">Chef workspace</p>
         <Heading as="h1">Your kitchen today</Heading>
-        <p>{weekday}, {today.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })} · IST</p>
+        {timeZone && <p>{weekday}, {today.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone })} · {timeZone}</p>}
       </div>
       <Link className="cc-button" to="/chef/order">Current orders <ArrowRight size={18} /></Link>
     </section>

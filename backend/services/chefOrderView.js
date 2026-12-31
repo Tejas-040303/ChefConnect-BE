@@ -12,12 +12,13 @@ function chefOrderView(order) {
     if (view.status !== 'Pending') {
       delete view.allergies;
       delete view.diet;
+      delete view.dietaryAcknowledgedAt;
     }
   }
   return view;
 }
 
-// The inbox renders a new request directly. Status events only trigger a reload.
+// The inbox refreshes through the authenticated API. Never broadcast dietary or location details.
 function orderEvent(order, type = 'ORDER_UPDATE') {
   const { _id, status, paymentStatus } = order;
   if (type !== 'NEW_ORDER') return { type, order: { _id, status, paymentStatus } };
@@ -25,6 +26,7 @@ function orderEvent(order, type = 'ORDER_UPDATE') {
     selectedTimeSlot, timerExpiry, total } = order;
   return { type, order: { _id, status, customer: { name: customer?.name },
     dishes: dishes.map(d => ({ dish: { name: d.dishName || d.dish?.name }, quantity: d.quantity })),
+    ...(order.capacity?.timeZone && { capacity: { timeZone: order.capacity.timeZone } }),
     duration, numberOfPeople, occurrence, selectedDate, selectedTimeSlot, timerExpiry, total } };
 }
 

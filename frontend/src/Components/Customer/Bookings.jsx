@@ -66,7 +66,7 @@ function WeeklyVisit({ order }) {
     }
   }
   return <div className="cc-stack mt-3">
-    <strong>Weekly visit {order.occurrence.position} of {order.occurrence.count} · {original} · {order.capacity.timeZone}</strong>
+    <strong>Weekly visit {order.occurrence.position} of {order.occurrence.count} · {original}{order.capacity?.timeZone && ' · ' + order.capacity.timeZone}</strong>
     {order.status === "Pending" && <details>
       <summary className="cursor-pointer underline">Change this visit</summary>
       <p>Choose the same weekday within seven weeks. Moving requests the same menu, time and price again. Skipping releases only this date.</p>

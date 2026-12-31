@@ -18,7 +18,7 @@ const getChefOrders = async (req, res) => {
       .populate("dishes.dish", "name price")
       .sort({ createdAt: -1 });
 
-    res.json({ orders: orders.map(chefOrderView) });
+    res.set('Cache-Control', 'no-store').json({ orders: orders.map(chefOrderView) });
   } catch (error) {
     res.status(500).json({ message: 'Could not process the order.' });
   }
@@ -75,9 +75,9 @@ const getOrderDetails = async (req, res) => {
 const acceptOrder = async (req, res) => {
   try {
     const filter = { _id: req.params.id, chef: req.user._id, status: "Pending" };
-    const order = await require('../../services/professionals').confirm(filter, session =>
+    const order = await require('../../services/professionals').confirm(filter, (session, decision) =>
       Order.findOneAndUpdate({ ...filter, timerExpiry: { $gt: new Date() } },
-        { status: "Confirmed" }, { returnDocument: "after", session }));
+        { status: "Confirmed", ...decision }, { returnDocument: "after", session }), req.body?.dietaryAcknowledged);
     if (order) await order.populate([
       { path: 'customer', select: 'name email' },
       { path: 'chef', select: 'name' },

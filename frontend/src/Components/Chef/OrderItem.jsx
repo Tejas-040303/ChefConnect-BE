@@ -1,4 +1,5 @@
 import { ReportVisit } from '../VisitSupport';
+import DietaryRequirements from './DietaryRequirements';
 import VisitDispatch from '../VisitDispatch';
 import React, { useState } from "react";
 
@@ -59,7 +60,7 @@ const OrderItem = ({ order, onComplete, onPaymentReceived }) => {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   
   const orderIdShort = order._id.substring(order._id.length - 6);
-  const formattedDate = new Date(order.selectedDate).toLocaleDateString();
+  const formattedDate = new Date(order.selectedDate).toLocaleDateString(undefined, { timeZone: 'UTC' });
   const timeSlot = `${order.selectedTimeSlot.startTime} - ${order.selectedTimeSlot.endTime}`;
   
   return (
@@ -110,7 +111,7 @@ const OrderItem = ({ order, onComplete, onPaymentReceived }) => {
             </p>
             <p className="text-sm">
               <span className="text-gray-500">Time: </span>
-              {timeSlot}
+              {timeSlot}{order.capacity?.timeZone && ' · ' + order.capacity.timeZone}
             </p>
             <p className="text-sm">
               <span className="text-gray-500">Payment Method: </span>
@@ -125,6 +126,8 @@ const OrderItem = ({ order, onComplete, onPaymentReceived }) => {
         {order.dispatch?.state === 'accepted' && order.status === 'Completed' && <VisitDispatch id={order._id} initial={order.dispatch} chef />}
         {/* Show "Mark as Completed" button only for Confirmed orders */}
         {order.status === "Confirmed" && (
+          <>
+          <DietaryRequirements order={order} />
           <VisitDispatch key={order._id} id={order._id} initial={order.dispatch} chef>
           <button
             onClick={() => onComplete(order._id)}
@@ -133,6 +136,7 @@ const OrderItem = ({ order, onComplete, onPaymentReceived }) => {
             Mark as Completed
           </button>
           </VisitDispatch>
+          </>
         )}
         
         {/* Show "Verify Payment" button only for Completed orders with Awaiting Verification payment status */}

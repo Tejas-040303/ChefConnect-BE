@@ -46,6 +46,7 @@ const OrderSchema = new mongoose.Schema({
     required: true,
     min: 1
   },
+  dietaryAcknowledgedAt: Date,
   diet: {
     type: String,
     enum: ["None", "Vegan", "Vegetarian", "Non-Vegetarian"],

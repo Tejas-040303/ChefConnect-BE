@@ -26,7 +26,7 @@ module.exports = function discovery(env) {
   const run = searchLimit();
   const enabled = () => env.DISCOVERY_PREVIEW === 'true' && !!zones && !!route &&
     capacity.mode() === 'enforce';
-  router.get('/', (req, res) => res.json({ enabled: enabled() }));
+  router.get('/', (req, res) => res.json({ enabled: enabled(), bookingTimeZone: require('../services/visitClock').zone() }));
   router.post('/', rateLimit({ windowMs: 60000, limit: 10, keyGenerator: req => String(req.user._id),
     standardHeaders: true, legacyHeaders: false }), async (req, res) => {
     if (!enabled()) return res.sendStatus(404);

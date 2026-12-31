@@ -29,79 +29,55 @@ export const OrderProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
+    setOrders([]);
+    setLoadState("loading");
     if (!token || user?.role !== 'Chef') return;
 
-    // Fetch orders initially
-    fetchOrders(token);
-    
-    // Connect to WebSocket
-
-    
-    // Initial connection status
+    // Socket alerts never carry allergy details. Fetch the private queue and
+    // discard stale responses when a series, reconnect or session change races it.
+    let controller;
+    let refresh;
+    const load = async () => {
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      try {
+        const { data } = await axios.get(apiOrigin + '/chef/customerorder/', {
+          headers: { Authorization: `Bearer ${token}` }, signal,
+        });
+        if (signal.aborted) return;
+        setOrders(data.orders.filter(order => Date.parse(order.timerExpiry) > Date.now()));
+        setLoadState("ready");
+      } catch {
+        if (!signal.aborted) setLoadState("failed");
+      }
+    };
     setIsConnected(wsService.getConnectionStatus());
-    
-    // Add listener for order-related messages
-    const unsubscribe = wsService.addListener(handleWebSocketMessage);
-    
-    // Update connection status
-    const connectionListener = (data) => {
-      if (data.type === 'CONNECT') {
-        fetchOrders(token);
-        setIsConnected(true);
-      } else if (data.type === 'DISCONNECT' || data.type === 'ERROR') {
-        setIsConnected(false);
+    load();
+    const stop = wsService.addListener(event => {
+      if (event.type === 'CONNECT') setIsConnected(true);
+      if (event.type === 'DISCONNECT' || event.type === 'ERROR') setIsConnected(false);
+      if (event.type === 'ORDER_UPDATE' && event.order && event.order.status !== 'Pending') {
+        setOrders(prev => prev.filter(o => o._id !== event.order._id));
       }
-    };
-    
-    const connectionUnsubscribe = wsService.addListener(connectionListener);
-    
+      if (['CONNECT', 'NEW_ORDER', 'ORDER_UPDATE'].includes(event.type)) {
+        controller?.abort();
+        clearTimeout(refresh);
+        refresh = setTimeout(load, 50);
+      }
+    });
     return () => {
-      unsubscribe();
-      connectionUnsubscribe();
+      stop();
+      clearTimeout(refresh);
+      controller?.abort();
     };
-  }, [user, token, wsService]);
-  
-  // WebSocket message handler for order-related messages
-  const handleWebSocketMessage = (data) => {
-    if (!data || !data.type) return;
-    
-    if (data.type === "NEW_ORDER") {
-      setOrders((prev) => 
-        [data.order, ...prev.filter((o) => o._id !== data.order._id)]
-      );
-    } else if (data.type === "ORDER_UPDATE") {
-      // Remove orders that are no longer pending (accepted/rejected/expired)
-      if (data.order && data.order.status !== "Pending") {
-        setOrders(prev => prev.filter(order => order._id !== data.order._id));
-      }
-    }
-  };
+  }, [user?.role, token, wsService]);
 
-  const fetchOrders = async (token) => {
-    try {
-      const response = await axios.get(apiOrigin + '/chef/customerorder/', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      
-      setLoadState("ready");
-      
-      // Filter out expired orders client-side as well
-      const currentTime = new Date();
-      const validOrders = (response.data.orders || []).filter(
-        order => new Date(order.timerExpiry) > currentTime
-      );
-      
-      setOrders(validOrders);
-    } catch (error) {
-      setLoadState("failed");
-    }
-  };
-
-  const handleAccept = async (orderId) => {
+  const handleAccept = async (orderId, dietaryAcknowledged) => {
     try {
       await axios.put(
         `${apiOrigin}/chef/customerorder/accept/${orderId}`,
-        {},
+        { dietaryAcknowledged },
         { headers: { Authorization: `Bearer ${sessionStorage.getItem("token")}` } }
       );
       setOrders((prev) => prev.filter((order) => order._id !== orderId));

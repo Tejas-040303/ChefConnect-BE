@@ -10,7 +10,7 @@ import SingleChefCard from './SingleChefCard';
 const specialties = chef => (chef.specialty || '').split(',').map(s => s.trim()).filter(Boolean);
 
 export default function CustomerDashboard() {
-  const [enabled, setEnabled] = useState(false);
+  const [zone, setZone] = useState(null);
   const [visit, setVisit] = useState(null);
   const [reset, setReset] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -24,7 +24,7 @@ export default function CustomerDashboard() {
     const options = { signal: controller.signal };
     setFailed(false);
     axios.get(apiOrigin + '/customer/discovery', options)
-      .then(({ data }) => setEnabled(data.enabled === true)).catch(() => {});
+      .then(({ data }) => setZone(data.enabled ? data.bookingTimeZone : null)).catch(() => {});
     axios.get(apiOrigin + '/customer/dashboard/chefDetails', options).then(({ data }) => {
       if (!Array.isArray(data)) throw new Error();
       setChefs(data);
@@ -99,9 +99,9 @@ export default function CustomerDashboard() {
           <Field label="Order budget (₹)" type="number" min="0" placeholder="Any amount"
             value={value('budget')} onChange={e => update('budget', e.target.value)} />
         </div>
-        {enabled && <form key={reset} className="cc-stack" onSubmit={searchVisit} onChange={() => setVisit(null)}>
+        {zone && <form key={reset} className="cc-stack" onSubmit={searchVisit} onChange={() => setVisit(null)}>
           <strong>One-time home visit</strong>
-          <p>Check a single dish from your saved entrance. Times are in IST. This preview does not reserve a shift.</p>
+          <p>Check a single dish from your saved entrance. Times are in {zone}. This preview does not reserve a shift.</p>
           <fieldset disabled={visit?.busy} className="buyer-filters min-w-0">
             <Field label="Visit date" type="date" required name="date" />
             <Field label="Shift start" type="time" required name="start" />

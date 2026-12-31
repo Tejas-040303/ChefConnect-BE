@@ -131,10 +131,21 @@ async function lockCalendar(account, session, through, readOnly = false) {
   return Professional.findOneAndUpdate(filter, { $inc: { calendarVersion: 1 } }, { session, returnDocument: 'after' }).select('_id calendarVersion');
 }
 
-async function confirm(filter, update) {
+// A booking's requirements are immutable. Each new visit requires the assigned chef's own decision.
+function dietaryDecision(order, acknowledged) {
+  if (!order.allergies?.length && (!order.diet || order.diet === 'None')) return {};
+  if (acknowledged !== true) {
+    const { RouteError } = require('./visitRoute');
+    throw new RouteError('The assigned chef must acknowledge the dietary requirements before accepting.');
+  }
+  return { dietaryAcknowledgedAt: new Date() };
+}
+
+async function confirm(filter, update, acknowledged) {
   const routes = require('./visitRoute');
-  const pending = await Order.findOne(filter).select('customer chef deliveryAddress capacity occurrence selectedDate selectedTimeSlot duration +visitRoute').lean();
+  const pending = await Order.findOne(filter).select('customer chef deliveryAddress capacity occurrence diet allergies selectedDate selectedTimeSlot duration +visitRoute').lean();
   if (!pending) return null;
+  const decision = dietaryDecision(pending, acknowledged);
   const capacity = require('./capacity');
   if (pending.capacity?.travelMinutes != null && capacity.mode() !== 'enforce')
     throw new routes.RouteError('Enforced scheduling is required for this hold.', 409);
@@ -147,12 +158,13 @@ async function confirm(filter, update) {
   await checks.prepare(pending, trip);
   if (trip && !(trip.snapshot.travelMinutes <= pending.capacity?.travelMinutes))
     throw new routes.RouteError('The new travel time exceeds this hold. Request a new booking.');
-  if (mode() !== 'enforce') return update(null);
+  if (mode() !== 'enforce') return update(null, decision);
   return mongoose.connection.transaction(async session => {
     const order = await Order.findOne(filter).session(session);
     if (!order) return null;
-    const end = require('./visitClock').instant(order.selectedDate, order.selectedTimeSlot.endTime,
-      order.capacity?.timeZone ?? 'Asia/Kolkata');
+    const clock = require('./visitClock');
+    const end = clock.instant(order.selectedDate, order.selectedTimeSlot.endTime,
+      order.capacity?.timeZone ?? clock.legacyZone);
     if (!Number.isFinite(end)) return null;
     const chef = await Chef.findOneAndUpdate({ _id: order.chef, status: 'active', isVerified: true },
       { $inc: { bookingRevision: 1 } }, { session, timestamps: false });
@@ -165,7 +177,7 @@ async function confirm(filter, update) {
     }
     await checks.verify(order, trip, session, chef);
     await routes.validate(trip, session);
-    return update(session);
+    return update(session, decision);
   });
 }
 
@@ -189,4 +201,4 @@ async function appeal(account, revision) {
   });
 }
 
-module.exports = { selfStatus, appeal, mode, decide, summaries, discoveryFilter, lockCalendar, confirm };
+module.exports = { dietaryDecision, selfStatus, appeal, mode, decide, summaries, discoveryFilter, lockCalendar, confirm };

@@ -20,7 +20,7 @@ function workload({ numberOfPeople, dishes }) {
 
 function interval(order) {
   const clock = require('./visitClock');
-  const zone = order.capacity?.timeZone ?? (order._id ? 'Asia/Kolkata' : clock.zone());
+  const zone = order.capacity?.timeZone ?? (order._id ? clock.legacyZone : clock.zone());
   const start = clock.instant(order.selectedDate, order.selectedTimeSlot.startTime, zone) / 60000;
   const buffer = Math.max(policy.travel, order.capacity?.travelMinutes ?? 0);
   return { from: start - buffer, to: start + order.duration * 60 + buffer };
