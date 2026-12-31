@@ -80,7 +80,7 @@ Phase 3 defines contracts, starts critical privacy and safety safeguards and clo
 
 ## Phase 5 — Booking and field operations
 
-The first increment covers the existing single-chef flow. The following sequence is proposed for the remaining work. Pricing and settlement stay in Phase 6.
+The branch covers booking through operational recovery. Pricing and settlement stay in Phase 6. Live rollout requires separate approval.
 
 1. [5.1 Retry-safe booking creation](docs/phase-5-1-booking-retries.md) — transactional request keys for single-chef bookings.
 2. [5.2 Verified destination and route](docs/phase-5-2-verified-destination.md) — bind bookings to saved entrance revisions, recheck travel and require consent for changes.
@@ -91,7 +91,7 @@ The first increment covers the existing single-chef flow. The following sequence
 7. [5.7 Service and completion](docs/phase-5-7-service.md) — handover evidence, confirmation and exception reporting.
 8. [5.8 Changes and cancellations](docs/phase-5-8-changes.md) — rescheduling, no-shows, replacements and simulated cost impacts.
 9. [5.9 Operational recovery](docs/phase-5-9-recovery.md) — private visit disputes, escalation, decisions, appeals and recovery drills.
-10. **5.10 Release review** — regression, permissions, concurrency, privacy and merge decision.
+10. [5.10 Release review](docs/phase-5-10-review.md) — regression, permissions, concurrency, privacy, rollback and merge checks.
 
 ## Phase 1.6 decisions
 

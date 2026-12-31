@@ -3,6 +3,7 @@ import VisitDispatch from './VisitDispatch';
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { apiOrigin } from '../apiOrigin';
+import { live } from '../contexts/WebSocketService';
 import { Card, Heading } from '../ui';
 
 export default function TeamVisits({ chef = false, children }) {
@@ -31,7 +32,10 @@ export default function TeamVisits({ chef = false, children }) {
     }
     refresh();
     const timer = setInterval(refresh, 30000);
-    return () => { active = false; clearInterval(timer); };
+    const stop = live.addListener(event => {
+      if (['BOOKING_CHANGE','VISIT_UPDATE','CONNECT'].includes(event.type)) refresh();
+    });
+    return () => { active = false; clearInterval(timer); stop(); };
   }, [url, chef]);
 
   async function submit(path, body) {

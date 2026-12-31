@@ -17,11 +17,14 @@ function roster() {
 }
 const current = row => row.status === 'Pending' && row.timerExpiry <= new Date() ? 'Expired' : row.status;
 function view(row, actor) {
+  const own = row.members.find(m => String(m.chef) === String(actor));
+  const directions = String(row.customer) === String(actor) ||
+    (own && !['review', 'accepted'].includes(own.dispatch?.state));
   return { id: row._id, date: row.selectedDate.toISOString().slice(0,10), ...row.selectedTimeSlot,
     timeZone: row.members[0].capacity.timeZone, guests: row.numberOfPeople,
     status: current(row), expires: row.timerExpiry,
     chefs: row.members.map(m => ({ name: m.name, dispatch: (String(actor) === String(row.customer) || String(actor) === String(m.chef)) ? m.dispatch : undefined, accepted: m.accepted, self: String(m.chef) === String(actor) })),
-    ...(row.status === 'Confirmed' && { address: row.deliveryAddress }) };
+    ...(row.status === 'Confirmed' && directions && { address: row.deliveryAddress }) };
 }
 const visible = actor => actor.role === 'Customer' ? { customer: actor._id } : { 'members.chef': actor._id };
 const eligible = { status: 'active', isVerified: true, isAvailable: true };

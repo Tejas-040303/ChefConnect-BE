@@ -82,7 +82,7 @@ const OrderItem = ({ order, onComplete, onPaymentReceived }) => {
             <ul className="space-y-1">
               {order.dishes.map((dish, index) => (
                 <li key={index} className="flex justify-between">
-                  <span>{dish.dish.name}</span>
+                  <span>{dish.dishName || dish.dish?.name || 'Dish'}</span>
                   <span className="text-gray-600">x{dish.quantity}</span>
                 </li>
               ))}
@@ -100,10 +100,10 @@ const OrderItem = ({ order, onComplete, onPaymentReceived }) => {
         <div>
           <h4 className="text-sm font-medium text-gray-500 mb-1">Delivery Information</h4>
           <div className="bg-gray-50 p-3 rounded-md space-y-1">
-            <p className="text-sm">
+            {order.deliveryAddress && <p className="text-sm">
               <span className="text-gray-500">Address: </span>
               {order.deliveryAddress}
-            </p>
+            </p>}
             <p className="text-sm">
               <span className="text-gray-500">Date: </span>
               {formattedDate}

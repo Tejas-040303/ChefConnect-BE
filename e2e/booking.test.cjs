@@ -327,6 +327,43 @@ test('booking lifecycle on transactional MongoDB', async t => {
     }
   });
 
+  await t.test('chef directions are limited to confirmed work across inbox, details and history', async () => {
+    const input = { selectedDate: new Date(+monday + 154 * 86400000).toISOString().slice(0,10),
+      specialInstructions: 'Private entry note' };
+    const order = await create(input);
+    const details = '/chef/customerorder/' + order._id;
+    const checkHidden = item => {
+      assert.equal(item._id, order._id);
+      assert.equal(item.deliveryAddress, undefined);
+      assert.equal(item.specialInstructions, undefined);
+      assert.equal(item.customer.email, undefined);
+    };
+    checkHidden(await call(details, cook));
+    for (const route of ['/chef/chefsideorder/', '/chef/customerorder/']) {
+      const list = await call(route, cook);
+      checkHidden(list.orders.find(item => item._id === order._id));
+    }
+    const accepted = await change(order._id, 'accept');
+    assert.equal(accepted.deliveryAddress, body.deliveryAddress);
+    assert.equal(accepted.specialInstructions, input.specialInstructions);
+    assert.equal(accepted.customer.email, undefined);
+    assert.equal((await call(details, cook)).deliveryAddress, body.deliveryAddress);
+    await call(details, other, null, 403);
+    checkHidden(await change(order._id, 'complete'));
+    checkHidden(await call(details, cook));
+    assert.equal((await call(path + '/' + order._id, buyer)).deliveryAddress, body.deliveryAddress);
+    const payment = await call(paymentPath, buyer, { orderId: order._id, paymentMethod: 'UPI' }, 200, 'POST');
+    const receipt = await call('/chef/chefsideorder/payment-received/' + order._id, cook,
+      { paymentMethod: 'UPI', paymentAttempt: payment.paymentAttempt }, 200, 'PUT');
+    checkHidden(receipt.order);
+    assert.equal(receipt.order.receipt.amount, order.total);
+    assert.equal(receipt.order.receipt.method, 'UPI');
+    for (const route of ['/chef/chefsideorder/history','/chef/customerorder/history']) {
+      const history = await call(route, cook);
+      checkHidden((history.orders || history).find(item => item._id === order._id));
+    }
+  });
+
   await t.test('booking and payment alerts fire once and reconnect restores the queue', async () => {
     const WebSocket = backend('ws');
     const events = [];
@@ -360,6 +397,9 @@ test('booking lifecycle on transactional MongoDB', async t => {
       for (const type of ['NEW_ORDER', 'PAYMENT_NOTIFICATION', 'PAYMENT_VERIFICATION']) {
         assert.equal(events.filter(e => e.type === type).length, 1, type);
       }
+      for (const event of events.filter(e => ['NEW_ORDER','ORDER_UPDATE'].includes(e.type))) {
+        assert.doesNotMatch(JSON.stringify(event), /deliveryAddress|specialInstructions|allergies|email|visitRoute/);
+      }
       assert.equal((await call(path + '/' + orderId, buyer)).isPaid, true);
     } finally {
       chefTab.terminate();
@@ -369,9 +409,10 @@ test('booking lifecycle on transactional MongoDB', async t => {
   });
   await t.test('booking retries share one hold and one alert across both creation routes', async () => {
     const socket = new (backend('ws'))(base.replace('http:', 'ws:'));
-    const alerts = [];
+    const alerts = [], updates = [];
     socket.on('message', raw => {
       const message = JSON.parse(raw);
+      if (['NEW_ORDER', 'ORDER_UPDATE'].includes(message.type)) updates.push(message.order);
       if (message.type === 'NEW_ORDER') alerts.push(message.order._id);
     });
     try {
@@ -409,6 +450,8 @@ test('booking lifecycle on transactional MongoDB', async t => {
       await cancel(other._id, second);
       await call('/chef/customerorder/', cook);
       assert.deepEqual(alerts, [first._id, other._id]);
+      assert.ok(updates.some(o => o._id === first._id && o.status === 'Cancelled'));
+      assert.doesNotMatch(JSON.stringify(updates), /deliveryAddress|email|visitRoute|specialInstructions/);
     } finally {
       socket.terminate();
     }
@@ -670,6 +713,7 @@ test('booking lifecycle on transactional MongoDB', async t => {
               await call(issue + '/dispute', buyer, { revision: 7, concern: 'incomplete' }, 200, 'POST');
               await call(issue + '/acknowledge', buyer, { revision: 8 }, 409, 'POST');
               assert.equal((await Order.findById(disputed.id)).dispatch.state, 'review');
+              assert.equal((await call('/chef/customerorder/' + disputed.id, cook)).deliveryAddress, undefined);
               await t.test('stopped service opens one case, keeps replies private and requires an independent appeal', async () => {
                 const list = await call('/customer/recovery', buyer);
                 const row = list.cases.find(r => r.visit === disputed.id);
@@ -785,6 +829,8 @@ test('booking lifecycle on transactional MongoDB', async t => {
               assert.equal(await Order.countDocuments({ 'occurrence.series': { $exists: true } }), 0);
               await cancel(blocker._id);
               const key = randomUUID();
+              t.after(() => { delete process.env.VISIT_DISPATCH; });
+              process.env.VISIT_DISPATCH = 'enforce';
               const saved = await post('', series, 201, buyer, key);
               assert.equal(saved.visits.length, 3);
               assert.deepEqual(await post('', series, 200, buyer, key), saved);
@@ -795,7 +841,12 @@ test('booking lifecycle on transactional MongoDB', async t => {
               await post(move, replacement, 409, second);
               await post(move, { date: dates[2] }, 409);
               assert.equal((await Order.findById(middle)).status, 'Pending');
+              process.env.VISIT_DISPATCH = 'off';
+              await post(move, replacement, 409);
+              assert.equal((await Order.findById(middle)).status, 'Pending');
+              process.env.VISIT_DISPATCH = 'enforce';
               const changed = await post(move, replacement, 201);
+              assert.equal((await Order.findById(changed.visits[0])).dispatch.state, 'scheduled');
               assert.equal((await Order.findById(middle)).status, 'Cancelled');
               assert.equal((await Order.findById(changed.visits[0])).occurrence.revision, 2);
               await cancel(last);
@@ -863,6 +914,10 @@ test('booking lifecycle on transactional MongoDB', async t => {
               const team = await Team.findById(held.id);
               assert.equal(team.members[member].dispatch.state, 'review');
               assert.equal(team.members[1-member].dispatch.state, 'scheduled');
+              const teamView = async token => (await call('/chef/team-visits', token)).visits.find(v => v.id === held.id);
+              assert.equal((await teamView(cook)).address, undefined);
+              assert.equal((await teamView(partnerToken)).address, payload.address);
+              assert.equal((await teamView(partnerToken)).chefs[member].dispatch, undefined);
               const alerts = await fetch(base + '/admin/track-order/dispatch', { headers });
               assert.equal(alerts.status, 200);
               assert.ok((await alerts.json()).some(a => a.team && a.order === held.id && a.state === 'review'));
@@ -910,7 +965,7 @@ test('booking lifecycle on transactional MongoDB', async t => {
               assert.equal((await Team.findById(group.id)).status, 'Confirmed');
               await acknowledge(1);
               assert.equal((await Team.findById(group.id)).status, 'Completed');
-              await t.test('confirmed changes preserve the original until consent, then swap or cancel once', async () => {
+              await t.test('confirmed changes preserve the original until consent, then swap or cancel once', async t => {
                 const day = n => new Date(+monday + n * 86400000).toISOString().slice(0,10);
                 const input = { ...solo, selectedDate: day(168) };
                 const original = await create(input);
@@ -923,6 +978,16 @@ test('booking lifecycle on transactional MongoDB', async t => {
                 const proposal = { version: quote.version, date: day(175), chef: chef._id, consent: true };
                 const heldChange = await update('/propose', proposal, 201);
                 await create({ ...input, selectedDate: proposal.date }, 409);
+                await t.test('turning enforcement off cannot double-book a proposed move', async () => {
+                  const settings = ['CAPACITY_MODE','BOOKING_TRAVEL','VISIT_DISPATCH'].map(k => [k, process.env[k]]);
+                  try {
+                    for (const [key] of settings) process.env[key] = 'off';
+                    const rejected = await create({ selectedDate: proposal.date }, 409, second);
+                    assert.match(rejected.message, /enforced scheduling/);
+                  } finally {
+                    for (const [key, value] of settings) process.env[key] = value;
+                  }
+                });
                 const respond = (id, action, who = cook, status = 200) =>
                   call('/chef/changes/' + id + '/' + action, who, {}, status, 'POST');
                 await respond(heldChange.id, 'accept', partnerToken, 409);
@@ -981,6 +1046,18 @@ test('booking lifecycle on transactional MongoDB', async t => {
           assert.deepEqual((await discover()).ids, []);
           const held = await responses.find(r => r.ok).json();
           assert.equal(held.capacity.travelMinutes, 30);
+          await t.test('flag rollback protects solo visits with spare legacy shift capacity', async () => {
+            const winner = responses[0].ok ? buyer : second;
+            try {
+              for (const mode of ['off','preview']) {
+                process.env.CAPACITY_MODE = mode;
+                const blocked = await create(request, 409, winner === buyer ? second : buyer);
+                assert.match(blocked.message, /enforced scheduling/);
+                await change(held._id, 'accept', 409);
+              }
+              assert.equal((await Order.findById(held._id)).status, 'Pending');
+            } finally { process.env.CAPACITY_MODE = 'enforce'; }
+          });
           const moved = { ...slot, startTime: '09:15', maxOrders: 5 };
           await setSlot(moved);
           request.selectedTimeSlot = { ...moved, day: 'Monday' };

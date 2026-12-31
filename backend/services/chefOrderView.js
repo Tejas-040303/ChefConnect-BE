@@ -1,11 +1,32 @@
-// Keep the historical receipt, but stop sharing directions after cancellation.
-module.exports = function chefOrderView(order) {
-  if (order.status !== 'Cancelled') return order;
+// Shape a separate copy so email delivery and the customer's own receipt
+// can still use the original document. Only an active assignment needs directions.
+function chefOrderView(order) {
   const view = order.toObject();
-  delete view.deliveryAddress;
-  delete view.specialInstructions;
-  delete view.allergies;
-  delete view.changeHold;
   if (view.customer) delete view.customer.email;
+  delete view.changeHold;
+  delete view.changedFrom;
+  if (view.cancellation) delete view.cancellation.replacement;
+  if (view.status !== 'Confirmed' || view.dispatch?.state === 'review') {
+    delete view.deliveryAddress;
+    delete view.specialInstructions;
+    if (view.status !== 'Pending') {
+      delete view.allergies;
+      delete view.diet;
+    }
+  }
   return view;
-};
+}
+
+// The inbox renders a new request directly. Status events only trigger a reload.
+function orderEvent(order, type = 'ORDER_UPDATE') {
+  const { _id, status, paymentStatus } = order;
+  if (type !== 'NEW_ORDER') return { type, order: { _id, status, paymentStatus } };
+  const { customer, dishes, duration, numberOfPeople, occurrence, selectedDate,
+    selectedTimeSlot, timerExpiry, total } = order;
+  return { type, order: { _id, status, customer: { name: customer?.name },
+    dishes: dishes.map(d => ({ dish: { name: d.dishName || d.dish?.name }, quantity: d.quantity })),
+    duration, numberOfPeople, occurrence, selectedDate, selectedTimeSlot, timerExpiry, total } };
+}
+
+module.exports = chefOrderView;
+module.exports.orderEvent = orderEvent;

@@ -61,7 +61,7 @@ const HistoryItem = ({ order }) => {
             <ul className="space-y-1">
               {order.dishes.map((dish, index) => (
                 <li key={index} className="flex justify-between">
-                  <span>{dish.dish.name}</span>
+                  <span>{dish.dishName || dish.dish?.name || 'Dish'}</span>
                   <span className="text-gray-600">x{dish.quantity}</span>
                 </li>
               ))}
@@ -77,7 +77,6 @@ const HistoryItem = ({ order }) => {
           <h4 className="text-sm font-medium text-gray-500 mb-1">Order Information</h4>
           <div className="bg-gray-50 p-3 rounded-md space-y-1">
             <p className="text-sm"><span className="text-gray-500 mr-2">Order Date:</span>{formattedOrderDate}</p>
-            <p className="text-sm"><span className="text-gray-500 mr-2">Address:</span>{order.deliveryAddress}</p>
             
             {order.status === "Completed" && order.paymentStatus === "Completed" && (
               <p className="text-sm font-medium text-green-600">

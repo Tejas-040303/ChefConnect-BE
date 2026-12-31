@@ -144,11 +144,10 @@ async function plan(customer, body, preview, request, occurrence, change) {
     if (occupied.length >= slot.maxOrders) throw new BookingError('This shift is full.', 409);
     let deadline = start;
     let snapshot;
-    // Keep existing team dates protected even if operators also disable capacity.
-    if (!preview && mode !== 'enforce' && await require('./teamVisits').exists({
-      'members.chef': chefId, selectedDate: { $gte: new Date(+day - 86400000), $lte: new Date(+day + 86400000) },
-      $or: [{ status: 'Confirmed' }, { status: 'Pending', timerExpiry: { $gt: new Date() } }],
-    }).session(session)) throw new BookingError('Team commitments require enforced scheduling.', 409);
+    // Legacy maxOrders cannot represent a protected visit or a proposed move.
+    // Check the neighbouring service days under the same chef write lock.
+    if (!preview && mode !== 'enforce' && await capacity.protectedDates(chefId, +day, session))
+      throw new BookingError('Existing commitments require enforced scheduling.', 409);
     if (preview || mode === 'enforce') {
       const result = await capacity.check({ _id: change?.exclude, chef: chefId, selectedDate: day, selectedTimeSlot,
         numberOfPeople, duration, dishes: lines, capacity: trip?.snapshot }, session);

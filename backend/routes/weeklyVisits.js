@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const router = require('express').Router();
 const handle = require('express-async-handler');
 const { BookingError, prepareOccurrence } = require('../services/booking');
+const { orderEvent } = require('../services/chefOrderView');
 const requests = require('../services/bookingRequests');
 const routes = require('../services/visitRoute');
 const Order = require('../models/Chef/OrderSchema');
@@ -55,7 +56,7 @@ async function finish(req, res, result) {
   const order = await Order.findById(result._id).select('occurrence').lean();
   const rows = await Order.find({ customer: req.user._id, ...(result.move ? { _id: result._id } :
     { 'occurrence.series': order.occurrence.series, 'occurrence.revision': 1 }) })
-    .populate('customer', 'name email').populate('dishes.dish', 'name price').sort('selectedDate');
+    .populate('customer', 'name').populate('dishes.dish', 'name price').sort('selectedDate');
   if (!result.replayed) {
     for (const row of rows) {
       const socket = req.app.locals.connections?.get(String(row.chef));
@@ -63,7 +64,7 @@ async function finish(req, res, result) {
       if (result.move) socket.send(JSON.stringify({
         type: 'ORDER_UPDATE', order: { _id: result.move, status: 'Cancelled' },
       }));
-      socket.send(JSON.stringify({ type: 'NEW_ORDER', order: row }));
+      socket.send(JSON.stringify(orderEvent(row, 'NEW_ORDER')));
     }
   }
   res.status(result.replayed ? 200 : 201).json({ visits: rows.map(r => r._id) });
@@ -85,6 +86,8 @@ router.post(['/', '/:id/move'], handle(async (req, res) => {
     const prior = await Order.findOne({ _id: move, customer, status: 'Pending',
       'occurrence.series': { $exists: true }, timerExpiry: { $gt: new Date() } }).select('+visitRoute').lean();
     if (!prior || prior.capacity.timeZone !== zone()) throw new BookingError('Visit changed. Refresh bookings.', 409);
+    if (prior.dispatch && !require('../services/dispatch').enabled())
+      throw new BookingError('A tracked visit cannot move while dispatch enrollment is off.', 409);
     const selectedDate = req.body.date;
     const delta = typeof selectedDate === 'string' && Math.abs(Date.parse(selectedDate) - +prior.selectedDate);
     if (typeof selectedDate !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(selectedDate) ||

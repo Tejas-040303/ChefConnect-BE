@@ -49,6 +49,17 @@ function conflict(candidate, others) {
   return null;
 }
 
+async function protectedDates(chef, day, session) {
+  const scope = {
+    selectedDate: { $gte: new Date(day - 86400000), $lte: new Date(day + 86400000) },
+    $or: [{ status: { $in: ['Confirmed', 'Completed'] } },
+      { status: 'Pending', timerExpiry: { $gt: new Date() } }],
+  };
+  return await Order.exists({ chef, ...scope, 'capacity.travelMinutes': { $exists: true } }).session(session) ||
+    await require('./changeHold').exists({ chef, ...scope }).session(session) ||
+    await require('./teamVisits').exists({ 'members.chef': chef, ...scope }).session(session);
+}
+
 async function commitments(chef, day, session, exclude, timeout = 5000) {
   const scope = { ...(exclude && { _id: { $ne: exclude } }),
     selectedDate: { $gte: new Date(day - 2 * 86400000), $lte: new Date(day + 2 * 86400000) },
@@ -84,4 +95,4 @@ async function check(order, session, loaded) {
   return { error: conflict(candidate, others.map(interval)), departure, requiredMinutes, travelMinutes };
 }
 
-module.exports = { mode, workload, conflict, check, commitments };
+module.exports = { mode, workload, conflict, check, commitments, protectedDates };

@@ -43,7 +43,7 @@ const Order = () => {
     // Set up polling to refresh orders every 30 seconds
     const intervalId = setInterval(fetchOrders, 30000);
     const unsubscribe = live.addListener(data => {
-      if (['CONNECT', 'BOOKING_CHANGE', 'PAYMENT_NOTIFICATION', 'NEW_ORDER', 'ORDER_UPDATE'].includes(data.type)) fetchOrders();
+      if (['VISIT_UPDATE', 'CONNECT', 'BOOKING_CHANGE', 'PAYMENT_NOTIFICATION', 'NEW_ORDER', 'ORDER_UPDATE'].includes(data.type)) fetchOrders();
     });
     return () => { unsubscribe(); clearInterval(intervalId); };
   }, []);

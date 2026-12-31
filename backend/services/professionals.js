@@ -135,6 +135,9 @@ async function confirm(filter, update) {
   const routes = require('./visitRoute');
   const pending = await Order.findOne(filter).select('customer chef deliveryAddress capacity occurrence selectedDate selectedTimeSlot duration +visitRoute').lean();
   if (!pending) return null;
+  const capacity = require('./capacity');
+  if (pending.capacity?.travelMinutes != null && capacity.mode() !== 'enforce')
+    throw new routes.RouteError('Enforced scheduling is required for this hold.', 409);
   const prior = pending.visitRoute;
   const trip = await routes.check(pending.customer, pending.chef, prior?.homeRevision, pending.deliveryAddress, prior);
   if (pending.occurrence && !trip?.policy.zones.some(z =>
@@ -154,7 +157,6 @@ async function confirm(filter, update) {
     const chef = await Chef.findOneAndUpdate({ _id: order.chef, status: 'active', isVerified: true },
       { $inc: { bookingRevision: 1 } }, { session, timestamps: false });
     if (!chef || !await lockCalendar(order.chef, session, end)) return null;
-    const capacity = require('./capacity');
     if (capacity.mode() === 'enforce') {
       const slot = order.selectedTimeSlot;
       const active = chef.schedule.some(day => day.isWorking && day.day === slot.day &&

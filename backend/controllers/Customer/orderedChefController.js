@@ -1,3 +1,4 @@
+const { orderEvent } = require('../../services/chefOrderView');
 const Review = require('../../models/Chef/ReviewSchema');
 const payments = require('../../services/payments');
 const Order = require("../../models/Chef/OrderSchema");
@@ -10,7 +11,7 @@ function populate(query) {
 
 function notify(req, chef, order, type = 'ORDER_UPDATE') {
   const socket = req.app.locals.connections?.get(String(chef));
-  if (socket?.readyState === 1) socket.send(JSON.stringify({ type, order }));
+  if (socket?.readyState === 1) socket.send(JSON.stringify(orderEvent(order, type)));
 }
 
 const createOrder = async (req, res) => {
@@ -49,10 +50,9 @@ const customerBooking = async (req, res) => {
       
     res.status(200).json(orders);
   } catch (error) {
-    console.error("Error fetching customer bookings:", error);
+    console.error("Error fetching customer bookings:", error.name);
     res.status(500).json({
       message: "Failed to fetch bookings",
-      error: error.message,
     });
   }
 };
@@ -79,8 +79,8 @@ const orderHistory = async (req, res) => {
       
     res.json(orders);
   } catch (error) {
-    console.error("Error in order history route:", error);
-    res.status(500).json({ message: error.message || "Failed to fetch order history" });
+    console.error("Error in order history route:", error.name);
+    res.status(500).json({ message: "Failed to fetch order history" });
   }
 };
 
@@ -104,8 +104,8 @@ const getOrderDetails = async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     res.json({ ...order.toObject(), myReview, ...options });
   } catch (error) {
-    console.error("Error in order detail route:", error);
-    res.status(500).json({ message: error.message });
+    console.error("Error in order detail route:", error.name);
+    res.status(500).json({ message: "Failed to fetch order details" });
   }
 };
 
@@ -148,15 +148,12 @@ const paymentStatus = async (req, res) => {
       
     const chefWs = req.app.locals.connections.get(order.chef.toString());
     if (chefWs) {
-      chefWs.send(JSON.stringify({
-        type: "ORDER_UPDATE",
-        order: populatedOrder,
-      }));
+      chefWs.send(JSON.stringify(orderEvent(populatedOrder)));
     }
     
     res.json(populatedOrder);
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(400).json({ message: 'Could not change the payment method.' });
   }
 };
 
