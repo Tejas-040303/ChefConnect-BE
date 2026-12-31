@@ -34,6 +34,8 @@ const serviceRules = {
 };
 const rules = {
   ...serviceRules,
+  missingChef: ['Customer', ['scheduled','ready','travelling'], 'review'],
+  noAccess: ['Chef', ['arrived'], 'review'],
   ready: ['Customer', ['scheduled'], 'ready'],
   depart: ['Chef', ['ready'], 'travelling'],
   delay: ['Chef', ['ready', 'travelling'], null],
@@ -48,6 +50,13 @@ function transition(d, role, action, body, now, minutes) {
   const [who, from, to] = rules[action];
   if (role !== who || !from.includes(d.state) || d.revision !== body.revision)
     throw new RouteError('Visit changed. Refresh before trying again.');
+  if (action === 'missingChef' || action === 'noAccess') {
+    const arrival = d.events.find(e => e.action === 'arrive');
+    const baseline = action === 'missingChef' ? +d.start : Math.max(+d.start, +arrival?.at);
+    if (!(now >= baseline + 15 * 60000) || body.contactAttempted !== true)
+      throw new RouteError('Check the entrance, try contacting the other party and allow 15 minutes if safe.');
+    d.concern = action;
+  }
   if (Object.hasOwn(serviceRules, action)) {
     if (d.serviceVersion !== 1) throw new RouteError('This visit uses the original completion process.');
     if (action === 'start') {

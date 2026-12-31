@@ -71,6 +71,8 @@ router.post('/:id/:action', handle(async (req, res) => {
     const result = await model.updateOne({ ...scope, [prefix + 'dispatch.revision']: d.revision },
       { $set: { [prefix + 'dispatch']: updated } }, { session, runValidators: true });
     if (!result.matchedCount) throw new routes.RouteError('Visit changed. Refresh to continue.');
+    if (!team) await require('../services/changeHold').updateMany({ original: id, status: 'Pending' },
+      { status: 'Withdrawn' }, { session });
     // A concurrent last acknowledgement retries against the current team document.
     let completed = false;
     if (updated.state === 'accepted') {

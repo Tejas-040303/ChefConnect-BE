@@ -1,3 +1,4 @@
+import { ChangeRequests } from '../VisitChanges';
 import TeamVisits from '../TeamVisits';
 import { apiOrigin } from '../../apiOrigin';
 import { live } from '../../contexts/WebSocketService';
@@ -41,7 +42,7 @@ const Order = () => {
     // Set up polling to refresh orders every 30 seconds
     const intervalId = setInterval(fetchOrders, 30000);
     const unsubscribe = live.addListener(data => {
-      if (['CONNECT', 'PAYMENT_NOTIFICATION', 'NEW_ORDER', 'ORDER_UPDATE'].includes(data.type)) fetchOrders();
+      if (['CONNECT', 'BOOKING_CHANGE', 'PAYMENT_NOTIFICATION', 'NEW_ORDER', 'ORDER_UPDATE'].includes(data.type)) fetchOrders();
     });
     return () => { unsubscribe(); clearInterval(intervalId); };
   }, []);
@@ -149,6 +150,7 @@ const Order = () => {
   return (
     <div className="kitchen-orders">
       <h1 className="cc-heading">Current orders</h1>
+      <ChangeRequests chef />
       <TeamVisits chef />
       <div className="kitchen-tabs" role="group" aria-label="Filter orders">
         {[['all', 'All'], ['confirmed', 'Confirmed'], ['payment-pending', 'Payment Pending'], ['order-completed', 'Order Completed']].map(([key, label]) =>

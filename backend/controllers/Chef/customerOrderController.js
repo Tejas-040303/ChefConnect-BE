@@ -36,7 +36,7 @@ const orderHistory = async (req, res) => {
       .populate("customer", "name")
       .sort({ orderDate: -1 });
 
-    res.json(orders);
+    res.json(orders.map(require("../../services/chefOrderView")));
   } catch (error) {
     res.status(500).json({ message: 'Could not process the order.' });
   }
@@ -63,7 +63,7 @@ const getOrderDetails = async (req, res) => {
       });
     }
 
-    res.json(order);
+    res.json(require("../../services/chefOrderView")(order));
   } catch (error) {
     console.error("Error in order detail route:", error);
     res.status(500).json({ message: 'Could not process the order.' });

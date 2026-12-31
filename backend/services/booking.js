@@ -77,7 +77,7 @@ async function previewGroup(query, page, size, { date, day, start, guests, hours
   }, { readConcern: { level: 'snapshot' } });
 }
 
-async function plan(customer, body, preview, request, occurrence) {
+async function plan(customer, body, preview, request, occurrence, change) {
   const mode = capacity.mode();
   if (preview && mode === 'off') throw new BookingError('Availability disabled.', 404);
   const { chefId, dishes, numberOfPeople, duration, selectedDate, selectedTimeSlot,
@@ -104,7 +104,7 @@ async function plan(customer, body, preview, request, occurrence) {
   const trip = await routes.check(customer, chefId, body.entranceRevision, deliveryAddress);
   if (occurrence && !trip?.policy.zones.some(z => z.region === trip.snapshot.region && z.services.includes('recurring_home')))
     throw new BookingError('Recurring visits are unavailable in this region.', 409);
-  const candidate = { chef: chefId, selectedDate: day, selectedTimeSlot, duration, capacity: { timeZone: zone() } };
+  const candidate = { _id: change?.exclude, chef: chefId, selectedDate: day, selectedTimeSlot, duration, capacity: { timeZone: zone() } };
   await calendarChecks.prepare(candidate, trip);
   // A series prepares every road check before opening one shared transaction.
   const execute = async session => {
@@ -150,7 +150,7 @@ async function plan(customer, body, preview, request, occurrence) {
       $or: [{ status: 'Confirmed' }, { status: 'Pending', timerExpiry: { $gt: new Date() } }],
     }).session(session)) throw new BookingError('Team commitments require enforced scheduling.', 409);
     if (preview || mode === 'enforce') {
-      const result = await capacity.check({ chef: chefId, selectedDate: day, selectedTimeSlot,
+      const result = await capacity.check({ _id: change?.exclude, chef: chefId, selectedDate: day, selectedTimeSlot,
         numberOfPeople, duration, dishes: lines, capacity: trip?.snapshot }, session);
       if (result.error) throw new BookingError(result.error, 409);
       const calendarVersion = await calendarChecks.verify(candidate, trip, session, chef,
@@ -169,11 +169,18 @@ async function plan(customer, body, preview, request, occurrence) {
       diet, allergies, specialInstructions, total: paise / 100, paymentMethod: 'Cash',
       timerExpiry: new Date(Math.min(deadline, Date.now() + 300000))
     });
+    if (change) {
+      if (!order.dispatch || !trip || String(calendar._id) !== String(change.professional) ||
+          lines.some((line, i) => line.dishName !== change.lines[i].dishName ||
+            line.unitPrice !== change.lines[i].unitPrice))
+        throw new BookingError('The menu or professional changed. Review again.', 409);
+      return order;
+    }
     await order.save({ session });
     if (request) await requests.remember(request, order._id, session);
     return { _id: order._id, replayed: false };
   };
-  return occurrence ? execute : mongoose.connection.transaction(execute);
+  return occurrence || change ? execute : mongoose.connection.transaction(execute);
 }
 
 async function reserve(customer, body, key) {
@@ -199,6 +206,7 @@ function expireDue(scope = {}) {
 module.exports = {
   reserve,
   preview: (customer, body) => plan(customer, body, true),
+  prepareChange: (customer, body, occurrence, change) => plan(customer, body, false, null, occurrence, change),
   prepareOccurrence: (customer, body, preview, occurrence) => plan(customer, body, preview, null, occurrence),
   previewGroup, BookingError, expireDue
 };

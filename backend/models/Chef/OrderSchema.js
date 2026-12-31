@@ -27,6 +27,10 @@ const OrderSchema = new mongoose.Schema({
     },
   }],
   dispatch: { type: require('../../services/dispatch').schema, default: undefined },
+  changeHold: mongoose.Schema.Types.ObjectId,
+  changedFrom: mongoose.Schema.Types.ObjectId,
+  cancellation: { actor: String, reason: String, at: Date, simulatedFee: Number, simulatedRefund: Number, releasedTotal: Number,
+    replacement: mongoose.Schema.Types.ObjectId },
   duration: Number,
   occurrence: { type: new mongoose.Schema({
     series: mongoose.Schema.Types.ObjectId, position: Number, count: Number, revision: Number,

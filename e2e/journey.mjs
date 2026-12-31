@@ -865,5 +865,27 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     assert.deepEqual(rows.map(row => row.selectedDate.toISOString().slice(0,10)),
       [0,2,3].map(n => new Date(+date + n * 604800000).toISOString().slice(0,10)));
   });
+  step("Customer • review and cancel just one confirmed weekly visit", async () => {
+    await chef.goto("/chef/dashboard");
+    await save(chef, "/accept/" + (await orders.findOne({ customer: buyer._id, "occurrence.position": 1 }))._id,
+      () => chef.locator('article').filter({ hasText: 'Weekly visit 1 of 3' }).getByRole('button', { name: 'Accept Order' }).click());
+    await customer.goto("/customer/bookings");
+    await button(customer, "Change or cancel visit");
+    await customer.getByText(/Cancellation preview/).waitFor();
+    await customer.getByLabel("Reason", { exact: false }).first().selectOption("plans");
+    // This action reloads the page. Verify the HTTP result and the persisted UI
+    // without trying to read a response body after navigation.
+    const [cancelled] = await Promise.all([
+      customer.waitForResponse(r => r.url().endsWith("/cancel") && r.request().method() === "POST"),
+      customer.waitForEvent("domcontentloaded"),
+      button(customer, "Confirm cancellation"),
+    ]);
+    assert.equal(cancelled.status(), 200);
+    await customer.getByText(/Weekly visit 2 of 3/).waitFor();
+    assert.equal(await customer.getByText(/Weekly visit 1 of 3/).count(), 0);
+    const visits = await orders.find({ customer: buyer._id, "occurrence.series": { $exists: true } })
+      .sort({ selectedDate: 1 }).toArray();
+    assert.deepEqual(visits.map(v => v.status), ["Cancelled","Pending","Pending"]);
+  });
   return plan;
 }

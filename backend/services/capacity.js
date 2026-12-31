@@ -58,6 +58,9 @@ async function commitments(chef, day, session, exclude, timeout = 5000) {
   const singles = await Order.find({ chef, ...scope })
     .select('chef customer selectedDate selectedTimeSlot duration capacity +visitRoute').session(session).maxTimeMS(timeout).lean();
   // Always count existing reservations, including during a feature rollback.
+  const changes = await require('./changeHold').find({ chef, ...scope })
+    .select('chef customer selectedDate selectedTimeSlot duration capacity visitRoute').session(session).maxTimeMS(timeout).lean();
+  singles.push(...changes);
   const teams = await require('./teamVisits').find({ 'members.chef': chef, ...scope })
     .select('customer selectedDate selectedTimeSlot duration members').session(session).maxTimeMS(timeout).lean();
   const ids = new Set((chef.$in ?? [chef]).map(String));

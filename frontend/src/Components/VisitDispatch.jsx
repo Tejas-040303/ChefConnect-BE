@@ -1,3 +1,4 @@
+import { VisitChanges } from './VisitChanges';
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { apiOrigin } from '../apiOrigin';
@@ -47,7 +48,7 @@ export default function VisitDispatch({ id, initial, chef = false, member, child
     setError('');
     try {
       const result = await axios.post(url + '/' + action, { member, revision,
-        ...checks, concern,
+        ...checks, concern, contactAttempted: ['missingChef','noAccess'].includes(action),
         ...(action === 'delay' && { delayMinutes: Number(delay) }) });
       setState(old => result.data.revision >= old.revision ? result.data : old);
     } catch (e) {
@@ -74,6 +75,11 @@ export default function VisitDispatch({ id, initial, chef = false, member, child
     {state.workedSeconds != null && <p>Service time · {Math.floor(state.workedSeconds / 60)} min {state.workedSeconds % 60} sec</p>}
     {state.handedOverAt && <p>Handed over {time(state.handedOverAt)} · Meal, storage guidance and cleanup recorded.</p>}
     {state.acknowledgedAt && <p>Accepted {time(state.acknowledgedAt)}</p>}
+    {['scheduled','ready'].includes(phase) && state.serviceVersion === 1 && now < +new Date(start) &&
+      <VisitChanges id={id} team={member !== undefined} chef={chef} />}
+    {((!chef && late) || (chef && phase === 'arrived')) && <button className="underline" disabled={busy} type="button"
+      onClick={() => window.confirm('Have you checked the entrance, attempted contact and waited 15 minutes if safe? Send this to support for review?') &&
+        send(chef ? 'noAccess' : 'missingChef')}>{chef ? 'Report no access' : 'Report missing chef'}</button>}
     {service ? <>
       {phase === 'verified' && (chef ? <>
         {tick('safetyChecked', 'I checked kitchen safety, ingredients, dietary needs and the agreed menu.')}

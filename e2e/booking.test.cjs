@@ -758,6 +758,13 @@ test('booking lifecycle on transactional MongoDB', async t => {
                 m.dispatch.revision = 6;
                 m.dispatch.handedOverAt = new Date();
               }
+              const cancellable = team.toObject();
+              for (const m of cancellable.members) m.dispatch.state = 'scheduled';
+              const extraTeam = await Team.create({ ...cancellable, key: randomUUID(), _id: new mongoose.Types.ObjectId() });
+              const teamURL = '/customer/changes/' + extraTeam.id;
+              const impact = await call(teamURL + '/preview', buyer, { team: true }, 200, 'POST');
+              await call(teamURL + '/cancel', buyer, { team: true, version: impact.version, reason: 'plans' }, 200, 'POST');
+              assert.equal((await Team.findById(extraTeam.id)).status, 'Cancelled');
               const group = await Team.create({ ...ready, key: randomUUID(), _id: new mongoose.Types.ObjectId() });
               const acknowledge = i => call('/customer/dispatch/' + group.id + '/acknowledge', buyer,
                 { member: i, revision: 6 }, 200, 'POST');
@@ -765,6 +772,61 @@ test('booking lifecycle on transactional MongoDB', async t => {
               assert.equal((await Team.findById(group.id)).status, 'Confirmed');
               await acknowledge(1);
               assert.equal((await Team.findById(group.id)).status, 'Completed');
+              await t.test('confirmed changes preserve the original until consent, then swap or cancel once', async () => {
+                const day = n => new Date(+monday + n * 86400000).toISOString().slice(0,10);
+                const input = { ...solo, selectedDate: day(168) };
+                const original = await create(input);
+                await change(original._id, 'accept');
+                const path = '/customer/changes/' + original._id;
+                const update = (suffix, data, status, user = buyer) => call(path + suffix, user, data, status, 'POST');
+                await update('/preview', {}, 404, second);
+                const quote = await update('/preview', {}, 200);
+                assert.equal(quote.simulatedFee, 0);
+                const proposal = { version: quote.version, date: day(175), chef: chef._id, consent: true };
+                const heldChange = await update('/propose', proposal, 201);
+                await create({ ...input, selectedDate: proposal.date }, 409);
+                const respond = (id, action, who = cook, status = 200) =>
+                  call('/chef/changes/' + id + '/' + action, who, {}, status, 'POST');
+                await respond(heldChange.id, 'accept', partnerToken, 409);
+                await respond(heldChange.id, 'decline');
+                assert.equal((await Order.findById(original._id)).status, 'Confirmed');
+                const next = await update('/propose', proposal, 201);
+                offline = true;
+                try { await respond(next.id, 'accept', cook, 503); } finally { offline = false; }
+                assert.equal((await Order.findById(original._id)).status, 'Confirmed');
+                const { replacement } = await respond(next.id, 'accept');
+                assert.equal((await Order.findById(original._id)).status, 'Cancelled');
+                assert.equal((await Order.findById(replacement)).status, 'Confirmed');
+                await respond(next.id, 'accept', cook, 409);
+                const cancelURL = base + '/customer/changes/' + replacement + '/cancel';
+                const race = await Promise.all([1,2].map(() => fetch(cancelURL, { method: 'POST',
+                  headers: { Authorization: 'Bearer ' + buyer, 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ version: '0', reason: 'plans' }) })));
+                assert.deepEqual(race.map(r => r.status).sort(), [200,409]);
+                const restored = await create({ ...input, selectedDate: proposal.date });
+                await cancel(restored._id);
+                const source = await create(input);
+                await change(source._id, 'accept');
+                const Dish = backend('./models/Chef/DishSchema');
+                const dish = await Dish.create({ chef: partner._id, name: 'Curry', price: 200,
+                  category: 'Veges', subCategory: 'Paneer' });
+                await Chef.updateOne({ _id: partner._id }, { dishes: [dish._id] });
+                const url = '/customer/changes/' + source._id;
+                const replace = { ...proposal, chef: partner.id, date: day(168) };
+                const swap = await call(url + '/propose', buyer, replace, 201, 'POST');
+                const inbox = await call('/chef/changes', partnerToken);
+                assert.equal(inbox[0].id, swap.id);
+                assert.equal(inbox[0].deliveryAddress, undefined);
+                const assigned = await respond(swap.id, 'accept', partnerToken);
+                assert.ok((await Order.findById(assigned.replacement)).chef.equals(partner._id));
+                const history = await call('/chef/chefsideorder/history', cook);
+                const previousVisit = history.orders.find(o => o._id === source._id);
+                assert.equal(previousVisit.deliveryAddress, undefined);
+                assert.equal(previousVisit.customer.email, undefined);
+                const newPath = '/chef/changes/' + assigned.replacement;
+                await call(newPath + '/cancel', cook, { version: '0', reason: 'unavailable' }, 404, 'POST');
+                await call(newPath + '/cancel', partnerToken, { version: '0', reason: 'unavailable' }, 200, 'POST');
+              });
               delete process.env.TEAM_CHEFS;
               assert.equal((await send()).status, 404);
               await create(solo, 409);

@@ -54,7 +54,7 @@ const chefSideOrderController = {
       
       return res.status(200).json({
         success: true,
-        orders
+        orders: orders.map(require("../../services/chefOrderView"))
       });
     } catch (error) {
       console.error("Error getting chef order history:", error);

@@ -1,3 +1,4 @@
+import { ChangeRequests } from '../VisitChanges';
 import VisitDispatch from '../VisitDispatch';
 import { apiOrigin } from '../../apiOrigin';
 import { live } from '../../contexts/WebSocketService';
@@ -167,7 +168,7 @@ const Bookings = () => {
     fetchOrders();
 
     return live.addListener(data => {
-      if (['CONNECT', 'ORDER_UPDATE', 'PAYMENT_VERIFICATION'].includes(data.type)) fetchOrders();
+      if (['CONNECT', 'BOOKING_CHANGE', 'ORDER_UPDATE', 'PAYMENT_VERIFICATION'].includes(data.type)) fetchOrders();
     });
   }, []);
 
@@ -213,6 +214,7 @@ const Bookings = () => {
         <h1 className="cc-heading mb-2">Your Bookings</h1>
         <p className="text-gray-600">Manage your current chef bookings</p>
       </div>
+      <ChangeRequests />
       {orders.length === 0 ? (
         <div className="bg-gray-50 rounded-lg p-10 text-center">
           <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16 mx-auto text-gray-400 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
