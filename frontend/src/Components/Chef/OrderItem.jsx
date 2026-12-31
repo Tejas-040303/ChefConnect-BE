@@ -1,3 +1,4 @@
+import { ReportVisit } from '../VisitSupport';
 import VisitDispatch from '../VisitDispatch';
 import React, { useState } from "react";
 
@@ -120,6 +121,7 @@ const OrderItem = ({ order, onComplete, onPaymentReceived }) => {
       </div>
       
       <div className="flex flex-col space-y-2">
+        {order.status === 'Completed' && <ReportVisit visit={order._id} chef />}
         {order.dispatch?.state === 'accepted' && order.status === 'Completed' && <VisitDispatch id={order._id} initial={order.dispatch} chef />}
         {/* Show "Mark as Completed" button only for Confirmed orders */}
         {order.status === "Confirmed" && (

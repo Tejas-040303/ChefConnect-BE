@@ -63,7 +63,7 @@ export default function VisitDispatch({ id, initial, chef = false, member, child
   const button = (action, label) => <button type="button" className="cc-button" disabled={busy}
     onClick={() => send(action)}>{label}</button>;
   return <section className="cc-stack my-4 rounded-xl border p-4">
-    <strong role="status">{labels[phase]}</strong>
+    <strong role="status">{state.reviewClosedAt ? 'Visit stopped · Review complete' : labels[phase]}</strong>
     <p>Visit {time(start)} · Device time</p>
     {waiting && eta && <p>Estimated arrival {time(eta)}</p>}
     {waiting && state.delayMinutes && <p>Chef reported a {state.delayMinutes} min delay.</p>}
@@ -109,7 +109,8 @@ export default function VisitDispatch({ id, initial, chef = false, member, child
         {button(chef ? 'stop' : 'dispute','Send for review')}
       </details>}
     </> : phase === 'verified' ? children : phase === 'review' ?
-      <p>Contact support with reference {id}. If unsafe, leave immediately and contact local emergency services.</p> :
+      <p>{state.reviewClosedAt ? 'This review has ended.' : 'Check Visit support under ' + (chef ? 'Current orders' : 'Bookings') + ' for updates.'}
+        {' '}Visit {id}. If unsafe, leave immediately and contact local emergency services.</p> :
       <div className="flex flex-wrap items-center gap-3">
         {!chef && phase === 'scheduled' && button('ready','Household ready')}
         {chef && phase === 'ready' && button('depart','Start journey')}
@@ -120,6 +121,9 @@ export default function VisitDispatch({ id, initial, chef = false, member, child
           {button('delay','Report delay')}
         </>}
         {!chef && phase === 'arrived' && button('verify','Confirm chef arrival')}
+        <label><input type="checkbox" checked={concern === 'safety'}
+          onChange={e => setConcern(e.target.checked ? 'safety' : '')} /> Urgent safety concern</label>
+        {concern === 'safety' && <p>If unsafe, leave and contact local emergency services immediately.</p>}
         <button type="button" className="underline" disabled={busy} onClick={() => send(chef ? 'blocked' : 'report')}>
           Report a problem
         </button>

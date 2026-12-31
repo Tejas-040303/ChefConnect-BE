@@ -73,6 +73,7 @@ app.use('/customer', protect, authorizeRole('Customer'));
 const locations = require('./routes/locations')(process.env);
 app.use('/chef/locations', locations);
 app.use('/customer/locations', locations);
+app.use(['/customer/recovery', '/chef/recovery'], require('./routes/recovery'));
 app.use(['/customer/changes', '/chef/changes'], require('./routes/changes'));
 app.use(['/customer/dispatch', '/chef/dispatch'], require('./routes/dispatch'));
 app.use(['/customer/team-visits', '/chef/team-visits'], require('./routes/teamVisits'));

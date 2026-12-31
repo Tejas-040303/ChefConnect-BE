@@ -58,6 +58,9 @@ function Operations() {
     {state === 'loading' && <p role="status">Loading counts…</p>}
     {stats && <>
       <h2>Needs attention</h2>
+      {stats.openVisitCases > 0 && <Link className="cc-card block my-4 underline" to="/admin/track-order">
+        Visit support · {stats.openVisitCases} open · {stats.urgentVisitCases} safety alerts · {stats.overdueVisitCases} overdue
+      </Link>}
       <div className="ops-grid">
         {queues.map(([key, label, path, Icon]) =>
           <Link key={key} to={'/admin/' + path}>

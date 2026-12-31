@@ -1,3 +1,4 @@
+import VisitSupport from '../VisitSupport';
 import { ChangeRequests } from '../VisitChanges';
 import TeamVisits from '../TeamVisits';
 import { apiOrigin } from '../../apiOrigin';
@@ -151,6 +152,7 @@ const Order = () => {
     <div className="kitchen-orders">
       <h1 className="cc-heading">Current orders</h1>
       <ChangeRequests chef />
+      <VisitSupport chef />
       <TeamVisits chef />
       <div className="kitchen-tabs" role="group" aria-label="Filter orders">
         {[['all', 'All'], ['confirmed', 'Confirmed'], ['payment-pending', 'Payment Pending'], ['order-completed', 'Order Completed']].map(([key, label]) =>

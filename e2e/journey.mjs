@@ -887,5 +887,58 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
       .sort({ selectedDate: 1 }).toArray();
     assert.deepEqual(visits.map(v => v.status), ["Cancelled","Pending","Pending"]);
   });
+  let caseId;
+  step("Customer • open a private case after payment and find it after reload", async () => {
+    await customer.goto("/customer/booking/" + order._id);
+    await text(customer, "Get help with this visit").click();
+    await customer.getByLabel("Issue type").selectOption("quality");
+    await customer.getByLabel("Private statement").fill("Customer confidential concern");
+    const row = await save(customer, "/customer/recovery", () => button(customer, "Open support case"));
+    caseId = row.id;
+    assert.equal(row.visit, String(order._id));
+    await customer.goto("/customer/bookings");
+    await button(customer, "Case " + caseId);
+    await text(customer, "Customer confidential concern").waitFor();
+    await customer.reload();
+    await button(customer, "Case " + caseId);
+    await text(customer, "Customer confidential concern").waitFor();
+  });
+  step("Chef • reply privately without seeing the customer statement", async () => {
+    await chef.goto("/chef/order");
+    await button(chef, "Case " + caseId);
+    await chef.getByLabel("Private message").fill("Chef confidential response");
+    assert.equal(await chef.getByText("Customer confidential concern").count(), 0);
+    await save(chef, "/" + caseId + "/reply", () => button(chef, "Send privately"));
+    await text(chef, "Chef confidential response").waitFor();
+  });
+  step("Admin • claim the case, see both accounts and issue a shared decision", async () => {
+    await admin.goto("/admin-login");
+    await fields(admin, accounts.Admin);
+    await submit(admin);
+    await admin.waitForURL("**/admin/");
+    await admin.goto("/admin/track-order");
+    await button(admin, "Case " + caseId);
+    await text(admin, "Customer confidential concern").waitFor();
+    await text(admin, "Chef confidential response").waitFor();
+    await save(admin, "/" + caseId + "/claim", () => button(admin, "Claim case"));
+    await admin.getByLabel("Case action").selectOption("resolve");
+    await admin.getByLabel("Shared message").fill("Service reviewed with both parties");
+    await save(admin, "/" + caseId + "/resolve", () => button(admin, "Share decision"));
+    await button(admin, "Show decisions");
+    await button(admin, "Case " + caseId);
+    await text(admin, "Service reviewed with both parties").waitFor();
+  });
+  step("Customer • appeal a decision without changing the paid receipt", async () => {
+    await customer.reload();
+    await button(customer, "Case " + caseId);
+    await text(customer, "Service reviewed with both parties").waitFor();
+    assert.equal(await customer.getByText("Chef confidential response").count(), 0);
+    await customer.getByLabel("Private message").fill("Please review independently");
+    const appealed = await save(customer, "/" + caseId + "/appeal", () => button(customer, "Send privately"));
+    assert.equal(appealed.state, "Appealed");
+    const current = await orders.findOne({ _id: order._id });
+    assert.equal(current.status, "Completed");
+    assert.ok(current.isPaid && current.paymentStatus === "Completed" && current.receipt.number);
+  });
   return plan;
 }

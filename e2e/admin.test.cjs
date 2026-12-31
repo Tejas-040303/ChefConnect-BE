@@ -42,7 +42,7 @@ test('admin authorization and session lifecycle', async t => {
     const token = role && backend('jsonwebtoken').sign({ role }, process.env.JWT_SECRET);
     const headers = token ? { authorization: 'Bearer ' + token } : {};
     for (const [path, method] of [
-      ['stats'], ['track-user/123/status', 'PATCH'], ['dashboard'], ['track-user'], ['track-order'], ['expense-sheet/orders-summary'],
+      ['stats'], ['recovery'], ['recovery/123/resolve', 'POST'], ['track-user/123/status', 'PATCH'], ['dashboard'], ['track-user'], ['track-order'], ['expense-sheet/orders-summary'],
       ['cheftraining'], ['queries'], ['complaints/messages'], ['expense-sheet/123', 'DELETE'],
       ['track-user/toggle-verification/123', 'PATCH'], ['logout', 'POST'],
     ]) {

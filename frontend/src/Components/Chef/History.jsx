@@ -1,3 +1,4 @@
+import { ReportVisit } from '../VisitSupport';
 import { apiOrigin } from '../../apiOrigin';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
@@ -52,6 +53,7 @@ const HistoryItem = ({ order }) => {
         </div>
       </div>
       
+      {['Completed','Cancelled'].includes(order.status) && <ReportVisit visit={order._id} chef />}
       <div className="grid md:grid-cols-2 gap-4 mb-2">
         <div>
           <h4 className="text-sm font-medium text-gray-500 mb-1">Order Details</h4>

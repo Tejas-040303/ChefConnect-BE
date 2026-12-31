@@ -10,7 +10,12 @@ const Expense = require('../../models/Admin/ExpenseSchema');
 module.exports = async function stats(req, res, next) {
   try {
     const open = { status: { $ne: 'Resolved' } };
+    const { Case } = require('../../services/recovery');
+    const active = { state: { $in: ['Open','Appealed'] } };
     const counts = {
+      openVisitCases: Case.countDocuments(active),
+      urgentVisitCases: Case.countDocuments({ ...active, safety: true }),
+      overdueVisitCases: Case.countDocuments({ ...active, due: { $lte: new Date() } }),
       activeCustomers: User.countDocuments({ role: 'Customer', status: 'active' }),
       activeChefs: User.countDocuments({ role: 'Chef', status: 'active' }),
       awaitingVerification: User.countDocuments({ role: 'Chef', status: 'active', isVerified: false }),

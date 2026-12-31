@@ -28,6 +28,7 @@ router.post('/signup', limit, registerAdmin);
 router.post('/login', limit, loginAdmin);
 
 router.use(requireAdmin);
+router.use('/recovery', require('../recovery'));
 router.use('/identity', require('./identity'));
 router.get('/stats', require('../../controllers/Admin/stats'));
 router.post('/logout', logoutAdmin);

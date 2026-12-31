@@ -1,3 +1,4 @@
+import { ReportVisit } from './VisitSupport';
 import VisitDispatch from './VisitDispatch';
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
@@ -90,6 +91,8 @@ export default function TeamVisits({ chef = false, children }) {
         <div key={i}><strong>{c.name}</strong>
           <VisitDispatch id={v.id} initial={c.dispatch} chef={chef} member={i} />
         </div>)}
+      {['Completed','Cancelled'].includes(v.status) && v.chefs.map((c,i) => (!chef || c.self) &&
+        <div key={i}><strong>{c.name}</strong><ReportVisit visit={v.id} member={i} chef={chef} /></div>)}
       {v.address && <p>{v.address}</p>}
       {v.status === 'Pending' && <>
         <p>Respond by {new Date(v.expires).toLocaleTimeString()} (device time)</p>

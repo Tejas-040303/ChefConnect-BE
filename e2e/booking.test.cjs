@@ -426,6 +426,13 @@ test('booking lifecycle on transactional MongoDB', async t => {
     const approval = { action: 'approve', revision: 0, reference, reason: 'checked',
       expiresAt: new Date(Date.now() + 365 * 86400000).toISOString() };
     const headers = { 'Content-Type': 'application/json', 'X-Admin-Request': '1', cookie: cookieName + '=' + token };
+    const support = async (suffix, body, expected = 200, auth = headers) => {
+      const response = await fetch(base + '/admin/recovery' + suffix, {
+        method: body ? 'POST' : 'GET', headers: auth, body: body && JSON.stringify(body),
+      });
+      assert.equal(response.status, expected, suffix + ' ' + await response.clone().text());
+      return response.json();
+    };
     const decide = async (id, data, expected = 200) => {
       const response = await fetch(base + '/admin/identity/' + id, { method: 'POST', headers, body: JSON.stringify(data) });
       assert.equal(response.status, expected, await response.clone().text());
@@ -637,16 +644,123 @@ test('booking lifecycle on transactional MongoDB', async t => {
               await change(hold._id, 'complete', 404);
               const snapshot = await Order.findById(hold._id).lean();
               assert.equal(snapshot.status, 'Confirmed');
+              await t.test('case storage failure rolls back the stop and an earlier stop can be imported once', async t => {
+                const legacy = await Order.create({ ...snapshot, _id: new mongoose.Types.ObjectId() });
+                const recovery = backend('./services/recovery');
+                const broken = t.mock.method(recovery, 'open', async () => { throw Error('Storage error'); });
+                await call('/customer/dispatch/' + legacy.id + '/dispute', buyer,
+                  { revision: 7, concern: 'safety' }, 500, 'POST');
+                broken.mock.restore();
+                assert.equal((await Order.findById(legacy.id)).dispatch.state, 'handover');
+                assert.equal(await recovery.Case.countDocuments({ visit: legacy.id }), 0);
+                await support('', { visit: legacy.id }, 409);
+                await Order.updateOne({ _id: legacy.id }, { 'dispatch.state': 'review', 'dispatch.concern': 'safety' });
+                const imported = await support('', { visit: legacy.id }, 201);
+                assert.ok(imported.safety);
+                await support('', { visit: legacy.id }, 409);
+                const dashboard = await (await fetch(base + '/admin/stats', { headers })).json();
+                assert.ok(dashboard.openVisitCases >= 1 && dashboard.urgentVisitCases >= 1);
+                const alerts = await (await fetch(base + '/admin/track-order/dispatch', { headers })).json();
+                assert.equal(alerts.find(a => a.order === legacy.id).caseId, imported.id);
+                await support('/' + imported.id + '/claim', { revision: 0 });
+                await support('/' + imported.id + '/resolve', { revision: 1, endVisit: true, message: 'Reviewed stop' });
+              });
               const disputed = await Order.create({ ...snapshot, _id: new mongoose.Types.ObjectId() });
               const issue = '/customer/dispatch/' + disputed.id;
               await call(issue + '/dispute', buyer, { revision: 7, concern: 'incomplete' }, 200, 'POST');
               await call(issue + '/acknowledge', buyer, { revision: 8 }, 409, 'POST');
               assert.equal((await Order.findById(disputed.id)).dispatch.state, 'review');
+              await t.test('stopped service opens one case, keeps replies private and requires an independent appeal', async () => {
+                const list = await call('/customer/recovery', buyer);
+                const row = list.cases.find(r => r.visit === disputed.id);
+                assert.ok(row && !row.assigned && row.due && row.revision === 0);
+                const ref = '/' + row.id;
+                const endpoint = '/customer/recovery' + ref;
+                const post = (action, revision, message, status = 200) =>
+                  call(endpoint + '/' + action, buyer, { revision, message }, status, 'POST');
+                await call(endpoint, second, null, 404);
+                await call('/chef/recovery' + ref, other, null, 404);
+                await call('/customer/recovery', second, { visit: disputed.id, reason: 'other', message: 'Test' }, 404, 'POST');
+                await call('/customer/recovery', buyer, { visit: disputed.id, reason: 'other', message: 'Test' }, 409, 'POST');
+                await post('resolve', 0, 'No', 403);
+                await post('reply', 0, '  ', 400);
+                await post('reply', 0, 'x'.repeat(1001), 400);
+                await post('reply', 0, 'Customer private');
+                await post('reply', 0, 'Stale', 409);
+                const chefView = await call('/chef/recovery' + ref + '/reply', cook,
+                  { revision: 1, message: 'Chef private' }, 200, 'POST');
+                assert.doesNotMatch(JSON.stringify(chefView), /Customer private|customer|actor|owner|deliveryAddress/);
+                await support(ref + '/resolve', { revision: 2, message: 'Unassigned' }, 403);
+                const token2 = randomBytes(32).toString('hex');
+                const backup = { ...headers, cookie: cookieName + '=' + token2 };
+                await mongoose.model('Admin').collection.insertOne({ role: 'Admin', email: 'backup@example.test',
+                  sessionHash: digest(token2), sessionExpires: new Date(Date.now() + 60000) });
+                const race = await Promise.all([headers, backup].map(auth => fetch(base + '/admin/recovery' + ref + '/claim',
+                  { method: 'POST', headers: auth, body: JSON.stringify({ revision: 2 }) })));
+                assert.deepEqual(race.map(r => r.status).sort(), [200,409]);
+                const [lead, next] = race[0].ok ? [headers,backup] : [backup,headers];
+                await support(ref + '/claim', { revision: 3 }, 403, next);
+                await support(ref + '/note', { revision: 3, message: 'Staff private' }, 200, lead);
+                await support(ref + '/update', { revision: 4, message: 'Checking handover' }, 200, lead);
+                const customerView = await call(endpoint, buyer);
+                assert.doesNotMatch(JSON.stringify(customerView), /Chef private|Staff private|actor|decidedBy/);
+                assert.deepEqual(customerView.events.map(e => e.message), [undefined,'Customer private','Checking handover']);
+                const resolution = { revision: 5, message: 'Work left incomplete' };
+                await support(ref + '/resolve', resolution, 400, lead);
+                assert.equal((await Order.findById(disputed.id)).status, 'Confirmed');
+                const decision = await support(ref + '/resolve', { ...resolution, endVisit: true }, 200, lead);
+                assert.equal(decision.state, 'Resolved');
+                assert.ok(decision.appealBy);
+                const stopped = await Order.findById(disputed.id);
+                assert.equal(stopped.status, 'Cancelled');
+                assert.equal(stopped.cancellation.simulatedRefund, 0);
+                assert.ok(stopped.dispatch.reviewClosedAt);
+                assert.equal(stopped.paymentStatus, 'Pending');
+                await post('appeal', 6, 'Please review again');
+                await support(ref + '/claim', { revision: 7 }, 403, lead);
+                await support(ref + '/claim', { revision: 7 }, 200, next);
+                const final = await support(ref + '/resolve', { revision: 8, message: 'Decision upheld' }, 200, next);
+                assert.equal(final.state, 'Closed');
+                assert.deepEqual(final.events.map(e => e.action),
+                  ['open','reply','reply','claim','note','update','resolve','appeal','claim','resolve']);
+                assert.equal(final.events[3].actor, final.events[6].actor);
+                assert.notEqual(final.events[6].actor, final.events[9].actor);
+                await post('appeal', 9, 'Double appeal', 403);
+                assert.equal((await Order.findById(disputed.id)).status, 'Cancelled');
+              });
               await act('acknowledge', 7, buyer);
               const done = await Order.findById(hold._id);
               assert.equal(done.status, 'Completed');
               assert.equal(done.isPaid, false);
               await act('acknowledge', 7, buyer, 404);
+              await t.test('safety escalation, overdue takeover and appeal timeout preserve paid service', async () => {
+                const paid = await Order.create({ ...done.toObject(), _id: new mongoose.Types.ObjectId(),
+                  isPaid: true, paymentStatus: 'Completed' });
+                const data = { visit: paid.id, reason: 'quality', message: 'Review meal' };
+                await call('/chef/recovery', other, data, 404, 'POST');
+                const first = await call('/chef/recovery', cook, data, 201, 'POST');
+                const ref = '/' + first.id;
+                await support(ref + '/claim', { revision: 0 });
+                await call('/customer/recovery' + ref + '/safety', buyer, { revision: 1, message: 'Allergy' }, 200, 'POST');
+                const urgent = (await support('')).cases[0];
+                assert.ok(urgent.safety && urgent.escalated && urgent.id === first.id);
+                assert.ok(+new Date(urgent.due) <= Date.now() + 900000);
+                await support(ref + '/escalate', { revision: 2, message: 'Handoff' });
+                await support(ref + '/claim', { revision: 3 });
+                const Case = mongoose.model('VisitCase');
+                await Case.updateOne({ _id: first.id }, { due: new Date(0) });
+                assert.ok((await support(ref)).actions.overdue);
+                const token3 = randomBytes(32).toString('hex');
+                await mongoose.model('Admin').collection.insertOne({ role: 'Admin', email: 'shift@example.test',
+                  sessionHash: digest(token3), sessionExpires: new Date(Date.now() + 60000) });
+                const shift = { ...headers, cookie: cookieName + '=' + token3 };
+                await support(ref + '/claim', { revision: 4 }, 200, shift);
+                await support(ref + '/note', { revision: 5, message: 'Former owner' }, 403);
+                await support(ref + '/resolve', { revision: 5, message: 'Reviewed' }, 200, shift);
+                await Case.updateOne({ _id: first.id }, { appealBy: new Date(0) });
+                await call('/chef/recovery' + ref + '/appeal', cook, { revision: 6, message: 'Late' }, 403, 'POST');
+                assert.deepEqual((await Order.findById(paid.id)).toObject(), paid.toObject());
+              });
             });
             await sub.test('weekly visits reserve all selected dates or none, replay, move and skip independently', async t => {
               const regions = process.env.MARKETPLACE_REGIONS;
@@ -752,6 +866,30 @@ test('booking lifecycle on transactional MongoDB', async t => {
               const alerts = await fetch(base + '/admin/track-order/dispatch', { headers });
               assert.equal(alerts.status, 200);
               assert.ok((await alerts.json()).some(a => a.team && a.order === held.id && a.state === 'review'));
+              await t.test('team cases stay private and closure cannot cancel an active teammate', async () => {
+                const row = (await call('/chef/recovery', cook)).cases.find(c => c.visit === held.id);
+                assert.equal(row.member, member);
+                const ref = '/' + row.id;
+                await call('/chef/recovery' + ref, partnerToken, null, 404);
+                await support(ref + '/claim', { revision: 0 });
+                const flagged = await support(ref + '/safety', { revision: 1, message: 'Internal safety check' });
+                assert.equal(flagged.safety, true);
+                assert.doesNotMatch(JSON.stringify(await call('/chef/recovery' + ref, cook)), /Internal safety check/);
+                const end = { revision: 1, message: 'Stopped', endVisit: true };
+                await support(ref + '/resolve', { ...end, revision: 2 }, 409);
+                assert.equal((await support(ref)).revision, 2);
+                await call('/chef/dispatch/' + held.id + '/blocked', partnerToken,
+                  { member: 1-member, revision: 0, concern: 'safety' }, 200, 'POST');
+                const otherCase = (await call('/chef/recovery', partnerToken)).cases.find(c => c.visit === held.id);
+                assert.notEqual(otherCase.id, row.id);
+                const partner = '/' + otherCase.id;
+                assert.equal((await support(partner)).safety, true);
+                await support(ref + '/resolve', { ...end, revision: 2 });
+                assert.equal((await Team.findById(held.id)).status, 'Confirmed');
+                await support(partner + '/claim', { revision: 0 });
+                await support(partner + '/resolve', end);
+                assert.equal((await Team.findById(held.id)).status, 'Cancelled');
+              });
               const ready = team.toObject();
               for (const m of ready.members) {
                 m.dispatch.state = 'handover';

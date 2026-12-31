@@ -73,6 +73,10 @@ router.post('/:id/:action', handle(async (req, res) => {
     if (!result.matchedCount) throw new routes.RouteError('Visit changed. Refresh to continue.');
     if (!team) await require('../services/changeHold').updateMany({ original: id, status: 'Pending' },
       { status: 'Withdrawn' }, { session });
+    if (updated.state === 'review') {
+      await require('../services/recovery').open({ visit, member: body.member, dispatch: updated,
+        actor: req.user, reason: body.concern === 'safety' ? 'safety' : updated.concern || 'other' }, session);
+    }
     // A concurrent last acknowledgement retries against the current team document.
     let completed = false;
     if (updated.state === 'accepted') {

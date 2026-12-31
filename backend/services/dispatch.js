@@ -3,7 +3,7 @@ const clock = require('./visitClock');
 
 const schema = new mongoose.Schema({
   state: { type: String, enum: ['scheduled', 'ready', 'travelling', 'arrived', 'verified', 'working', 'handover', 'accepted', 'review'] },
-  serviceVersion: Number, startedAt: Date, handedOverAt: Date, acknowledgedAt: Date,
+  serviceVersion: Number, reviewClosedAt: Date, startedAt: Date, handedOverAt: Date, acknowledgedAt: Date,
   workedSeconds: Number, concern: String, safetyChecked: Boolean,
   handover: { meal: Boolean, storage: Boolean, cleanup: Boolean },
   revision: Number, start: Date, opens: Date, closes: Date, eta: Date, delayMinutes: Number,

@@ -1,5 +1,21 @@
+import VisitSupport from '../VisitSupport';
 import React, { useEffect, useState } from "react";
 import adminApi from '../../adminApi';
+
+function HistoricalStop({ alert }) {
+  const [status, setStatus] = useState('');
+  async function create() {
+    setStatus('Opening case…');
+    try {
+      const result = await adminApi.post('/recovery', { visit: alert.order, member: alert.member });
+      setStatus('Case ' + result.data.id + ' opened. Refresh cases above.');
+    } catch (e) { setStatus(e.response?.data?.message || 'Unable to open case. Refresh and retry.'); }
+  }
+  return alert.caseId ? <p>Case {alert.caseId}</p> : <>
+    <button type="button" className="underline" onClick={create}>Open case for earlier stop</button>
+    {status && <p role="status">{status}</p>}
+  </>;
+}
 
 function DispatchAlerts() {
   const [alerts, setAlerts] = useState([]);
@@ -20,6 +36,7 @@ function DispatchAlerts() {
       {alerts.map(a => <details key={a.order + a.chef} className="rounded-xl border p-4">
         <summary className="cursor-pointer">{a.team ? 'Team' : 'Visit'} · {new Date(a.start).toLocaleString()} · {a.state}
           {a.delayMinutes ? ' · ' + a.delayMinutes + ' min delay' : ''}</summary>
+        {a.state === 'review' && <HistoricalStop alert={a} />}
         {a.concern && <p>Service issue · {a.concern}</p>}
         {a.workedSeconds != null && <p>Time recorded · {Math.floor(a.workedSeconds / 60)} min</p>}
         <p>Reference {a.order} · Chef {a.chef} · Customer {a.customer}</p>
@@ -166,6 +183,7 @@ function TrackOrder() {
   return (
     <div className="admin-work">
       <h1 className="cc-heading">Order management</h1>
+      <VisitSupport admin />
       <DispatchAlerts />
       
       {/* Stats Cards */}

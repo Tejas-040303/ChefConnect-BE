@@ -1,3 +1,4 @@
+import VisitSupport from '../VisitSupport';
 import { ChangeRequests } from '../VisitChanges';
 import VisitDispatch from '../VisitDispatch';
 import { apiOrigin } from '../../apiOrigin';
@@ -215,6 +216,7 @@ const Bookings = () => {
         <p className="text-gray-600">Manage your current chef bookings</p>
       </div>
       <ChangeRequests />
+      <VisitSupport />
       {orders.length === 0 ? (
         <div className="bg-gray-50 rounded-lg p-10 text-center">
           <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16 mx-auto text-gray-400 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

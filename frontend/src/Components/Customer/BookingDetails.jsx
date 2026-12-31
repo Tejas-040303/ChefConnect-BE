@@ -1,3 +1,4 @@
+import { ReportVisit } from '../VisitSupport';
 import VisitDispatch from '../VisitDispatch';
 import { apiOrigin } from '../../apiOrigin';
 import { live } from '../../contexts/WebSocketService';
@@ -352,6 +353,7 @@ const BookingDetails = () => {
             </div>
           </div>
           <div className="p-6 md:p-8">
+            {['Completed','Cancelled'].includes(order.status) && <ReportVisit visit={order._id} />}
             {(order.status === 'Confirmed' || order.dispatch?.state === 'accepted') && order.dispatch && <VisitDispatch key={order._id} id={order._id} initial={order.dispatch} />}
             <section className="mb-8">
               <div className="flex items-center mb-4">
