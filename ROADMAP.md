@@ -80,7 +80,7 @@ Phase 3 defines contracts, starts critical privacy and safety safeguards and clo
 
 ## Phase 5 — Booking and field operations
 
-The branch covers booking through operational recovery. Pricing and settlement stay in Phase 6. Live rollout requires separate approval.
+Phases 5.1–5.10 merged through PR #8. Phase 5.11 adds chef-managed teams on a separate branch. Pricing and settlement stay in Phase 6. Live rollout requires separate approval.
 
 1. [5.1 Retry-safe booking creation](docs/phase-5-1-booking-retries.md) — transactional request keys for single-chef bookings.
 2. [5.2 Verified destination and route](docs/phase-5-2-verified-destination.md) — bind bookings to saved entrance revisions, recheck travel and require consent for changes.
@@ -92,6 +92,7 @@ The branch covers booking through operational recovery. Pricing and settlement s
 8. [5.8 Changes and cancellations](docs/phase-5-8-changes.md) — rescheduling, no-shows, replacements and simulated cost impacts.
 9. [5.9 Operational recovery](docs/phase-5-9-recovery.md) — private visit disputes, escalation, decisions, appeals and recovery drills.
 10. [5.10 Release review](docs/phase-5-10-review.md) — regression, permissions, concurrency, privacy, rollback and merge checks.
+11. [5.11 Chef collaborations and team management](docs/phase-5-11-chef-collaborations.md) — invitations, shared schedules, customer team selection and reserved lineups.
 
 ## Phase 1.6 decisions
 

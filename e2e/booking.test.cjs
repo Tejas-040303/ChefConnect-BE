@@ -1108,6 +1108,9 @@ test('booking lifecycle on transactional MongoDB', async t => {
               assert.equal((await send()).status, 404);
               await create(solo, 409);
               assert.equal((await call(url, second)).visits.length, 0);
+              await t.test('chef collaboration invitations, privacy, roles, expiry and publishing', t =>
+                require('./collaborations.cjs')(t, { base, call, act, buyer, cook, partnerToken, other, chef,
+                  partner, mongoose, monday, payload, create, solo }));
               await Chef.updateOne({ _id: partner._id }, { isVerified: false, isAvailable: false });
             });
           });

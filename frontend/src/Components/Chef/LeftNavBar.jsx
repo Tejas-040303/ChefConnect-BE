@@ -1,6 +1,6 @@
 import { logout as handleLogout } from '../../contexts/AuthContext';
 import React, { useState, useEffect } from "react";
-import { ChefHat, ChevronLeft } from 'lucide-react';
+import { ChefHat, ChevronLeft, UsersRound } from 'lucide-react';
 import { NavLink } from "react-router-dom";
 import {
   MdHome,
@@ -18,6 +18,7 @@ const navItems = [
   { path: "/chef/", icon: MdHome, label: "Home" },
   { path: "/chef/dashboard", icon: MdSpaceDashboard, label: "Dashboard" },
   { path: "/chef/order", icon: MdRestaurantMenu, label: "Order" },
+  { path: "/chef/teams", icon: UsersRound, label: "Teams" },
   { path: "/chef/history", icon: MdReceiptLong, label: "History" },
   { path: "/chef/chat", icon: MdGroups, label: "Community" },
   { path: "/chef/training", icon: MdSchool, label: "Training" },
@@ -27,7 +28,9 @@ const navItems = [
 
 const narrow = '(max-width: 60rem)';
 
-export default function LeftNavBar() {
+export default function LeftNavBar({ teams }) {
+  const invitations = teams?.teams.filter(t => t.invited).length || 0;
+  const items = teams && teams.mode !== 'off' ? navItems : navItems.filter(item => item.label !== 'Teams');
   const [collapsed, setCollapsed] = useState(() => window.matchMedia(narrow).matches);
   useEffect(() => {
     const screen = window.matchMedia(narrow);
@@ -51,9 +54,9 @@ export default function LeftNavBar() {
       </button>
     </div>
     <ul id="chef-links">
-      {navItems.map(({ path, label, icon: Icon }) => <li key={path} className={path === "/chef/profile" ? "chef-account-start" : undefined}>
+      {items.map(({ path, label, icon: Icon }) => <li key={path} className={path === "/chef/profile" ? "chef-account-start" : undefined}>
         <NavLink to={path} end aria-label={label} title={label} onClick={closeOnMobile}>
-          <Icon aria-hidden="true" /><span>{label}</span>
+          <Icon aria-hidden="true" /><span>{label}{label === 'Teams' && invitations > 0 && ' (' + invitations + ')'}</span>
         </NavLink>
       </li>)}
     </ul>

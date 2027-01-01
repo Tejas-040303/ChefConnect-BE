@@ -17,6 +17,7 @@ const db = backend('mongoose');
 const express = backend('express');
 const envPath = fileURLToPath(new URL('../backend/.env', import.meta.url));
 const verify = process.argv.includes('--check');
+const teams = process.argv.includes('--teams');
 const secret = verify ? randomBytes(24).toString('hex') :
   process.env.test_pwd || (existsSync(envPath) && parseEnv(readFileSync(envPath, 'utf8')).test_pwd) ||
   await prompt({ message: 'Choose a temporary demo password (8–72 bytes, test use only)', mask: '*' });
@@ -36,6 +37,7 @@ try {
   api = fork(fileURLToPath(new URL('./api.cjs', import.meta.url)), [], {
     env: { ...Object.fromEntries(['PATH','SystemRoot','TEMP','TMP'].map(k => [k, process.env[k]])),
       NODE_ENV: 'test', CHEF_DEMO: 'true', FRONTEND_URL: origin, CHEF_BIND_HOST: '127.0.0.1', PORT: '0',
+      ...(teams && { BOOKING_TRAVEL: 'enforce', CHEF_COLLABORATIONS: 'enforce' }),
       PROFESSIONAL_IDENTITY: 'enforce', CAPACITY_MODE: 'enforce', VISIT_BALANCING: 'true',
       DISCOVERY_PREVIEW: 'true', VISIT_RANKING: 'true', MONGO_CONN: uri, MONGO_DB_NAME: 'chefconnect_demo',
       JWT_SECRET: randomBytes(48).toString('hex') },
@@ -48,6 +50,29 @@ try {
     stopped.then(() => { throw Error('Demo API stopped before startup'); })]);
   assert.ok(Number.isInteger(port) && port > 0);
   const base = 'http://127.0.0.1:' + port;
+  const post = async (path, body, jwt, status = 200) => {
+    const response = await fetch(base + path, { method: 'POST', body: JSON.stringify(body),
+      headers: { origin, 'Content-Type': 'application/json', 'X-Admin-Request': '1',
+        ...(jwt && { Authorization: 'Bearer ' + jwt }) } });
+    assert.equal(response.status, status, path + ' returned ' + response.status);
+    return response.json();
+  };
+  const login = (role, suffix = '01') => post('/comman/auth/login', { role, email: role.toLowerCase() + suffix + '@example.test', password: secret });
+  if (teams) {
+    // Seed only this temporary server through its normal invitation and consent endpoints.
+    const root = '/chef/collaborations';
+    const chefId = async suffix => String((await db.model('Chef').findOne({ email: 'chef' + suffix + '@example.test' }))._id);
+    for (const [name, leader, partner] of [['Sunday Kitchen', '01', '02'], ['Spice Table', '03', '04']]) {
+      const lead = (await login('Chef', leader)).jwtToken;
+      const member = (await login('Chef', partner)).jwtToken;
+      const { id } = await post(root, { name }, lead, 201);
+      const change = (action, revision, token, chef) => post(root + '/' + id + '/' + action, { revision, chef }, token);
+      await change('invite', 0, lead, await chefId(partner));
+      await change('accept', 1, member);
+      await change('publish', 2, lead);
+      if (leader === '01') await change('invite', 3, lead, await chefId('05'));
+    }
+  }
   if (verify) {
     assert.equal(await db.model('Chef').countDocuments(), 15);
     assert.equal(await db.model('Customer').countDocuments(), 45);
@@ -57,17 +82,22 @@ try {
     for (const name of ['Expense','Complaint','TrainingRequest','Message','Query','userReviewSchema'])
       assert.equal(await db.model(name).countDocuments(), 6, name);
 
-    const post = async (path, body, jwt, status = 200) => {
-      const response = await fetch(base + path, { method: 'POST', body: JSON.stringify(body),
-        headers: { origin, 'Content-Type': 'application/json', 'X-Admin-Request': '1',
-          ...(jwt && { Authorization: 'Bearer ' + jwt }) } });
-      assert.equal(response.status, status, path + ' returned ' + response.status);
-      return response.json();
-    };
     await post('/admin/login', { email: 'admin@example.test', password: secret });
-    const login = (role, suffix = '01') => post('/comman/auth/login', { role, email: role.toLowerCase() + suffix + '@example.test', password: secret });
     assert.ok((await login('Chef')).jwtToken);
     const token = (await login('Customer')).jwtToken;
+    if (teams) {
+      const get = async (path, jwt) => {
+        const response = await fetch(base + path, { headers: { origin, Authorization: 'Bearer ' + jwt } });
+        assert.equal(response.status, 200);
+        return response.json();
+      };
+      const { teams: listings } = await get('/customer/team-visits', token);
+      assert.deepEqual(listings.map(t => t.name).sort(), ['Spice Table', 'Sunday Kitchen']);
+      assert.ok(listings.every(t => t.names.length === 2 && t.slots.length));
+      const inbox = await get('/chef/collaborations', (await login('Chef', '05')).jwtToken);
+      assert.ok(inbox.teams.some(t => t.invited && t.name === 'Sunday Kitchen'));
+      console.log('PASS — two published teams and one private invitation.');
+    }
     const ids = [];
     let after;
     do {
@@ -117,6 +147,7 @@ try {
     app.use(express.static(build));
     app.get('*', (req, res) => res.sendFile(join(build, 'index.html')));
     console.log('\nChefConnect demo ' + origin + '/login\nCustomer customer01@example.test\nChef chef01@example.test');
+    if (teams) console.log('Teams enabled. Sunday Kitchen uses chef01 and chef02. Sign in as chef05@example.test to respond to an invitation.');
     console.log('Admin ' + origin + '/admin-login   admin@example.test');
     console.log('Check visits on ' + data.date + ' at 09:00 IST for 2 guests and 2 hours.');
     console.log('Ctrl+C ends this demo and discards its data.');

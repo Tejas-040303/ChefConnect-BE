@@ -22,6 +22,14 @@ Choose a dedicated demo password. The launcher checks the test_pwd environment v
 
 All 45 customer and 15 chef emails use two-digit numbering starting at 01. Select the matching role on the login form. Use separate browser profiles for simultaneous roles. The initial pending request expires about five minutes after generation. Create another from a customer account if needed.
 
+## Try chef teams
+
+Run `node e2e/demo.mjs --teams` to enable team management and travel checks with simulated roads in this disposable demo. Use the login link the launcher prints. The shared development database stays untouched.
+
+- Sign in as `customer01@example.test` and open **Teams**. Choose **Sunday Kitchen** or **Spice Table** and request the date printed in the terminal.
+- For Sunday Kitchen, use `chef01@example.test` and `chef02@example.test` in separate browser profiles. Both accept in **Current orders**. Spice Table uses chefs 03 and 04.
+- Sign in as `chef05@example.test` to review a pending invitation. Joining pauses Sunday Kitchen. Chef 01 can publish the new lineup in **Teams**. Booked visits still show the original pair.
+
 ## Explore the marketplace
 
 1. As customer01, open Chefs → Filters. Use the visit date printed by the launcher, 09:00 IST, two guests and two hours. Leave other filters clear.

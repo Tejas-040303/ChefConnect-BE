@@ -1,0 +1,20 @@
+.chef-teams .cc-stack { grid-template-columns: minmax(0, 1fr); }
+.chef-teams .team-card { overflow-wrap: anywhere; }
+.chef-teams .team-tag {
+  border-radius: 2rem;
+  padding: .3rem .85rem;
+  font-size: var(--cc-small);
+  font-weight: 600;
+  color: var(--cc-primary);
+  background: color-mix(in srgb, var(--cc-primary) 9%, var(--cc-surface));
+}
+.chef-teams .team-meta, .chef-teams .team-guide { color: var(--cc-muted); font-size: var(--cc-small); }
+.chef-teams .team-person { border-top: 1px solid var(--cc-line); min-height: 3rem; padding: .3rem 0; }
+.chef-teams .team-person strong, .chef-teams .team-guide strong { color: var(--cc-primary); }
+.chef-teams .team-guide { padding: 1rem; }
+.chef-teams .team-actions, .chef-teams .team-search { display: flex; gap: .75rem; flex-wrap: wrap; align-items: end; }
+.chef-teams .team-search { padding-block: .75rem; }
+.chef-teams .team-search .cc-field { flex: 1 1 14rem; }
+.chef-teams .team-invite summary { cursor: pointer; font-weight: 600; color: var(--cc-primary); padding-block: .6rem; }
+.chef-teams .team-invite summary svg { display: inline-block; vertical-align: middle; margin-right: .25rem; }
+.chef-teams .team-invite summary:focus-visible { outline: 2px solid currentColor; }

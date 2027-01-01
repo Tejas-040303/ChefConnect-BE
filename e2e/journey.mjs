@@ -960,5 +960,83 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     assert.equal(current.status, "Completed");
     assert.ok(current.isPaid && current.paymentStatus === "Completed" && current.receipt.number);
   });
+  // Reuse the third isolated browser after the last admin task.
+  const partner = admin;
+  const teamName = "The Sunday Kitchen";
+  const listing = page => page.locator(".cc-card").filter({ hasText: teamName });
+  step("Chef • create a private team and invite another verified chef", async () => {
+    await button(admin, "Logout");
+    await admin.waitForURL("**/admin-login");
+    await partner.goto("/signup");
+    await partner.selectOption("[name=role]", "Chef");
+    const email = "partner@example.test";
+    await fields(partner, { name: "Chef Partner", email, password: randomUUID().slice(0, 7) + "Aa1!", location: "Tokyo" });
+    await save(partner, "/auth/signup");
+    await partner.waitForURL("**/chef/**");
+    // Only the second chef's eligibility and schedule are seeded. All team actions use the UI.
+    const account = await users.findOne({ email });
+    const lead = await users.findOne({ _id: cook._id });
+    await users.updateOne({ _id: account._id }, { $set: { isVerified: true, isAvailable: true, schedule: lead.schedule } });
+    await db.collection("professionals").insertOne({ primary: account._id, reference: randomUUID(), suspended: false,
+      calendarVersion: 0, eligibilityVersion: 1, expiresAt: new Date(Date.now() + 365 * 86400000) });
+    const point = await partner.request.put(api + "/chef/locations", {
+      headers: { Authorization: "Bearer " + await partner.evaluate(() => sessionStorage.getItem("token")) },
+      data: { revision: 0, address: "Partner base", country: "Japan", source: "manual", confirmed: true,
+        latitude: 35.63, longitude: 139.7, travel: { maxKm: 10, maxMinutes: 30 } },
+    });
+    assert.equal(point.status(), 200);
+    await chef.goto("/chef/");
+    await chef.getByRole("navigation", { name: "Chef" }).getByRole("link", { name: "Teams" }).click();
+    await chef.getByLabel("Team name").fill(teamName);
+    await save(chef, "/chef/collaborations", () => button(chef, "Create team"));
+    await text(chef, "Invite a chef").click();
+    await chef.getByLabel("Verified chef’s name").fill("Chef Partner");
+    await button(chef, "Search");
+    await save(chef, "/invite", () => button(chef, "Invite"));
+    await customer.goto("/customer/collaborations");
+    await customer.getByText("No shared shifts are available yet.").waitFor();
+    assert.equal(await listing(customer).count(), 0);
+  });
+  step("Chef • join by invitation, check mobile layout and publish shared shifts", async () => {
+    await partner.goto("/chef/teams");
+    await partner.setViewportSize({ width: 320, height: 700 });
+    await text(partner, teamName).waitFor();
+    assert.ok(await partner.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await save(partner, "/accept", () => button(partner, "Join team"));
+    await text(partner, "Leave team").waitFor();
+    assert.equal(await partner.getByRole("button", { name: "Publish team" }).count(), 0);
+    await text(chef, "Shared shifts").waitFor();
+    await save(chef, "/publish", () => button(chef, "Publish team"));
+    await text(chef, "Published").waitFor();
+  });
+  step("Customer • choose a published team and request a shared visit", async () => {
+    await customer.reload();
+    await listing(customer).getByRole("button", { name: "Choose team" }).click();
+    const date = new Date();
+    date.setUTCDate(date.getUTCDate() + 64 - date.getUTCDay());
+    await customer.getByLabel("Visit date").fill(date.toISOString().slice(0, 10));
+    await customer.getByLabel(/I confirm .* for this visit/).check();
+    const request = await save(customer, "/customer/team-visits", () => button(customer, "Request team visit"));
+    assert.equal(request.status, "Pending");
+    assert.equal(request.address, undefined);
+    assert.equal(request.chefs.length, 2);
+  });
+  step("Chefs • accept individually and retain the booked lineup after a teammate leaves", async () => {
+    await chef.goto("/chef/order");
+    await partner.goto("/chef/order");
+    const respond = page => save(page, "/accept", () => listing(page).getByRole("button", { name: /^accept$/i }).click());
+    const first = await respond(chef);
+    assert.equal(first.status, "Pending");
+    assert.equal(first.address, undefined);
+    assert.equal((await respond(partner)).status, "Confirmed");
+    await partner.goto("/chef/teams");
+    await button(partner, "Leave team");
+    await save(partner, "/leave", () => partner.getByRole("dialog").getByRole("button", { name: "Leave team" }).click());
+    await customer.reload();
+    await customer.getByText("No shared shifts are available yet.").waitFor();
+    await listing(customer).getByText(/Confirmed/).first().waitFor();
+    await partner.goto("/chef/order");
+    await listing(partner).getByText(/Confirmed/).first().waitFor();
+  });
   return plan;
 }

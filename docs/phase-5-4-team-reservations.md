@@ -2,6 +2,8 @@
 
 Use disposable profiles in staging. Team booking is outside the initial public pilot. This feature reserves time only. It does not quote, charge, dispatch or settle a team order.
 
+For teams that chefs create themselves, see [Phase 5.11](phase-5-11-chef-collaborations.md). This page describes the original fixed roster.
+
 ## Configure
 
 1. Complete [travel enforcement](phase-5-2-verified-destination.md) and [calendar setup](phase-5-3-calendar.md) on a MongoDB replica set. Use the same configuration across API instances. Verify the unique customer/key and member/date indexes on teamvisits before accepting requests.

@@ -4,6 +4,7 @@ import { Routes, Route, useLocation } from "react-router-dom";
 import '../../public.css';
 import '../Customer/customer.css';
 import './chef.css';
+import useTeams from '../../Components/Chef/useTeams';
 import LeftNavBar from '../../Components/Chef/LeftNavBar';
 import Home from "../../Components/Chef/Home";
 import PaymentVerificationPopup from "../../Components/Chef/PaymentVerificationPopup";
@@ -12,6 +13,7 @@ import { lazy, Suspense } from "react";
 const AccountSettings = lazy(() => import('../../Components/Shared/AccountSettings'));
 const ChatPage = lazy(() => import('../../Components/Shared/ChatPage'));
 const ChefProfile = lazy(() => import('./ChefProfile'));
+const Teams = lazy(() => import('../../Components/Chef/Teams'));
 const DashBoard = lazy(() => import("../../Components/Chef/DashBoard"));
 const Order = lazy(() => import("../../Components/Chef/Order"));
 const History = lazy(() => import("../../Components/Chef/History"));
@@ -20,6 +22,7 @@ const ChefTraining = lazy(() => import("../../Components/Chef/ChefTraining"));
 
 export default function ChefHome() {
   const { pathname } = useLocation();
+  const teams = useTeams(pathname === '/chef/teams');
   const [paymentNotification, setPaymentNotification] = useState(null);
   useEffect(() => {
     document.title = 'Chef | ChefConnect';
@@ -34,12 +37,13 @@ export default function ChefHome() {
   }), []);
 
   return <div className="cc-customer cc-chef">
-    <LeftNavBar />
+    <LeftNavBar teams={teams.data} />
     <main id="main-content" tabIndex={-1} className="cc-shell">
       <Suspense fallback={<p role="status" className="cc-shell py-6">Loading page…</p>}>
         <Routes>
           <Route path="/chef-profile" element={<ChefProfile />} />
           <Route path="/dashboard" element={<DashBoard />} />
+          <Route path="/teams" element={<Teams {...teams} />} />
           <Route path="/order" element={<Order />} />
           <Route path="/history" element={<History />} />
           <Route path="/chat" element={<ChatPage />} />

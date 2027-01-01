@@ -76,6 +76,7 @@ app.use('/customer/locations', locations);
 app.use(['/customer/recovery', '/chef/recovery'], require('./routes/recovery'));
 app.use(['/customer/changes', '/chef/changes'], require('./routes/changes'));
 app.use(['/customer/dispatch', '/chef/dispatch'], require('./routes/dispatch'));
+app.use('/chef/collaborations', require('./routes/collaborations'));
 app.use(['/customer/team-visits', '/chef/team-visits'], require('./routes/teamVisits'));
 app.use('/customer/discovery', require('./routes/discovery')(process.env));
 if (require('./services/travel').policy(process.env)) {
