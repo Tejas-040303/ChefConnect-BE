@@ -81,6 +81,7 @@ exports.profile = async (req, res) => {
       const chef = await Chef.findById(req.user._id).populate({ path: 'dishes', match: { chef: req.user._id } });
       if (!chef) throw new ProfileError('Chef profile not found', 404);
       const result = profile(chef);
+      result.bookingTimeZone = require('../../services/visitClock').zone();
       const identity = require('../../services/professionals');
       if (identity.mode() !== 'off') result.identity = await identity.selfStatus(chef._id);
       return res.json({ chef: result });

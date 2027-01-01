@@ -19,6 +19,8 @@ async function save(p, path, action = () => submit(p)) {
     action(),
   ]);
   assert.ok(r.ok(), path + " HTTP " + r.status());
+  if (path === "/customer/cheforder")
+    assert.match(r.request().headers()["idempotency-key"], /^[a-f0-9]{32}$/);
   if (!path.startsWith("/auth/")) return r.json();
 }
 
@@ -637,9 +639,11 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     await button(customer, "Book This Chef");
     await customer.getByText("Paneer Masala").first().waitFor();
   });
-  step("Customer • preview a two-way drive without reserving a slot", async () => {
-    await button(customer, "Check travel");
-    await customer.getByText(/Both driving directions fit/).waitFor();
+  step("Customer • review the saved home visit destination", async () => {
+    await customer.getByText("Home visit destination", { exact: true }).waitFor();
+    const address = customer.locator("[name=deliveryAddress]");
+    assert.equal(await address.inputValue(), "Test entrance");
+    assert.equal(await address.isEditable(), false);
   });
   let order;
   async function check(status, paymentStatus = "Pending", isPaid = false) {
@@ -657,17 +661,21 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     date.setUTCDate(date.getUTCDate() + 8 - date.getUTCDay());
     await fields(customer, {
       customerName: "Customer Demo",
-      deliveryAddress: "18 Test Road",
       numberOfPeople: "1",
       selectedDate: date.toISOString().slice(0, 10),
     });
     await customer.locator("input[type=checkbox]").first().check();
     await customer.locator("label:has([name=timeSlot]) span").first().click();
+    await customer.getByLabel("I confirm this entrance for the visit").check();
     await customer.getByRole("button", { name: "Check availability" }).click();
     await customer.getByText(/Available now.*No slot held/).waitFor();
     const created = await save(customer, "/customer/cheforder");
     order = await orders.findOne({ customer: buyer._id, chef: cook._id, status: "Pending" });
     assert.equal(created._id, String(order._id));
+    assert.equal(order.deliveryAddress, "Test entrance");
+    assert.equal(order.visitRoute.outbound, 15);
+    assert.equal(order.visitRoute.inbound, 20);
+    assert.equal(created.visitRoute, undefined);
     assert.equal(order.total, updatedDishPrice + 60); // One guest at the default service duration.
     await check("Pending");
     await customer.waitForURL("**/booking-confirmation/*");
@@ -691,11 +699,32 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     );
     await check("Confirmed");
   });
-  step("Chef • mark order completed", async () => {
+  step("Customer and chef • readiness, dispatch, delay and verified arrival", async () => {
+    await customer.goto("/customer/bookings");
+    await save(customer, "/" + order._id + "/ready", () => button(customer, "Household ready"));
     await chef.goto("/chef/order");
-    await save(chef, "/complete/" + order._id, () =>
-      button(chef, "Mark as Completed"),
-    );
+    assert.equal(await chef.getByRole("button", { name: "Mark as Completed" }).count(), 0);
+    await save(chef, "/" + order._id + "/depart", () => button(chef, "Start journey"));
+    await save(chef, "/" + order._id + "/delay", () => button(chef, "Report delay"));
+    await customer.getByText(/Chef reported a 15 min delay/).waitFor();
+    await save(chef, "/" + order._id + "/arrive", () => button(chef, "Report arrival"));
+    await save(customer, "/" + order._id + "/verify", () => button(customer, "Confirm chef arrival"));
+    await chef.getByText("Arrival verified", { exact: true }).waitFor();
+    await check("Confirmed");
+  });
+  step("Chef • start service and attest meal handover and cleanup", async () => {
+    await chef.getByLabel(/I checked kitchen safety/).check();
+    await save(chef, "/" + order._id + "/start", () => button(chef, "Start service"));
+    await chef.getByLabel(/I handed over/).check();
+    await chef.getByLabel(/I explained storage/).check();
+    await chef.getByLabel(/I finished cleanup/).check();
+    await save(chef, "/" + order._id + "/handover", () => button(chef, "Submit handover"));
+    await check("Confirmed");
+  });
+  step("Customer • verify service duration and accept before payment", async () => {
+    await customer.reload();
+    await customer.getByText(/Service time · 90 min/).waitFor();
+    await save(customer, "/" + order._id + "/acknowledge", () => button(customer, "Accept handover"));
     await check("Completed");
   });
   step("Customer • confirm cash payment (simulation)", async () => {
@@ -813,6 +842,123 @@ export function journey(customer, chef, admin, accounts, db, { api, bootstrap, n
     await text(customer, "Yes, mild is fine.").waitFor();
     assert.equal(await customer.getByText("Can we have mild curry?", { exact: true }).count(), 1);
     assert.equal(await db.collection("chats").countDocuments({ chatType: "private" }), 1);
+  });
+  step("Customer • select weekly dates with a gap and request the exact series", async () => {
+    await chef.goto("/chef/dashboard");
+    await text(chef, "No pending orders").waitFor();
+    await chef.getByText(/Reconnecting to live orders/).waitFor({ state: "hidden" });
+    await customer.goto(bookingURL);
+    await customer.getByText("Paneer Masala").first().waitFor();
+    const date = new Date();
+    date.setUTCDate(date.getUTCDate() + 22 - date.getUTCDay());
+    assert.ok((await customer.locator("[name=customerName]").inputValue()).trim());
+    await fields(customer, { numberOfPeople: "1", selectedDate: date.toISOString().slice(0, 10) });
+    await customer.locator("input[type=checkbox]").first().check();
+    await customer.locator("label:has([name=timeSlot]) span").first().click();
+    await customer.getByLabel("I confirm this entrance for the visit").check();
+    await fields(customer, { allergies: "Peanuts, Soy" });
+    await customer.locator('[name="diet"]').selectOption("Vegan");
+    await customer.getByLabel("Repeat weekly").check();
+    await customer.locator("fieldset:has-text('Visit schedule') input[type=checkbox]").nth(2).uncheck();
+    await button(customer, "Check availability");
+    await customer.getByText(/All selected dates are available/).waitFor();
+    const result = await save(customer, "/customer/cheforder/series", () => button(customer, "Request selected visits"));
+    assert.equal(result.visits.length, 3);
+    await customer.waitForURL("**/customer/bookings");
+    await customer.getByText(/Weekly visit 1 of 3/).waitFor();
+    const rows = await orders.find({ customer: buyer._id, "occurrence.series": { $exists: true } }).sort({ selectedDate: 1 }).toArray();
+    assert.deepEqual(rows.map(row => row.selectedDate.toISOString().slice(0,10)),
+      [0,2,3].map(n => new Date(+date + n * 604800000).toISOString().slice(0,10)));
+  });
+  step("Chef • receive weekly visits live and acknowledge the dietary requirements per visit", async () => {
+    const card = chef.locator('article').filter({ hasText: 'Weekly visit 1 of 3' });
+    await card.getByText(/Peanuts, Soy/).waitFor();
+    await card.getByText(/Diet · Vegan/).waitFor();
+    await card.getByText(/Weekly visit 1 of 3 · Asia\/Kolkata/).waitFor();
+    const first = await orders.findOne({ customer: buyer._id, 'occurrence.position': 1 });
+    const expectedDay = await chef.evaluate(iso =>
+      new Date(iso).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'UTC' }),
+      first.selectedDate.toISOString());
+    assert.ok((await card.innerText()).includes(expectedDay));
+    const accept = card.getByRole('button', { name: 'Accept Order' });
+    assert.equal(await accept.isDisabled(), true);
+    await card.getByRole('checkbox').check();
+    assert.equal(await accept.isEnabled(), true);
+    const other = chef.locator('article').filter({ hasText: 'Weekly visit 2 of 3' });
+    assert.equal(await other.getByRole('button', { name: 'Accept Order' }).isDisabled(), true);
+    await save(chef, "/accept/" + first._id, () => accept.click());
+  });
+  step("Customer • review and cancel just one confirmed weekly visit", async () => {
+    await customer.goto("/customer/bookings");
+    await button(customer, "Change or cancel visit");
+    await customer.getByText(/Cancellation preview/).waitFor();
+    await customer.getByLabel("Reason", { exact: false }).first().selectOption("plans");
+    // This action reloads the page. Verify the HTTP result and the persisted UI
+    // without trying to read a response body after navigation.
+    const [cancelled] = await Promise.all([
+      customer.waitForResponse(r => r.url().endsWith("/cancel") && r.request().method() === "POST"),
+      customer.waitForEvent("domcontentloaded"),
+      button(customer, "Confirm cancellation"),
+    ]);
+    assert.equal(cancelled.status(), 200);
+    await customer.getByText(/Weekly visit 2 of 3/).waitFor();
+    assert.equal(await customer.getByText(/Weekly visit 1 of 3/).count(), 0);
+    const visits = await orders.find({ customer: buyer._id, "occurrence.series": { $exists: true } })
+      .sort({ selectedDate: 1 }).toArray();
+    assert.deepEqual(visits.map(v => v.status), ["Cancelled","Pending","Pending"]);
+  });
+  let caseId;
+  step("Customer • open a private case after payment and find it after reload", async () => {
+    await customer.goto("/customer/booking/" + order._id);
+    await text(customer, "Get help with this visit").click();
+    await customer.getByLabel("Issue type").selectOption("quality");
+    await customer.getByLabel("Private statement").fill("Customer confidential concern");
+    const row = await save(customer, "/customer/recovery", () => button(customer, "Open support case"));
+    caseId = row.id;
+    assert.equal(row.visit, String(order._id));
+    await customer.goto("/customer/bookings");
+    await button(customer, "Case " + caseId);
+    await text(customer, "Customer confidential concern").waitFor();
+    await customer.reload();
+    await button(customer, "Case " + caseId);
+    await text(customer, "Customer confidential concern").waitFor();
+  });
+  step("Chef • reply privately without seeing the customer statement", async () => {
+    await chef.goto("/chef/order");
+    await button(chef, "Case " + caseId);
+    await chef.getByLabel("Private message").fill("Chef confidential response");
+    assert.equal(await chef.getByText("Customer confidential concern").count(), 0);
+    await save(chef, "/" + caseId + "/reply", () => button(chef, "Send privately"));
+    await text(chef, "Chef confidential response").waitFor();
+  });
+  step("Admin • claim the case, see both accounts and issue a shared decision", async () => {
+    await admin.goto("/admin-login");
+    await fields(admin, accounts.Admin);
+    await submit(admin);
+    await admin.waitForURL("**/admin/");
+    await admin.goto("/admin/track-order");
+    await button(admin, "Case " + caseId);
+    await text(admin, "Customer confidential concern").waitFor();
+    await text(admin, "Chef confidential response").waitFor();
+    await save(admin, "/" + caseId + "/claim", () => button(admin, "Claim case"));
+    await admin.getByLabel("Case action").selectOption("resolve");
+    await admin.getByLabel("Shared message").fill("Service reviewed with both parties");
+    await save(admin, "/" + caseId + "/resolve", () => button(admin, "Share decision"));
+    await button(admin, "Show decisions");
+    await button(admin, "Case " + caseId);
+    await text(admin, "Service reviewed with both parties").waitFor();
+  });
+  step("Customer • appeal a decision without changing the paid receipt", async () => {
+    await customer.reload();
+    await button(customer, "Case " + caseId);
+    await text(customer, "Service reviewed with both parties").waitFor();
+    assert.equal(await customer.getByText("Chef confidential response").count(), 0);
+    await customer.getByLabel("Private message").fill("Please review independently");
+    const appealed = await save(customer, "/" + caseId + "/appeal", () => button(customer, "Send privately"));
+    assert.equal(appealed.state, "Appealed");
+    const current = await orders.findOne({ _id: order._id });
+    assert.equal(current.status, "Completed");
+    assert.ok(current.isPaid && current.paymentStatus === "Completed" && current.receipt.number);
   });
   return plan;
 }

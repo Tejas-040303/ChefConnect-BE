@@ -1,3 +1,4 @@
+import VisitDispatch from '../VisitDispatch';
 import { apiOrigin } from '../../apiOrigin';
 import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect } from "react";
@@ -286,6 +287,7 @@ const BookingConfirmation = () => {
           </div>
           {}
           <div className="p-6 md:p-8">
+            {(order.status === 'Confirmed' || order.dispatch?.state === 'accepted') && order.dispatch && <VisitDispatch key={order._id} id={order._id} initial={order.dispatch} />}
             {}
             <div className="bg-amber-50 p-6 rounded-xl mb-6">
               <h3 className="text-xl font-semibold text-amber-800 mb-4 flex items-center">
@@ -330,7 +332,7 @@ const BookingConfirmation = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <p className="text-gray-500 text-sm">Date</p>
-                  <p className="font-medium">{new Date(order.selectedDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                  <p className="font-medium">{new Date(order.selectedDate).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
                 </div>
                 <div>
                   <p className="text-gray-500 text-sm">Time Slot</p>

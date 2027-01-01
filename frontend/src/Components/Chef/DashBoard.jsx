@@ -1,3 +1,4 @@
+import DietaryRequirements, { needsReview } from './DietaryRequirements';
 import { useState } from 'react';
 import { Clock, Inbox } from 'lucide-react';
 import { useOrders } from '../../contexts/OrderContext';
@@ -5,12 +6,13 @@ import { Button, Card, Heading, Notice } from '../../ui';
 
 function Request({ order }) {
   const { handleAccept, handleReject, calculateTimeLeft } = useOrders();
+  const [acknowledged, setAcknowledged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   async function respond(action) {
     setBusy(true);
     setError(false);
-    const success = await action(order._id);
+    const success = await action(order._id, acknowledged);
     setError(!success);
     setBusy(false);
   }
@@ -20,14 +22,17 @@ function Request({ order }) {
       <Heading as="h3">{order.customer?.name || order.customerName || 'Customer'}</Heading>
       <span className="kitchen-timer"><Clock size={16} /> {calculateTimeLeft(order.timerExpiry)} left</span>
     </div>
-    <p>{order.selectedDate && new Date(order.selectedDate).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}
-      {slot && ' · ' + slot.startTime + ' – ' + slot.endTime} · {order.numberOfPeople} guests</p>
+    {order.occurrence && <p>Weekly visit {order.occurrence.position} of {order.occurrence.count}{order.capacity?.timeZone && ' · ' + order.capacity.timeZone}</p>}
+    <p>{order.selectedDate && new Date(order.selectedDate).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'UTC' })}
+      {slot && ' · ' + slot.startTime + ' – ' + slot.endTime}
+      {!order.occurrence && order.capacity?.timeZone && ' · ' + order.capacity.timeZone} · {order.numberOfPeople} guests</p>
     <p>{order.dishes.map(d => (d.dish?.name || 'Dish') + ' × ' + d.quantity).join(', ')}</p>
     <strong>₹{Number(order.total).toLocaleString('en-IN')}</strong>
+    <DietaryRequirements order={order} checked={acknowledged} onChange={setAcknowledged} />
     {error && <Notice tone="danger">Couldn’t update this request. Check your orders before retrying.</Notice>}
     <div className="kitchen-actions">
       <Button variant="secondary" disabled={busy} onClick={() => respond(handleReject)}>Reject</Button>
-      <Button disabled={busy} onClick={() => respond(handleAccept)}>Accept Order</Button>
+      <Button disabled={busy || (needsReview(order) && !acknowledged)} onClick={() => respond(handleAccept)}>Accept Order</Button>
     </div>
   </Card>;
 }

@@ -131,24 +131,53 @@ async function lockCalendar(account, session, through, readOnly = false) {
   return Professional.findOneAndUpdate(filter, { $inc: { calendarVersion: 1 } }, { session, returnDocument: 'after' }).select('_id calendarVersion');
 }
 
-async function confirm(filter, update) {
-  if (mode() !== 'enforce') return update(null);
+// A booking's requirements are immutable. Each new visit requires the assigned chef's own decision.
+function dietaryDecision(order, acknowledged) {
+  if (!order.allergies?.length && (!order.diet || order.diet === 'None')) return {};
+  if (acknowledged !== true) {
+    const { RouteError } = require('./visitRoute');
+    throw new RouteError('The assigned chef must acknowledge the dietary requirements before accepting.');
+  }
+  return { dietaryAcknowledgedAt: new Date() };
+}
+
+async function confirm(filter, update, acknowledged) {
+  const routes = require('./visitRoute');
+  const pending = await Order.findOne(filter).select('customer chef deliveryAddress capacity occurrence diet allergies selectedDate selectedTimeSlot duration +visitRoute').lean();
+  if (!pending) return null;
+  const decision = dietaryDecision(pending, acknowledged);
+  const capacity = require('./capacity');
+  if (pending.capacity?.travelMinutes != null && capacity.mode() !== 'enforce')
+    throw new routes.RouteError('Enforced scheduling is required for this hold.', 409);
+  const prior = pending.visitRoute;
+  const trip = await routes.check(pending.customer, pending.chef, prior?.homeRevision, pending.deliveryAddress, prior);
+  if (pending.occurrence && !trip?.policy.zones.some(z =>
+    z.region === trip.snapshot.region && z.services.includes('recurring_home')))
+    throw new routes.RouteError('Recurring visits are unavailable in this region.');
+  const checks = require('./visitCalendar');
+  await checks.prepare(pending, trip);
+  if (trip && !(trip.snapshot.travelMinutes <= pending.capacity?.travelMinutes))
+    throw new routes.RouteError('The new travel time exceeds this hold. Request a new booking.');
+  if (mode() !== 'enforce') return update(null, decision);
   return mongoose.connection.transaction(async session => {
     const order = await Order.findOne(filter).session(session);
     if (!order) return null;
-    const end = Date.parse(order.selectedDate.toISOString().slice(0, 10) + 'T' +
-      order.selectedTimeSlot.endTime.padStart(5, '0') + ':00+05:30');
+    const clock = require('./visitClock');
+    const end = clock.instant(order.selectedDate, order.selectedTimeSlot.endTime,
+      order.capacity?.timeZone ?? clock.legacyZone);
+    if (!Number.isFinite(end)) return null;
     const chef = await Chef.findOneAndUpdate({ _id: order.chef, status: 'active', isVerified: true },
       { $inc: { bookingRevision: 1 } }, { session, timestamps: false });
     if (!chef || !await lockCalendar(order.chef, session, end)) return null;
-    const capacity = require('./capacity');
     if (capacity.mode() === 'enforce') {
       const slot = order.selectedTimeSlot;
       const active = chef.schedule.some(day => day.isWorking && day.day === slot.day &&
         day.slots.some(s => s.startTime === slot.startTime && s.endTime === slot.endTime && s.maxOrders > 0));
       if (!chef.isAvailable || !active || (await capacity.check(order, session)).error) return null;
     }
-    return update(session);
+    await checks.verify(order, trip, session, chef);
+    await routes.validate(trip, session);
+    return update(session, decision);
   });
 }
 
@@ -172,4 +201,4 @@ async function appeal(account, revision) {
   });
 }
 
-module.exports = { selfStatus, appeal, mode, decide, summaries, discoveryFilter, lockCalendar, confirm };
+module.exports = { dietaryDecision, selfStatus, appeal, mode, decide, summaries, discoveryFilter, lockCalendar, confirm };

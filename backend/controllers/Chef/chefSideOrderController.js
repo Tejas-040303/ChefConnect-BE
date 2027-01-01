@@ -1,4 +1,6 @@
 const { expireDue } = require('../../services/booking');
+const chefOrderView = require('../../services/chefOrderView');
+const { orderEvent } = chefOrderView;
 const Order = require("../../models/Chef/OrderSchema");
 const { sendOrderStatusEmail } = require("../../services/emailService");
 const { generateOrderStatusEmail } = require("../../utils/emailTemplates");
@@ -25,10 +27,10 @@ const chefSideOrderController = {
       
       return res.status(200).json({
         success: true,
-        orders
+        orders: orders.map(chefOrderView)
       });
     } catch (error) {
-      console.error("Error getting chef orders:", error);
+      console.error("Error getting chef orders:", error.name);
       return res.status(500).json({
         success: false,
         message: "Server error"
@@ -54,10 +56,10 @@ const chefSideOrderController = {
       
       return res.status(200).json({
         success: true,
-        orders
+        orders: orders.map(chefOrderView)
       });
     } catch (error) {
-      console.error("Error getting chef order history:", error);
+      console.error("Error getting chef order history:", error.name);
       return res.status(500).json({
         success: false,
         message: "Server error"
@@ -90,7 +92,7 @@ const chefSideOrderController = {
         });
       }
       
-      req.app.locals.connections.get(String(order.chef._id))?.send(JSON.stringify({ type: 'ORDER_UPDATE', order }));
+      req.app.locals.connections.get(String(order.chef._id))?.send(JSON.stringify(orderEvent(order)));
       // Send email to customer about payment confirmation
       try {
         const emailContent = generateOrderStatusEmail({
@@ -109,25 +111,22 @@ const chefSideOrderController = {
         );
         
       } catch (emailError) {
-        console.error("Error sending payment confirmation email:", emailError);
+        console.error("Error sending payment confirmation email:", emailError.name);
       }
       
       // Notify customer through WebSocket if available
       const customerWs = req.app.locals.connections?.get(order.customer._id.toString());
       if (customerWs) {
-        customerWs.send(JSON.stringify({
-          type: "ORDER_UPDATE",
-          order
-        }));
+        customerWs.send(JSON.stringify(orderEvent(order)));
       }
       
       return res.status(200).json({
         success: true,
         message: "Payment marked as received successfully",
-        order
+        order: chefOrderView(order)
       });
     } catch (error) {
-      console.error("Error marking payment received:", error);
+      console.error("Error marking payment received:", error.name);
       return res.status(500).json({
         success: false,
         message: "Server error"
@@ -141,7 +140,7 @@ const chefSideOrderController = {
       const chefId = req.user.id || req.user.user_id;
       
       const order = await Order.findOneAndUpdate({
-        _id: orderId, chef: chefId, status: "Confirmed"
+        _id: orderId, chef: chefId, status: "Confirmed", ...require('../../services/dispatch').completion
       }, { status: "Completed" }, { returnDocument: 'after' });
       
       if (!order) {
@@ -175,16 +174,13 @@ const chefSideOrderController = {
         );
         
       } catch (emailError) {
-        console.error("Error sending completion email:", emailError);
+        console.error("Error sending completion email:", emailError.name);
       }
       
       // Notify customer through WebSocket if available
       const customerWs = req.app.locals.connections?.get(order.customer.toString());
       if (customerWs) {
-        customerWs.send(JSON.stringify({
-          type: "ORDER_UPDATE",
-          order: populatedOrder
-        }));
+        customerWs.send(JSON.stringify(orderEvent(populatedOrder)));
       }
       
       return res.status(200).json({
@@ -192,7 +188,7 @@ const chefSideOrderController = {
         message: "Order marked as completed successfully"
       });
     } catch (error) {
-      console.error("Error completing order:", error);
+      console.error("Error completing order:", error.name);
       return res.status(500).json({
         success: false,
         message: "Server error"

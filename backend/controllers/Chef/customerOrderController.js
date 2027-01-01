@@ -1,5 +1,7 @@
 const { expireDue } = require('../../services/booking');
 // controllers/Chef/customerOrderController.js
+const chefOrderView = require('../../services/chefOrderView');
+const { orderEvent } = chefOrderView;
 const Order = require("../../models/Chef/OrderSchema");
 const { sendOrderStatusEmail } = require("../../services/emailService");
 const { generateOrderStatusEmail } = require("../../utils/emailTemplates");
@@ -16,7 +18,7 @@ const getChefOrders = async (req, res) => {
       .populate("dishes.dish", "name price")
       .sort({ createdAt: -1 });
 
-    res.json({ orders });
+    res.set('Cache-Control', 'no-store').json({ orders: orders.map(chefOrderView) });
   } catch (error) {
     res.status(500).json({ message: 'Could not process the order.' });
   }
@@ -36,7 +38,7 @@ const orderHistory = async (req, res) => {
       .populate("customer", "name")
       .sort({ orderDate: -1 });
 
-    res.json(orders);
+    res.json(orders.map(chefOrderView));
   } catch (error) {
     res.status(500).json({ message: 'Could not process the order.' });
   }
@@ -63,9 +65,9 @@ const getOrderDetails = async (req, res) => {
       });
     }
 
-    res.json(order);
+    res.json(chefOrderView(order));
   } catch (error) {
-    console.error("Error in order detail route:", error);
+    console.error("Error in order detail route:", error.name);
     res.status(500).json({ message: 'Could not process the order.' });
   }
 };
@@ -73,9 +75,9 @@ const getOrderDetails = async (req, res) => {
 const acceptOrder = async (req, res) => {
   try {
     const filter = { _id: req.params.id, chef: req.user._id, status: "Pending" };
-    const order = await require('../../services/professionals').confirm(filter, session =>
+    const order = await require('../../services/professionals').confirm(filter, (session, decision) =>
       Order.findOneAndUpdate({ ...filter, timerExpiry: { $gt: new Date() } },
-        { status: "Confirmed" }, { returnDocument: "after", session }));
+        { status: "Confirmed", ...decision }, { returnDocument: "after", session }), req.body?.dietaryAcknowledged);
     if (order) await order.populate([
       { path: 'customer', select: 'name email' },
       { path: 'chef', select: 'name' },
@@ -84,7 +86,7 @@ const acceptOrder = async (req, res) => {
 
     if (!order) return res.status(404).json({ message: "Order not found" });
 
-    req.app.locals.connections.get(String(req.user._id))?.send(JSON.stringify({ type: 'ORDER_UPDATE', order }));
+    req.app.locals.connections.get(String(req.user._id))?.send(JSON.stringify(orderEvent(order)));
     // Send email to customer
     try {
       const emailContent = generateOrderStatusEmail({
@@ -101,21 +103,20 @@ const acceptOrder = async (req, res) => {
         emailContent
       );
     } catch (emailError) {
-      console.error("Error sending email:", emailError);
+      console.error("Error sending email:", emailError.name);
       // Continue with the process even if email fails
     }
 
     // Notify customer via WebSocket
     const customerWs = req.app.locals.connections.get(order.customer._id.toString());
     if (customerWs) {
-      customerWs.send(JSON.stringify({
-        type: "ORDER_UPDATE",
-        order
-      }));
+      customerWs.send(JSON.stringify(orderEvent(order)));
     }
 
-    res.json(order);
+    res.json(chefOrderView(order));
   } catch (error) {
+    if (error instanceof require('../../services/visitRoute').RouteError)
+      return res.status(error.status).json({ message: error.message });
     res.status(400).json({ message: 'Could not process the order.' });
   }
 };
@@ -133,7 +134,7 @@ const rejectOrder = async (req, res) => {
 
     if (!order) return res.status(404).json({ message: "Order not found" });
 
-    req.app.locals.connections.get(String(req.user._id))?.send(JSON.stringify({ type: 'ORDER_UPDATE', order }));
+    req.app.locals.connections.get(String(req.user._id))?.send(JSON.stringify(orderEvent(order)));
     // Send email to customer
     try {
       const emailContent = generateOrderStatusEmail({
@@ -150,20 +151,17 @@ const rejectOrder = async (req, res) => {
         emailContent
       );
     } catch (emailError) {
-      console.error("Error sending email:", emailError);
+      console.error("Error sending email:", emailError.name);
       // Continue with the process even if email fails
     }
 
     // Notify customer via WebSocket
     const customerWs = req.app.locals.connections.get(order.customer._id.toString());
     if (customerWs) {
-      customerWs.send(JSON.stringify({
-        type: "ORDER_UPDATE",
-        order
-      }));
+      customerWs.send(JSON.stringify(orderEvent(order)));
     }
 
-    res.json(order);
+    res.json(chefOrderView(order));
   } catch (error) {
     res.status(400).json({ message: 'Could not process the order.' });
   }
@@ -172,7 +170,7 @@ const rejectOrder = async (req, res) => {
 const completeOrder = async (req, res) => {
   try {
     const order = await Order.findOneAndUpdate(
-      { _id: req.params.id, chef: req.user._id, status: 'Confirmed' },
+      { _id: req.params.id, chef: req.user._id, status: 'Confirmed', ...require('../../services/dispatch').completion },
       { status: 'Completed' }, { returnDocument: 'after' });
     if (!order) return res.status(404).json({ message: 'Confirmed booking not found.' });
 
@@ -181,7 +179,7 @@ const completeOrder = async (req, res) => {
       .populate("chef", "name")
       .populate("dishes.dish", "name price");
 
-    req.app.locals.connections.get(String(req.user._id))?.send(JSON.stringify({ type: 'ORDER_UPDATE', order }));
+    req.app.locals.connections.get(String(req.user._id))?.send(JSON.stringify(orderEvent(order)));
     // Send email to customer
     try {
       const emailContent = generateOrderStatusEmail({
@@ -198,20 +196,17 @@ const completeOrder = async (req, res) => {
         emailContent
       );
     } catch (emailError) {
-      console.error("Error sending email:", emailError);
+      console.error("Error sending email:", emailError.name);
       // Continue with the process even if email fails
     }
 
     // Notify customer via WebSocket
     const customerWs = req.app.locals.connections.get(order.customer.toString());
     if (customerWs) {
-      customerWs.send(JSON.stringify({
-        type: "ORDER_UPDATE",
-        order: populatedOrder,
-      }));
+      customerWs.send(JSON.stringify(orderEvent(populatedOrder)));
     }
 
-    res.json(populatedOrder);
+    res.json(chefOrderView(populatedOrder));
   } catch (error) {
     res.status(400).json({ message: 'Could not process the order.' });
   }
@@ -253,17 +248,14 @@ const handleExpiredOrders = async (app) => {
         // Notify customer via WebSocket
         const customerWs = app.locals.connections.get(order.customer._id.toString());
         if (customerWs) {
-          customerWs.send(JSON.stringify({
-            type: "ORDER_UPDATE",
-            order
-          }));
+          customerWs.send(JSON.stringify(orderEvent(order)));
         }
       } catch (emailError) {
-        console.error("Error sending expired order email:", emailError);
+        console.error("Error sending expired order email:", emailError.name);
       }
     }
   } catch (error) {
-    console.error("Error handling expired orders:", error);
+    console.error("Error handling expired orders:", error.name);
   }
 };
 

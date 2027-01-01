@@ -1,3 +1,6 @@
+import VisitSupport from '../VisitSupport';
+import { ChangeRequests } from '../VisitChanges';
+import VisitDispatch from '../VisitDispatch';
 import { apiOrigin } from '../../apiOrigin';
 import { live } from '../../contexts/WebSocketService';
 import React, { useState, useEffect } from 'react';
@@ -38,6 +41,45 @@ const BookingProgress = ({ status, paymentStatus }) => {
   );
 };
 
+function WeeklyVisit({ order }) {
+  const [date, setDate] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const original = order.selectedDate.slice(0, 10);
+  const key = React.useRef(null);
+  async function update(move) {
+    setBusy(true);
+    setMessage("");
+    const base = apiOrigin + "/customer/cheforder/";
+    try {
+      if (move) {
+        if (key.current?.date !== date) key.current = { date, id: crypto.randomUUID() };
+        await axios.post(base + "series/" + order._id + "/move", { date },
+          { headers: { "Idempotency-Key": key.current.id } });
+      } else {
+        await axios.put(base + order._id + "/cancel");
+      }
+      window.location.reload();
+    } catch (error) {
+      setMessage(error.response?.data?.message || "Check your bookings before retrying.");
+      setBusy(false);
+    }
+  }
+  return <div className="cc-stack mt-3">
+    <strong>Weekly visit {order.occurrence.position} of {order.occurrence.count} · {original}{order.capacity?.timeZone && ' · ' + order.capacity.timeZone}</strong>
+    {order.status === "Pending" && <details>
+      <summary className="cursor-pointer underline">Change this visit</summary>
+      <p>Choose the same weekday within seven weeks. Moving requests the same menu, time and price again. Skipping releases only this date.</p>
+      <label>New date <input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
+      <div className="flex flex-wrap gap-3 mt-2">
+        <button className="cc-button" disabled={busy || !date || date === original} onClick={() => update(true)}>Move visit</button>
+        <button className="underline" disabled={busy} onClick={() => window.confirm("Skip this visit?") && update(false)}>Skip visit</button>
+      </div>
+      <p role="alert">{message}</p>
+    </details>}
+  </div>;
+}
+
 const BookingCard = ({ order, onViewDetails }) => {
   const navigate = useNavigate();
   const chefName = order.chef ? order.chef.name : 'Chef information unavailable';
@@ -70,7 +112,7 @@ const BookingCard = ({ order, onViewDetails }) => {
             </div>
           </div>
           <div className="flex flex-col space-y-2">
-            {order.paymentStatus !== 'Completed' && (
+            {order.status === 'Completed' && order.paymentStatus !== 'Completed' && (
               <button
                 onClick={() => handlePayNow(order._id)}
                 className="cc-button flex items-center justify-center">
@@ -87,6 +129,8 @@ const BookingCard = ({ order, onViewDetails }) => {
             </button>
           </div>
         </div>
+        {(order.status === 'Confirmed' || order.dispatch?.state === 'accepted') && order.dispatch && <VisitDispatch key={order._id} id={order._id} initial={order.dispatch} />}
+        {order.occurrence && <WeeklyVisit order={order} />}
         <BookingProgress status={order.status} paymentStatus={order.paymentStatus} />
       </div>
     </div>
@@ -125,7 +169,7 @@ const Bookings = () => {
     fetchOrders();
 
     return live.addListener(data => {
-      if (['CONNECT', 'ORDER_UPDATE', 'PAYMENT_VERIFICATION'].includes(data.type)) fetchOrders();
+      if (['CONNECT', 'BOOKING_CHANGE', 'ORDER_UPDATE', 'PAYMENT_VERIFICATION'].includes(data.type)) fetchOrders();
     });
   }, []);
 
@@ -171,6 +215,8 @@ const Bookings = () => {
         <h1 className="cc-heading mb-2">Your Bookings</h1>
         <p className="text-gray-600">Manage your current chef bookings</p>
       </div>
+      <ChangeRequests />
+      <VisitSupport />
       {orders.length === 0 ? (
         <div className="bg-gray-50 rounded-lg p-10 text-center">
           <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16 mx-auto text-gray-400 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

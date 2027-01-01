@@ -49,7 +49,7 @@ const updateOrderStatus = async (req, res) => {
 
     const pending = { status: 'Pending', timerExpiry: { $gt: new Date() } };
     const allowed = new Map([
-      ['Confirmed', pending], ['Rejected', pending], ['Completed', { status: 'Confirmed' }],
+      ['Confirmed', pending], ['Rejected', pending], ['Completed', { status: 'Confirmed', ...require('../../services/dispatch').completion }],
       ['Expired', { status: 'Pending', timerExpiry: { $lte: new Date() } }]
     ]);
     if (!allowed.has(status)) return res.status(400).json({ message: 'Invalid status.' });
@@ -83,6 +83,8 @@ const updateOrderStatus = async (req, res) => {
     }
     res.status(200).json(order);
   } catch (error) {
+    if (error instanceof require('../../services/visitRoute').RouteError)
+      return res.status(error.status).json({ message: error.message });
     res.status(500).json({ message: "Could not process the order." });
   }
 };

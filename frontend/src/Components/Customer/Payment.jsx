@@ -234,7 +234,7 @@ const Payment = () => {
             <div className="flex justify-between py-2 border-b border-gray-100">
               <span className="text-gray-600">Date</span>
               <span className="font-medium">
-                {new Date(order.selectedDate).toLocaleDateString('en-US', {
+                {new Date(order.selectedDate).toLocaleDateString('en-US', { timeZone: 'UTC',
                   weekday: 'long',
                   year: 'numeric',
                   month: 'long',

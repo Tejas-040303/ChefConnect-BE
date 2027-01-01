@@ -45,6 +45,14 @@ if (process.env.CHEF_DEMO === "true") {
   zones[0].exclude = [];
   config.TRAVEL_ZONES = JSON.stringify(zones);
 }
+if (process.env.BOOKING_TRAVEL === 'enforce' && process.env.CHEF_DEMO !== 'true') {
+  config.MARKETPLACE_REGIONS = JSON.stringify([{ region: 'fixture', services: ['home_visit','recurring_home'] }]);
+  config.RECURRING_VISITS = 'enforce';
+  config.VISIT_DISPATCH = 'enforce';
+  // Test process only. Place the simulated journey inside its departure window.
+  backend('./services/dispatch').now = visit => +visit.start +
+    (visit.state === 'verified' ? 0 : ['working','handover'].includes(visit.state) ? 5400000 : -900000);
+}
 Object.assign(process.env, config);
 const travel = backend("./services/travel");
 const routing = travel.routing;

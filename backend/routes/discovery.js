@@ -26,7 +26,7 @@ module.exports = function discovery(env) {
   const run = searchLimit();
   const enabled = () => env.DISCOVERY_PREVIEW === 'true' && !!zones && !!route &&
     capacity.mode() === 'enforce';
-  router.get('/', (req, res) => res.json({ enabled: enabled() }));
+  router.get('/', (req, res) => res.json({ enabled: enabled(), bookingTimeZone: require('../services/visitClock').zone() }));
   router.post('/', rateLimit({ windowMs: 60000, limit: 10, keyGenerator: req => String(req.user._id),
     standardHeaders: true, legacyHeaders: false }), async (req, res) => {
     if (!enabled()) return res.sendStatus(404);
@@ -71,15 +71,29 @@ module.exports = function discovery(env) {
     signal.throwIfAborted();
     const bases = await Location.find({ _id: { $in: plans.map(({ chef }) => chef._id) } })
       .select(projection).maxTimeMS(1500).lean();
-    const matches = await Promise.allSettled(plans.map(async ({ chef, plan }) => {
+    const matches = await Promise.allSettled(plans.map(async ({ chef, plan, candidate, nearby }) => {
       signal.throwIfAborted();
       const base = bases.find(item => item._id.equals(chef._id));
       const limits = base?.location?.travel;
       if (!base?.location?.point || !travel.validLimits(limits)) return null;
+      const bound = env.BOOKING_TRAVEL === 'enforce';
+      const measurement = {};
       const code = await travel.evaluate(zones, 'home_visit', base.location, destination.location,
-        { ...limits, maxMinutes: Math.min(plan.travelMinutes, limits.maxMinutes) }, route);
+        bound ? limits : { ...limits, maxMinutes: Math.min(plan.travelMinutes, limits.maxMinutes) }, route, measurement);
       if (code === 'routing_unavailable') throw Error('Routing unavailable');
       if (code !== 'within_limits') return null;
+      if (bound && measurement.travelMinutes > plan.travelMinutes &&
+          (await capacity.check({ ...candidate, capacity: measurement }, null, nearby)).error) return null;
+      if (bound) {
+        try {
+          await require('../services/visitCalendar').adjacent({ ...candidate, capacity: { timeZone: require('../services/visitClock').zone() } },
+            { snapshot: { ...measurement, baseRevision: base.revision }, sources: [] }, nearby,
+            { zones, route }, destination.location, limits);
+        } catch (error) {
+          if (error.status === 409) return null;
+          throw error;
+        }
+      }
       return { _id: base._id, revision: base.revision };
     }));
     signal.throwIfAborted();

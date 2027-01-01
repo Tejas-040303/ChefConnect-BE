@@ -19,8 +19,9 @@ function workload({ numberOfPeople, dishes }) {
 }
 
 function interval(order) {
-  const [h, m] = order.selectedTimeSlot.startTime.split(':').map(Number);
-  const start = +order.selectedDate / 60000 + h * 60 + m;
+  const clock = require('./visitClock');
+  const zone = order.capacity?.timeZone ?? (order._id ? clock.legacyZone : clock.zone());
+  const start = clock.instant(order.selectedDate, order.selectedTimeSlot.startTime, zone) / 60000;
   const buffer = Math.max(policy.travel, order.capacity?.travelMinutes ?? 0);
   return { from: start - buffer, to: start + order.duration * 60 + buffer };
 }
@@ -48,27 +49,50 @@ function conflict(candidate, others) {
   return null;
 }
 
-function commitments(chef, day, session, exclude) {
-  return Order.find({
-    chef, ...(exclude && { _id: { $ne: exclude } }),
+async function protectedDates(chef, day, session) {
+  const scope = {
+    selectedDate: { $gte: new Date(day - 86400000), $lte: new Date(day + 86400000) },
+    $or: [{ status: { $in: ['Confirmed', 'Completed'] } },
+      { status: 'Pending', timerExpiry: { $gt: new Date() } }],
+  };
+  return await Order.exists({ chef, ...scope, 'capacity.travelMinutes': { $exists: true } }).session(session) ||
+    await require('./changeHold').exists({ chef, ...scope }).session(session) ||
+    await require('./teamVisits').exists({ 'members.chef': chef, ...scope }).session(session);
+}
+
+async function commitments(chef, day, session, exclude, timeout = 5000) {
+  const scope = { ...(exclude && { _id: { $ne: exclude } }),
     selectedDate: { $gte: new Date(day - 2 * 86400000), $lte: new Date(day + 2 * 86400000) },
     $or: [{ status: 'Pending', timerExpiry: { $gt: new Date() } },
       { status: { $in: ['Confirmed', 'Completed'] } }]
-  }).select('chef selectedDate selectedTimeSlot duration capacity').session(session).lean();
+  };
+  const singles = await Order.find({ chef, ...scope })
+    .select('chef customer selectedDate selectedTimeSlot duration capacity +visitRoute').session(session).maxTimeMS(timeout).lean();
+  // Always count existing reservations, including during a feature rollback.
+  const changes = await require('./changeHold').find({ chef, ...scope })
+    .select('chef customer selectedDate selectedTimeSlot duration capacity visitRoute').session(session).maxTimeMS(timeout).lean();
+  singles.push(...changes);
+  const teams = await require('./teamVisits').find({ 'members.chef': chef, ...scope })
+    .select('customer selectedDate selectedTimeSlot duration members').session(session).maxTimeMS(timeout).lean();
+  const ids = new Set((chef.$in ?? [chef]).map(String));
+  for (const { members, ...visit } of teams)
+    for (const member of members)
+      if (ids.has(String(member.chef))) singles.push({ ...visit, ...member });
+  return singles;
 }
 
 async function check(order, session, loaded) {
   const requiredMinutes = workload(order);
-  const travelMinutes = policy.travel;
+  const travelMinutes = Math.max(policy.travel, order.capacity?.travelMinutes ?? 0);
   if (requiredMinutes > 360) return { error: 'This menu needs more than six hours. Reduce dishes or guests.' };
   if (requiredMinutes > order.duration * 60)
     return { error: 'Allow at least ' + Math.ceil(requiredMinutes / 60) + ' hours for this menu.' };
   const candidate = interval(order);
   // Current booking dates are local day labels stored at UTC midnight.
-  const departure = (candidate.from - 330) * 60000;
+  const departure = candidate.from * 60000;
   if (departure <= Date.now()) return { error: 'Choose a later shift to allow travel.' };
   const others = loaded ?? await commitments(order.chef, +order.selectedDate, session, order._id);
   return { error: conflict(candidate, others.map(interval)), departure, requiredMinutes, travelMinutes };
 }
 
-module.exports = { mode, workload, conflict, check, commitments };
+module.exports = { mode, workload, conflict, check, commitments, protectedDates };

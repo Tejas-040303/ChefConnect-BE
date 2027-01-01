@@ -1,3 +1,6 @@
+import { ReportVisit } from '../VisitSupport';
+import DietaryRequirements from './DietaryRequirements';
+import VisitDispatch from '../VisitDispatch';
 import React, { useState } from "react";
 
 import { FaRupeeSign } from "react-icons/fa";
@@ -57,7 +60,7 @@ const OrderItem = ({ order, onComplete, onPaymentReceived }) => {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   
   const orderIdShort = order._id.substring(order._id.length - 6);
-  const formattedDate = new Date(order.selectedDate).toLocaleDateString();
+  const formattedDate = new Date(order.selectedDate).toLocaleDateString(undefined, { timeZone: 'UTC' });
   const timeSlot = `${order.selectedTimeSlot.startTime} - ${order.selectedTimeSlot.endTime}`;
   
   return (
@@ -80,7 +83,7 @@ const OrderItem = ({ order, onComplete, onPaymentReceived }) => {
             <ul className="space-y-1">
               {order.dishes.map((dish, index) => (
                 <li key={index} className="flex justify-between">
-                  <span>{dish.dish.name}</span>
+                  <span>{dish.dishName || dish.dish?.name || 'Dish'}</span>
                   <span className="text-gray-600">x{dish.quantity}</span>
                 </li>
               ))}
@@ -98,17 +101,17 @@ const OrderItem = ({ order, onComplete, onPaymentReceived }) => {
         <div>
           <h4 className="text-sm font-medium text-gray-500 mb-1">Delivery Information</h4>
           <div className="bg-gray-50 p-3 rounded-md space-y-1">
-            <p className="text-sm">
+            {order.deliveryAddress && <p className="text-sm">
               <span className="text-gray-500">Address: </span>
               {order.deliveryAddress}
-            </p>
+            </p>}
             <p className="text-sm">
               <span className="text-gray-500">Date: </span>
               {formattedDate}
             </p>
             <p className="text-sm">
               <span className="text-gray-500">Time: </span>
-              {timeSlot}
+              {timeSlot}{order.capacity?.timeZone && ' · ' + order.capacity.timeZone}
             </p>
             <p className="text-sm">
               <span className="text-gray-500">Payment Method: </span>
@@ -119,14 +122,21 @@ const OrderItem = ({ order, onComplete, onPaymentReceived }) => {
       </div>
       
       <div className="flex flex-col space-y-2">
+        {order.status === 'Completed' && <ReportVisit visit={order._id} chef />}
+        {order.dispatch?.state === 'accepted' && order.status === 'Completed' && <VisitDispatch id={order._id} initial={order.dispatch} chef />}
         {/* Show "Mark as Completed" button only for Confirmed orders */}
         {order.status === "Confirmed" && (
+          <>
+          <DietaryRequirements order={order} />
+          <VisitDispatch key={order._id} id={order._id} initial={order.dispatch} chef>
           <button
             onClick={() => onComplete(order._id)}
             className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-md font-medium w-full transition-colors"
           >
             Mark as Completed
           </button>
+          </VisitDispatch>
+          </>
         )}
         
         {/* Show "Verify Payment" button only for Completed orders with Awaiting Verification payment status */}

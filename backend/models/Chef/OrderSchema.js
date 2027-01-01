@@ -26,13 +26,27 @@ const OrderSchema = new mongoose.Schema({
       default: 1
     },
   }],
+  dispatch: { type: require('../../services/dispatch').schema, default: undefined },
+  changeHold: mongoose.Schema.Types.ObjectId,
+  changedFrom: mongoose.Schema.Types.ObjectId,
+  cancellation: { actor: String, reason: String, at: Date, simulatedFee: Number, simulatedRefund: Number, releasedTotal: Number,
+    replacement: mongoose.Schema.Types.ObjectId },
   duration: Number,
-  capacity: { requiredMinutes: Number, travelMinutes: Number },
+  occurrence: { type: new mongoose.Schema({
+    series: mongoose.Schema.Types.ObjectId, position: Number, count: Number, revision: Number,
+    replacedBy: mongoose.Schema.Types.ObjectId,
+  }, { _id: false }) },
+  visitRoute: { type: new mongoose.Schema({
+    homeRevision: Number, baseRevision: Number, region: String, version: Number,
+    outbound: Number, inbound: Number, travelMinutes: Number,
+  }, { _id: false }), select: false },
+  capacity: { timeZone: String, requiredMinutes: Number, travelMinutes: Number },
   numberOfPeople: {
     type: Number,
     required: true,
     min: 1
   },
+  dietaryAcknowledgedAt: Date,
   diet: {
     type: String,
     enum: ["None", "Vegan", "Vegetarian", "Non-Vegetarian"],
@@ -118,6 +132,8 @@ const OrderSchema = new mongoose.Schema({
 });
 
 OrderSchema.index({ customer: 1, chef: 1, orderDate: -1 });
+OrderSchema.index({ 'occurrence.series': 1, 'occurrence.position': 1, 'occurrence.revision': 1 },
+  { unique: true, partialFilterExpression: { 'occurrence.series': { $exists: true } } });
 OrderSchema.index({ chef: 1, selectedDate: 1, status: 1 });
 // Bound recent recommendation reads to paid completions for a customer or chef.
 for (const field of ['customer', 'chef']) {

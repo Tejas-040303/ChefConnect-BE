@@ -1,5 +1,55 @@
+import VisitSupport from '../VisitSupport';
 import React, { useEffect, useState } from "react";
 import adminApi from '../../adminApi';
+
+function HistoricalStop({ alert }) {
+  const [status, setStatus] = useState('');
+  async function create() {
+    setStatus('Opening case…');
+    try {
+      const result = await adminApi.post('/recovery', { visit: alert.order, member: alert.member });
+      setStatus('Case ' + result.data.id + ' opened. Refresh cases above.');
+    } catch (e) { setStatus(e.response?.data?.message || 'Unable to open case. Refresh and retry.'); }
+  }
+  return alert.caseId ? <p>Case {alert.caseId}</p> : <>
+    <button type="button" className="underline" onClick={create}>Open case for earlier stop</button>
+    {status && <p role="status">{status}</p>}
+  </>;
+}
+
+function DispatchAlerts() {
+  const [alerts, setAlerts] = useState([]);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const load = () => adminApi.get('/track-order/dispatch').then(r => {
+      setAlerts(r.data);
+      setFailed(false);
+    }).catch(() => setFailed(true));
+    load();
+    const timer = setInterval(load, 30000);
+    return () => clearInterval(timer);
+  }, []);
+  return <>
+    {failed && <p role="alert">Could not refresh arrival alerts.</p>}
+    {alerts.length > 0 && <section className="cc-stack my-5">
+      <h2>Visit alerts ({alerts.length})</h2>
+      {alerts.map(a => <details key={a.order + a.chef} className="rounded-xl border p-4">
+        <summary className="cursor-pointer">{a.team ? 'Team' : 'Visit'} · {new Date(a.start).toLocaleString()} · {a.state}
+          {a.delayMinutes ? ' · ' + a.delayMinutes + ' min delay' : ''}
+          {a.atRisk && ' · Next visit at risk'}</summary>
+        {a.atRisk && <p role="alert">Check the chef’s ETA and contact the next household before
+          {' '}{new Date(a.atRisk.departure).toLocaleString()} (device time).
+          {' '}Visit {a.atRisk.order} starts at {new Date(a.atRisk.start).toLocaleString()}.
+          {' '}Confirm any change with the customer.</p>}
+        {a.state === 'review' && <HistoricalStop alert={a} />}
+        {a.concern && <p>Service issue · {a.concern}</p>}
+        {a.workedSeconds != null && <p>Time recorded · {Math.floor(a.workedSeconds / 60)} min</p>}
+        <p>Reference {a.order} · Chef {a.chef} · Customer {a.customer}</p>
+        {a.events.map((event, i) => <p key={i}>{new Date(event.at).toLocaleString()} · {event.role} · {event.action}</p>)}
+      </details>)}
+    </section>}
+  </>;
+}
 
 function TrackOrder() {
   const [orders, setOrders] = useState([]);
@@ -60,7 +110,7 @@ function TrackOrder() {
   const formatDate = (dateString) => {
     if (!dateString) return "N/A";
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    return date.toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
   };
 
   const formatDateTime = (dateString) => {
@@ -138,6 +188,8 @@ function TrackOrder() {
   return (
     <div className="admin-work">
       <h1 className="cc-heading">Order management</h1>
+      <VisitSupport admin />
+      <DispatchAlerts />
       
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">

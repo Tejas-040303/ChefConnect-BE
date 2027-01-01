@@ -1,3 +1,4 @@
+const { orderEvent } = require('../../services/chefOrderView');
 const payments = require('../../services/payments');
 const Order = require('../../models/Chef/OrderSchema');
 const asyncHandler = require('express-async-handler');
@@ -35,11 +36,10 @@ const getPaymentDetails = asyncHandler(async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Error getting payment details:', error);
+    console.error('Error getting payment details:', error.name);
     res.status(500).json({ 
       success: false, 
-      message: 'Failed to get payment details', 
-      error: error.message 
+      message: 'Failed to get payment details'
     });
   }
 });
@@ -83,11 +83,10 @@ const directPayment = asyncHandler(async (req, res) => {
       orderId: order._id
     });
   } catch (error) {
-    console.error('Error processing direct payment:', error);
+    console.error('Error processing direct payment:', error.name);
     res.status(500).json({ 
       success: false, 
-      message: 'Failed to process payment', 
-      error: error.message 
+      message: 'Failed to process payment'
     });
   }
 });
@@ -115,11 +114,10 @@ const notifyChefPayment = asyncHandler(async (req, res) => {
     // Compatibility for older clients that still call this after direct_payment.
     res.json({ success: true, message: 'Payment is in the chef verification queue.' });
   } catch (error) {
-    console.error('Error notifying chef:', error);
+    console.error('Error notifying chef:', error.name);
     res.status(500).json({ 
       success: false, 
-      message: 'Failed to notify chef', 
-      error: error.message 
+      message: 'Failed to notify chef'
     });
   }
 });
@@ -133,7 +131,7 @@ const verifyChefPayment = asyncHandler(async (req, res) => {
     if (!order) return res.status(409).json({ message: 'No pending payment to verify.' });
 
     const connections = req.app.locals.connections;
-    connections.get(String(order.chef._id))?.send(JSON.stringify({ type: 'ORDER_UPDATE', order }));
+    connections.get(String(order.chef._id))?.send(JSON.stringify(orderEvent(order)));
 
     // Notify the customer via their personal WebSocket
     const customerWs = connections.get(order.customer._id.toString());
@@ -158,11 +156,10 @@ const verifyChefPayment = asyncHandler(async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Error verifying chef payment:', error);
+    console.error('Error verifying chef payment:', error.name);
     res.status(500).json({
       success: false,
-      message: 'Failed to verify payment',
-      error: error.message
+      message: 'Failed to verify payment'
     });
   }
 });

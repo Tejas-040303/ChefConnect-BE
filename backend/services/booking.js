@@ -12,9 +12,12 @@ class BookingError extends Error {
 
 const id = value => typeof value === 'string' && /^[a-f0-9]{24}$/i.test(value);
 const positive = n => Number.isSafeInteger(n) && n > 0;
-const instant = (date, time) => Date.parse(date + 'T' + time.padStart(5, '0') + ':00+05:30');
+const { instant, zone } = require('./visitClock');
+const calendarChecks = require('./visitCalendar');
 
 const capacity = require('./capacity');
+const requests = require('./bookingRequests');
+const routes = require('./visitRoute');
 
 function shift(chef, selectedTimeSlot, date, duration) {
   const { startTime, endTime } = selectedTimeSlot;
@@ -46,7 +49,7 @@ async function previewGroup(query, page, size, { date, day, start, guests, hours
     const menu = await Dish.find({ chef: { $in: ids }, _id: { $in: group.flatMap(c => c.dishes) }, price: { $gt: 0 } })
       .select('chef price').session(session).maxTimeMS(1500).lean();
     const selectedDate = new Date(date);
-    const orders = await capacity.commitments({ $in: ids }, +selectedDate, session).maxTimeMS(1500);
+    const orders = await capacity.commitments({ $in: ids }, +selectedDate, session, null, 1500);
     const plans = [];
     for (const chef of group) {
       signal.throwIfAborted();
@@ -65,15 +68,16 @@ async function previewGroup(query, page, size, { date, day, start, guests, hours
       const nearby = orders.filter(o => o.chef.equals(chef._id));
       // Enforced single-chef capacity excludes every overlap, including exact starts.
       if (nearby.some(o => +o.selectedDate === +selectedDate && o.selectedTimeSlot.startTime === start)) continue;
-      const plan = await capacity.check({ selectedDate, selectedTimeSlot, duration: hours,
-        numberOfPeople: guests, dishes: [{ dish: dish._id, quantity: 1 }] }, session, nearby);
-      if (!plan.error) plans.push({ chef, plan });
+      const candidate = { selectedDate, selectedTimeSlot, duration: hours,
+        numberOfPeople: guests, dishes: [{ dish: dish._id, quantity: 1 }] };
+      const plan = await capacity.check(candidate, session, nearby);
+      if (!plan.error) plans.push({ chef, plan, candidate, nearby });
     }
     return { chefs, plans };
   }, { readConcern: { level: 'snapshot' } });
 }
 
-async function plan(customer, body, preview) {
+async function plan(customer, body, preview, request, occurrence, change) {
   const mode = capacity.mode();
   if (preview && mode === 'off') throw new BookingError('Availability disabled.', 404);
   const { chefId, dishes, numberOfPeople, duration, selectedDate, selectedTimeSlot,
@@ -85,6 +89,11 @@ async function plan(customer, body, preview) {
       new Set(dishes.map(item => item.dish.toLowerCase())).size !== dishes.length)
     throw new BookingError('Check your dishes, quantities, guests, duration and address.');
 
+  if ((diet !== undefined && !['None', 'Vegan', 'Vegetarian', 'Non-Vegetarian'].includes(diet)) ||
+      (allergies !== undefined && (!Array.isArray(allergies) ||
+        allergies.some(a => typeof a !== 'string' || !a.trim()))))
+    throw new BookingError('Check the diet and enter allergies as a list of names.');
+
   if (typeof selectedDate !== 'string' || !/^\d{4}-\d\d-\d\d(?:T00:00:00\.000Z)?$/.test(selectedDate))
     throw new BookingError('Invalid booking date.');
   const date = selectedDate.slice(0, 10);
@@ -93,7 +102,21 @@ async function plan(customer, body, preview) {
       day.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }) !== selectedTimeSlot?.day)
     throw new BookingError('Check the date and day of the week.');
 
-  return mongoose.connection.transaction(async session => {
+  if (request) {
+    const previous = await requests.replay(request, null, BookingError);
+    if (previous) return previous;
+  }
+  const trip = await routes.check(customer, chefId, body.entranceRevision, deliveryAddress);
+  if (occurrence && !trip?.policy.zones.some(z => z.region === trip.snapshot.region && z.services.includes('recurring_home')))
+    throw new BookingError('Recurring visits are unavailable in this region.', 409);
+  const candidate = { _id: change?.exclude, chef: chefId, selectedDate: day, selectedTimeSlot, duration, capacity: { timeZone: zone() } };
+  await calendarChecks.prepare(candidate, trip);
+  // A series prepares every road check before opening one shared transaction.
+  const execute = async session => {
+    if (request) {
+      const previous = await requests.replay(request, session, BookingError);
+      if (previous) return previous;
+    }
     // A write on the same chef serializes concurrent reservations across API instances.
     const filter = { _id: chefId, status: 'active', isAvailable: true, isVerified: true };
     const chef = preview ? await Chef.findOne(filter).session(session) : await Chef.findOneAndUpdate(filter,
@@ -125,25 +148,59 @@ async function plan(customer, body, preview) {
     if (occupied.some(o => o.customer.equals(customer))) throw new BookingError('Already booked this shift.', 409);
     if (occupied.length >= slot.maxOrders) throw new BookingError('This shift is full.', 409);
     let deadline = start;
-    let snapshot;
+    // Preserve the service zone even when advanced capacity enforcement is off.
+    let snapshot = { timeZone: zone() };
+    // Legacy maxOrders cannot represent a protected visit or a proposed move.
+    // Check the neighbouring service days under the same chef write lock.
+    if (!preview && mode !== 'enforce' && await capacity.protectedDates(chefId, +day, session))
+      throw new BookingError('Existing commitments require enforced scheduling.', 409);
     if (preview || mode === 'enforce') {
-      const result = await capacity.check({ chef: chefId, selectedDate: day, selectedTimeSlot,
-        numberOfPeople, duration, dishes: lines }, session);
+      const result = await capacity.check({ _id: change?.exclude, chef: chefId, selectedDate: day, selectedTimeSlot,
+        numberOfPeople, duration, dishes: lines, capacity: trip?.snapshot }, session);
       if (result.error) throw new BookingError(result.error, 409);
-      snapshot = { requiredMinutes: result.requiredMinutes, travelMinutes: result.travelMinutes };
-      if (preview) return snapshot;
+      const calendarVersion = await calendarChecks.verify(candidate, trip, session, chef,
+        preview ? undefined : body.calendarVersion);
+      snapshot = { timeZone: zone(), requiredMinutes: result.requiredMinutes, travelMinutes: result.travelMinutes };
+      await routes.validate(trip, session, preview);
+      if (preview) return { ...snapshot, calendarVersion };
       deadline = result.departure;
     }
     const order = new Order({
-      capacity: snapshot,
+      occurrence,
+      dispatch: require('./dispatch').initial(day, selectedTimeSlot, duration, snapshot),
+      capacity: snapshot, visitRoute: trip?.snapshot,
       customer, chef: chefId, dishes: lines, numberOfPeople, duration, selectedDate: day,
       selectedTimeSlot: { day: selectedTimeSlot.day, startTime, endTime }, deliveryAddress,
       diet, allergies, specialInstructions, total: paise / 100, paymentMethod: 'Cash',
       timerExpiry: new Date(Math.min(deadline, Date.now() + 300000))
     });
+    if (change) {
+      if (!order.dispatch || !trip || String(calendar._id) !== String(change.professional) ||
+          lines.some((line, i) => line.dishName !== change.lines[i].dishName ||
+            line.unitPrice !== change.lines[i].unitPrice))
+        throw new BookingError('The menu or professional changed. Review again.', 409);
+      return order;
+    }
     await order.save({ session });
-    return order;
-  });
+    if (request) await requests.remember(request, order._id, session);
+    return { _id: order._id, replayed: false };
+  };
+  return occurrence || change ? execute : mongoose.connection.transaction(execute);
+}
+
+async function reserve(customer, body, key) {
+  const request = requests.identify(customer, body, key, BookingError);
+  try {
+    return await plan(customer, body, false, request);
+  } catch (error) {
+    // Different chefs can race for one key without sharing a calendar lock.
+    // The losing transaction rolls back before reading the winner.
+    if (request && error.code === 11000) {
+      const winner = await requests.replay(request, null, BookingError);
+      if (winner) return winner;
+    }
+    throw error;
+  }
 }
 
 function expireDue(scope = {}) {
@@ -152,7 +209,9 @@ function expireDue(scope = {}) {
 }
 
 module.exports = {
-  reserve: (customer, body) => plan(customer, body, false),
+  reserve,
   preview: (customer, body) => plan(customer, body, true),
+  prepareChange: (customer, body, occurrence, change) => plan(customer, body, false, null, occurrence, change),
+  prepareOccurrence: (customer, body, preview, occurrence) => plan(customer, body, preview, null, occurrence),
   previewGroup, BookingError, expireDue
 };
